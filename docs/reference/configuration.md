@@ -8,6 +8,7 @@ Every flag also reads its env var (`quiet --help`). `quiet` with no subcommand i
 |---|---|---|
 | `--addr` / `QUIET_ADDR` | `127.0.0.1:7070` | The image uses `0.0.0.0:7070`. Everything except `/health`, `/ready` and token-gated ingest needs a signed-in session, so listening on all interfaces is fine; put TLS in front (a reverse proxy) for anything beyond your machine. |
 | `--auth` / `QUIET_AUTH` | `on` | `on`: accounts and sign-in. `off`: no sign-in, every request acts as a local owner, for local development only; the server refuses to start with `off` unless `--addr` is a loopback address. |
+| `--auth-off-any-addr` / `QUIET_AUTH_OFF_ANY_ADDR` | `off` | `on`: let `QUIET_AUTH=off` start on a non-loopback address. Only for a container whose port is published on the host's loopback (`127.0.0.1:7070:7070`), as `deploy/docker-compose.history.yml` does; anything else that can reach the address reads every log without signing in. |
 | `--cookie-secure` / `QUIET_COOKIE_SECURE` | `auto` | `Secure` flag on the session cookie. `auto`: set when the proxy says the request came over https (`X-Forwarded-Proto: https`). `on` / `off` force it. |
 | `--trust-proxy` / `QUIET_TRUST_PROXY` | `off` | Take the client address from `X-Forwarded-For` (rightmost hop) / `X-Real-IP`, for sign-in backoff and the sessions list. Turn on only when a reverse proxy you run sets those headers and quiet isn't reachable around it. |
 | `--docker` / `QUIET_DOCKER` | `on` | `0`/`off` disables the Docker receiver. |

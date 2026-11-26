@@ -25,10 +25,18 @@ use tokio_util::task::TaskTracker;
 
 pub async fn run(args: ServerArgs) -> anyhow::Result<()> {
     if args.auth == AuthMode::Off && !args.addr.ip().is_loopback() {
-        anyhow::bail!(
-            "QUIET_AUTH=off only works on a loopback address (QUIET_ADDR={}): without sign-in \
-             anyone who can reach quiet can read every log. Use 127.0.0.1, or keep auth on.",
-            args.addr
+        if !args.auth_off_any_addr {
+            anyhow::bail!(
+                "QUIET_AUTH=off only works on a loopback address (QUIET_ADDR={}): without sign-in \
+                 anyone who can reach quiet can read every log. Use 127.0.0.1, or keep auth on. \
+                 (In a container published on the host's loopback only, \
+                 QUIET_AUTH_OFF_ANY_ADDR=on allows it.)",
+                args.addr
+            );
+        }
+        tracing::warn!(
+            addr = %args.addr,
+            "QUIET_AUTH=off on a non-loopback address (QUIET_AUTH_OFF_ANY_ADDR=on): anything that can reach it reads every log without signing in"
         );
     }
     // Settings live with the accounts (always on disk): the flags are the

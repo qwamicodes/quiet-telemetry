@@ -408,7 +408,10 @@ session, `qi_`/`qx_` tokens keep working without one.
 **`QUIET_AUTH=off`**
 - Kept, for local development only: every request is a synthetic local owner,
   no cookie, no CSRF. The server refuses to start with `off` unless `--addr` is
-  a loopback address. Default `on` everywhere, including `make dev` and both
+  a loopback address, or `QUIET_AUTH_OFF_ANY_ADDR=on` is set: in a container
+  quiet must listen on `0.0.0.0` and cannot see that the port is published on
+  the host's loopback only, so `QUIET_AUTH=off make up-history` needs the
+  opt-out (set in `docker-compose.history.yml`). Default `on` everywhere, including `make dev` and both
   compose files (setup takes ten seconds once per data dir).
 
 **Listening address**
