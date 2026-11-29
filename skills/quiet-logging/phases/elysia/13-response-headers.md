@@ -41,12 +41,20 @@ Layout doesn't list one):
 ```ts
 import { RESPONSE_HEADERS } from '<constants path>'
 
-/** Only the allow-listed response headers. A returned `Response` carries its own headers. */
+/** One response header: from a returned `Response` if there is one, otherwise from what the app set. */
+function headerOf(name: string, setHeaders: Record<string, unknown>, responseValue: unknown): string | undefined {
+  if (responseValue instanceof Response) return responseValue.headers.get(name) ?? undefined
+  const value = setHeaders[name]
+  if (value === undefined || value === null) return undefined
+  return String(value)
+}
+
+/** Only the allow-listed response headers. */
 export function responseHeaders(setHeaders: Record<string, unknown>, responseValue: unknown): Record<string, string> {
   const picked: Record<string, string> = {}
   for (const name of RESPONSE_HEADERS) {
-    const value = responseValue instanceof Response ? responseValue.headers.get(name) : setHeaders[name]
-    if (value !== null && value !== undefined) picked[name] = String(value)
+    const value = headerOf(name, setHeaders, responseValue)
+    if (value !== undefined) picked[name] = value
   }
   return picked
 }
