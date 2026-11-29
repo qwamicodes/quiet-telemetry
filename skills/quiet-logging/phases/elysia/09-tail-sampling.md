@@ -11,7 +11,7 @@ when the request ends (tail sampling), once its status, duration and errors are 
 |---|---|---|
 | Failed (any 4xx or 5xx) or has an error, including one handled with `log.capture` | always | `error` |
 | Slow (`duration_ms` ≥ `SLOW_MS`) | always | `slow_request` |
-| A vital operation (an always-kept flow, or `log.keep()`) | always | `vital_operation_sampled` |
+| A vital operation (the route's `keep: true`, or `log.keep()`) | always | `vital_operation_sampled` |
 | A clean, ordinary success | at `SAMPLE_RATE` | `sampled` |
 | No route matched (bots probing `/wp-admin`, `/.env`) | always, or at its own rate | `error` or `sampled` |
 
@@ -47,21 +47,19 @@ internet-facing app's errors.
 
 **Always kept**: operations that must never be sampled away, even when clean.
 1. **None**: only failures and slow requests are always kept.
-2. **By flow**: the user picks flows from the Flows section (`ALWAYS_KEEP_FLOWS`).
-3. **In code**: handlers call `log.keep()` when a request matters (a refund, an admin
-   change).
-4. **Both**.
+2. **Keep option and `log.keep()`**: a route is marked `{ keep: true }`, next to its
+   `flow`, when it always matters (a refund, an admin change). A handler calls
+   `log.keep()` when it only knows while running (a payment above a set amount).
 
 Stop.
 
 ## Step 3 — Constants
-Update `SAMPLE_RATE` (it is already there from the layout phase) and add the others
-the user selected:
+Update `SAMPLE_RATE` (it is already there from the layout phase), and add
+`UNMATCHED_SAMPLE_RATE` if "keep a share" was selected:
 
 ```ts
-export const SAMPLE_RATE = 0.1                     // share of clean successes kept, 1 = every line
-export const UNMATCHED_SAMPLE_RATE = 0.05          // "keep a share" only
-export const ALWAYS_KEEP_FLOWS: string[] = ['refund_payment'] // "by flow" or "both" only
+export const SAMPLE_RATE = 0.1            // share of clean successes kept, 1 = every line
+export const UNMATCHED_SAMPLE_RATE = 0.05 // "keep a share" only
 ```
 
 ## Step 4 — Sampling helper
@@ -80,7 +78,7 @@ type SampleInput = {
   hasError: boolean
   /** No route matched: scanners and bots probing for pages (`/wp-admin`, `/.env`). */
   unmatched: boolean
-  /** Kept on purpose: an always-kept flow, or `log.keep()`. */
+  /** Kept on purpose: the route's `keep: true`, or `log.keep()`. */
   forced: boolean
 }
 
@@ -149,12 +147,12 @@ test.if(UNMATCHED_SAMPLE_RATE < 1)('an unmatched route can be dropped', () => {
 
 ## Step 5 — Use it in the request event
 The request event file after this phase, in full. Compared with before, it imports
-`evaluateSampling` and `ALWAYS_KEEP_FLOWS`, adds `keep` and a `kept` flag, and in `write`
-decides whether to write the line, adding `sample_reason` to it:
+`evaluateSampling`, adds `keep` with a `kept` flag and a `keep` route option next to
+`flow`, and in `write` decides whether to write the line, adding `sample_reason` to it:
 
 ```ts
 import { Elysia } from 'elysia'
-import { ALWAYS_KEEP_FLOWS, REQUEST_ID_HEADER } from '<constants path>'
+import { REQUEST_ID_HEADER } from '<constants path>'
 import { errorFields } from '<errors path>'
 import { addFields } from '<fields path>'
 import { levelFor } from '<level path>'
@@ -184,7 +182,7 @@ function createLog(id: string, client: Client) {
       fields.error = errorFields(error)
       handled = true
     },
-    /** Always keep this line, whatever the sample rate (a refund, an admin action). */
+    /** Always keep this line, whatever the sample rate (from the route's `keep` option, or in a handler). */
     keep() {
       kept = true
     },
@@ -208,7 +206,7 @@ function createLog(id: string, client: Client) {
           durationMs: duration_ms,
           hasError: 'error' in fields,
           unmatched: status === 404 && client.route === undefined,
-          forced: kept || (typeof fields.flow === 'string' && ALWAYS_KEEP_FLOWS.includes(fields.flow)),
+          forced: kept,
         })
         if (sample_reason === 'dropped') return
         const { method, path, ...request } = client
@@ -252,6 +250,11 @@ export const logging = new Elysia({ name: 'logging' })
         log.setFlow(name)
       },
     }),
+    keep: (enabled: boolean) => ({
+      transform({ log }) {
+        if (enabled) log.keep()
+      },
+    }),
   })
   .onError({ as: 'global' }, (ctx) => {
     const log = logOf(ctx)
@@ -267,31 +270,49 @@ The decision runs after `levelFor` and before `redact`, so a dropped line costs 
 redaction work. Unmatched routes are told apart by `client.route`: Elysia only sets it
 when a route matched, so a 404 thrown by a handler is never treated as noise.
 
-Keep what earlier phases chose (the `flow` macro and `setFlow`, `client_request_id`).
-Edit the existing file to match; don't replace code the user added since. Remove
-`keep` (and `'keep'` from `Log`) unless "in code" or "both" was selected, and
-`ALWAYS_KEEP_FLOWS` unless "by flow" or "both" was.
+The `keep` option sets the flag in `transform`, like `flow`, so it runs before
+validation: a route marked `keep: true` is kept even when it fails validation (as an
+`error`).
 
-## Step 6 — Use it in app code
-"In code" or "both" only: call `log.keep()` where a request must always be kept, and
-list each place with why:
+Keep what earlier phases chose (`setFlow`, `client_request_id`). If the flow phase
+chose "in the handler" there is no `flow` macro: add `.macro({ keep })` on its own.
+Edit the existing file to match; don't replace code the user added since. With "none"
+always kept, leave out `keep`, the `kept` flag and the `keep` option, and pass
+`forced: false`.
+
+## Step 6 — Use it in the routes
+"Keep option and `log.keep()`" only. List the routes to mark `keep: true` and the
+handlers that should call `log.keep()`, each with why.
+Stop. The user confirms the list.
+
+Then add them. A route that always matters:
 
 ```ts
-.post('/refunds', async ({ body, log }) => {
-  log.keep() // refunds are always kept, even when they succeed cleanly
+.post('/refunds', ({ body }) => {
   …
-}, { flow: 'refund_payment' })
+}, { flow: 'refund_payment', keep: true })
+```
+
+A handler that only knows while running:
+
+```ts
+.post('/payments', async ({ body, log }) => {
+  const payment = await charge(log, body)
+  if (payment.amount_minor >= LARGE_PAYMENT_MINOR) log.keep() // the threshold lives in the constants file
+  return payment
+}, { flow: 'create_payment' })
 ```
 
 Record the choices in a **Sampling** section in `docs/logging.md`: the rates, how
-unmatched routes are handled, and what is always kept.
+unmatched routes are handled, and the routes and handlers that keep their lines.
 
 ## Done when
 - The sampling test passes.
 - Send 200 requests to a clean route: about `SAMPLE_RATE` of them print a line, each
   with `"sample_reason":"sampled"`.
-- A failing request, a handled error and (if selected) an always-kept flow print a line
-  every time, with `error` or `vital_operation_sampled`.
+- A failing request, a handled error and (if selected) a `keep: true` route and a
+  `log.keep()` handler print a line every time, with `error` or
+  `vital_operation_sampled`. A `keep: true` route that fails validation prints as `error`.
 - "Keep a share" only: 200 requests to an unknown path print about
   `UNMATCHED_SAMPLE_RATE` of them; a 404 thrown by a handler prints every time.
 Stop. Show the diff, the counts and one line of each kind.
