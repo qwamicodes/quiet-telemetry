@@ -61,13 +61,15 @@ Run them in this order. Each framework folder has one file per phase.
 | 7 | Headers (who sent the request) | [07-headers.md](phases/elysia/07-headers.md) |
 | 8 | Redaction | [08-redaction.md](phases/elysia/08-redaction.md) |
 | 9 | Tail sampling | [09-tail-sampling.md](phases/elysia/09-tail-sampling.md) |
-| 10 | Jobs and cron | [10-jobs.md](phases/elysia/10-jobs.md) (Step 1 only) |
-| 11 | Bodies (opt-in) | not written yet |
-| 12 | Verification scripts | not written yet |
+| 10 | Job event (one line per job attempt) | [10-job-event.md](phases/elysia/10-job-event.md) |
+| 11 | Queue workers | [11-queue-workers.md](phases/elysia/11-queue-workers.md) |
+| 12 | Scheduled runs (cron) | not written yet |
+| 13 | Bodies (opt-in) | not written yet |
+| 14 | Verification scripts | not written yet |
 
 Older runs of this skill had two combined phases. In Progress, "Request id and request
 event" means both Request id and Request event are done, and "Levels and error shape"
-means both Error shape and Levels are done.
+means both Error shape and Levels are done. A "Jobs and cron" line with only its first step done means the job system is chosen and recorded; the Job event phase still runs.
 
 ## Frameworks
 

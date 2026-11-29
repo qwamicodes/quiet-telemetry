@@ -78,6 +78,7 @@ const RESERVED = new Set([
   'timestamp', 'level', 'service', 'env', 'version', 'commit_sha',
   'request_id', 'client_request_id', 'method', 'path', 'request', 'status_code', 'duration_ms',
   'flow', 'error', 'sample_reason',
+  'queue', 'job_id', 'attempt', 'queue_wait_ms', 'retry', 'final',
 ])
 
 const isPlainObject = (value: unknown): value is Fields =>
