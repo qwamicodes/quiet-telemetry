@@ -9,7 +9,7 @@ Every route's line carries a `flow`: a short, stable business name such as
 When this service calls another service of ours, it sends its `request_id` so both
 lines share one id. Third-party APIs never receive it.
 
-Not in this phase: business breadcrumbs, levels and error shape, headers,
+Not in this phase: business breadcrumbs, error shape, levels, headers,
 redaction, sampling, jobs.
 
 ## Step 1 — Name the flows
@@ -66,14 +66,14 @@ Option 1: add this macro to the request event plugin, after its `derive`:
 Then on each route:
 
 ```ts
-.post('/orders', ({ body, log }) => {
-  log.add('order', { item_count: body.items.length })
+.post('/orders', ({ body }) => {
   …
 }, { flow: 'create_order', body: t.Object({ items: t.Array(t.String()) }) })
 ```
 
-Option 2: export it to handlers (`export type Log = Pick<RequestLog, 'add' | 'setFlow'>`)
-and call `log.setFlow(…)` as the first line of each handler.
+Option 2: export it to handlers, after `type RequestLog`
+(`export type Log = Pick<RequestLog, 'setFlow'>`; later phases add to it), and call
+`log.setFlow(…)` as the first line of each handler.
 
 Use the reviewed names exactly. Add a **Flows** section to `docs/logging.md`
 listing them (method, route, flow), and keep it in sync when routes change.
@@ -87,11 +87,10 @@ Stop. The user confirms the list.
 For calls to our own services only, send the id in the header:
 
 ```ts
-.post('/orders', async ({ log, requestId }) => {
+.post('/orders', async ({ requestId }) => {
   const stock = await fetch(`${INVENTORY_URL}/stock`, {
     headers: { [REQUEST_ID_HEADER]: requestId },
   }).then((r) => r.json())
-  log.add('inventory', { in_stock: stock.inStock })
   …
 }, { flow: 'create_order' })
 ```
@@ -102,8 +101,7 @@ For calls to our own services only, send the id in the header:
 - Never send the id to third parties.
 - The receiving service must use the request id phase's option 2 (accept client id)
   to keep it. If it uses option 1 or 3, say so.
-- Record what came back with `log.add` (`log.add('inventory', { in_stock })`),
-  not as a list of calls.
+- What came back is recorded in the breadcrumbs phase, with `log.add`.
 
 ## Done when
 - Every route in the Flows section prints its flow on success, on a thrown error

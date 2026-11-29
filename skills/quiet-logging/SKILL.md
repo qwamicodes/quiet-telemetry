@@ -52,15 +52,22 @@ Run them in this order. Each framework folder has one file per phase.
 | # | Phase | Elysia file |
 |---|---|---|
 | 0 | Layout, logger and constants | [00-layout-logger-constants.md](phases/elysia/00-layout-logger-constants.md) |
-| 1 | Request id and request event | [01-request-id-and-event.md](phases/elysia/01-request-id-and-event.md) |
-| 2 | Flow names and outgoing ids | [02-flow-and-outgoing-ids.md](phases/elysia/02-flow-and-outgoing-ids.md) |
-| 3 | Business breadcrumbs (what happened, step by step) | [03-business-breadcrumbs.md](phases/elysia/03-business-breadcrumbs.md) |
-| 4 | Levels and error shape | [04-levels-and-errors.md](phases/elysia/04-levels-and-errors.md) |
-| 5 | Headers (who sent the request) | [05-headers.md](phases/elysia/05-headers.md) |
-| 6 | Redaction | [06-redaction.md](phases/elysia/06-redaction.md) |
-| 7 | Tail sampling | not written yet |
-| 8 | Jobs and cron | [08-jobs.md](phases/elysia/08-jobs.md) (Step 1 only) |
-| 9 | Bodies (opt-in) | not written yet |
+| 1 | Request id | [01-request-id.md](phases/elysia/01-request-id.md) |
+| 2 | Request event (one line per request) | [02-request-event.md](phases/elysia/02-request-event.md) |
+| 3 | Flow names and outgoing ids | [03-flow-and-outgoing-ids.md](phases/elysia/03-flow-and-outgoing-ids.md) |
+| 4 | Business breadcrumbs (what happened, step by step) | [04-business-breadcrumbs.md](phases/elysia/04-business-breadcrumbs.md) |
+| 5 | Error shape | [05-errors.md](phases/elysia/05-errors.md) |
+| 6 | Levels | [06-levels.md](phases/elysia/06-levels.md) |
+| 7 | Headers (who sent the request) | [07-headers.md](phases/elysia/07-headers.md) |
+| 8 | Redaction | [08-redaction.md](phases/elysia/08-redaction.md) |
+| 9 | Tail sampling | not written yet |
+| 10 | Jobs and cron | [10-jobs.md](phases/elysia/10-jobs.md) (Step 1 only) |
+| 11 | Bodies (opt-in) | not written yet |
+| 12 | Verification scripts | not written yet |
+
+Older runs of this skill had two combined phases. In Progress, "Request id and request
+event" means both Request id and Request event are done, and "Levels and error shape"
+means both Error shape and Levels are done.
 
 ## Frameworks
 

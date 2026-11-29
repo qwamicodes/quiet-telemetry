@@ -1,31 +1,21 @@
-# quiet · Elysia · Levels and error shape
+# quiet · Elysia · Error shape
 
 Follow the style rules and run order in `SKILL.md`. Tested on Elysia 1.4.32, Bun 1.4
 and pino 10.
 
 ## Goal
-Each line's `level` says how the request went, and its `error` says what broke and
-why, in quiet's error fields: the error's real type, a readable message, its code, its
-details and its cause. A validation failure lists what was wrong without repeating what
-was sent.
+A failing line's `error` says what broke and why, in quiet's error fields: the error's
+real type, a readable message, its code, its details and its cause. A validation
+failure lists what was wrong without repeating what was sent. An error the app handled
+and carried on from is recorded too.
 
 **The app keeps its own schemas.** Most apps already have error classes and an API error
 response (`{ success: false, error: { code, message } }` or similar). Nothing in them
 changes for quiet: this phase maps the app's errors onto quiet's fields, and the client
 keeps getting the app's own responses.
 
-The levels are the same in every project:
-
-| Level | Meaning | Examples |
-|---|---|---|
-| `error` | The request didn't do what was asked | any 4xx or 5xx: 401, 404, 422, 500 |
-| `warn` | It worked, but not cleanly | an error was handled with `log.capture`, or it was slow |
-| `info` | It worked cleanly | everything else |
-
-A failure is always `error`, even if it was also slow. Noise from expected 4xx (bots
-probing for pages, expired tokens) is handled by sampling, not by lowering the level.
-
-Not in this phase: headers, redaction, sampling, jobs, request/response bodies.
+Not in this phase: levels (everything stays at `info`), headers, redaction, sampling,
+jobs, request/response bodies.
 
 ## Step 1 — Look first
 List (file:line):
@@ -43,7 +33,7 @@ Ask the user to select one for each:
 **Errors in this app**
 1. **Map the app's own errors.** Its error classes and API responses stay exactly as
    they are; `fromAppError` (Step 4) reads its code and details.
-2. **Add the domain error family** (Step 7), for an app with no error classes yet. Each
+2. **Add the domain error family** (Step 6), for an app with no error classes yet. Each
    class has a code and the status it answers with. This changes what the API returns,
    so confirm the list with the user.
 
@@ -62,8 +52,6 @@ Add the stack choice to the constants file:
 ```ts
 export const LOG_STACK = ENV !== 'production' // never: false, always: true
 ```
-
-`SLOW_MS` is already there.
 
 ## Step 4 — Error shape
 Add an errors file next to the request event file (propose the path if the Layout
@@ -124,165 +112,31 @@ Why each part is there:
 Write an **Errors** section in `docs/logging.md`: the app's error classes and how each
 field maps (for example `ApiError.code → error.code`, `ApiError.meta → error.details`).
 
-## Step 5 — Level
-Add a level file next to the request event file:
+## Step 5 — Use it in the request event
+In the request event plugin:
+- import `errorFields` from the errors file, and delete `errorSummary`;
+- `fail` records `errorFields(error)`;
+- add `capture`, next to `add`, and add `'capture'` to the exported `Log` type.
 
 ```ts
-import { SLOW_MS } from '<constants path>'
-
-export type Level = 'info' | 'warn' | 'error'
-
-type LevelInput = { status?: number; durationMs: number; handledError: boolean }
-
-/**
- * How did this request go?
- * - error: it didn't do what was asked (any 4xx or 5xx)
- * - warn:  it worked, but not cleanly (an error was handled, or it was slow)
- * - info:  it worked cleanly
- */
-export function levelFor({ status, durationMs, handledError }: LevelInput): Level {
-  if (status !== undefined && status >= 400) return 'error'
-  if (handledError) return 'warn'
-  if (durationMs >= SLOW_MS) return 'warn'
-  return 'info'
-}
-```
-
-And its test, next to it, following the codebase's test naming:
-
-```ts
-import { expect, test } from 'bun:test'
-import { SLOW_MS } from '<constants path>'
-import { levelFor } from '<level path>'
-
-const cases = [
-  { status: 200, durationMs: 5, handledError: false, expected: 'info', why: 'clean success' },
-  { status: 302, durationMs: 5, handledError: false, expected: 'info', why: 'redirect' },
-  { status: 200, durationMs: SLOW_MS, handledError: false, expected: 'warn', why: 'slow (at threshold)' },
-  { status: 200, durationMs: 5, handledError: true, expected: 'warn', why: 'handled error' },
-  { status: 404, durationMs: 5, handledError: false, expected: 'error', why: 'not found' },
-  { status: 422, durationMs: 5, handledError: false, expected: 'error', why: 'validation' },
-  { status: 402, durationMs: SLOW_MS * 2, handledError: true, expected: 'error', why: 'failure wins over slow and handled' },
-  { status: 500, durationMs: 5, handledError: false, expected: 'error', why: 'server error' },
-  { status: undefined, durationMs: 5, handledError: false, expected: 'info', why: 'status unknown' },
-] as const
-
-for (const { expected, why, ...input } of cases) {
-  test(`${input.status} ${why} → ${expected}`, () => expect(levelFor(input)).toBe(expected))
-}
-```
-
-## Step 6 — Use them in the request event
-The request event file after this phase, in full. Compared with before, it imports
-`errorFields` and `levelFor`, adds `capture` and a `handled` flag, records errors with
-`errorFields` in `fail`, and picks the level in `write`:
-
-```ts
-import { Elysia } from 'elysia'
-import { REQUEST_ID_HEADER } from '<constants path>'
 import { errorFields } from '<errors path>'
-import { addFields } from '<fields path>'
-import { levelFor } from '<level path>'
-import { errorStatus, responseStatus } from '<status path>'
-import { logger } from '<logger path>'
-import { requestId } from '<request id path>'
-import { readRequest, requestContext, type Client } from '<request context path>'
-
-type Fields = Record<string, unknown>
-
-function createLog(id: string, client: Client) {
-  const start = performance.now()
-  const fields: Fields = {}
-  let written = false
-  let handled = false
-
-  return {
-    /** Add to an entity on this request's line; a second add merges into it. */
-    add(entity: string, data: unknown) {
-      return addFields(fields, entity, data)
-    },
+…
     /** Record an error you handled; the request can still succeed. */
     capture(error: unknown) {
       fields.error = errorFields(error)
-      handled = true
     },
-    /** Plugin only: name the flow (from the route's `flow` option). */
-    setFlow(name: string) {
-      fields.flow = name
-    },
+    …
     /** Plugin only: record the error the request failed with. */
     fail(error: unknown) {
       fields.error = errorFields(error)
     },
-    /** Plugin only: write the line, once. */
-    write(status: number | undefined) {
-      if (written) return
-      written = true
-      try {
-        const duration_ms = Math.round(performance.now() - start)
-        const level = levelFor({ status, durationMs: duration_ms, handledError: handled })
-        const { method, path, ...request } = client
-        logger[level]({ ...fields, request_id: id, method, path, request, status_code: status, duration_ms })
-      } catch {
-        // A logging failure must never affect the response or the process.
-      }
-    },
-  }
-}
-
-type RequestLog = ReturnType<typeof createLog>
-export type Log = Pick<RequestLog, 'add' | 'capture'>
-
-/** The request's log, if `derive` ran for it. */
-const logOf = (ctx: object): RequestLog | undefined => ('log' in ctx ? (ctx.log as RequestLog) : undefined)
-
-/** What `writeUnroutedLine` needs from Elysia's error context. */
-type UnroutedContext = {
-  request: Request
-  error: unknown
-  set: { headers: Record<string, unknown> }
-  server: { requestIP(request: Request): { address: string } | null } | null
-}
-
-/** `derive` never ran (unmatched route, unparsable body): read the request and write its line now. */
-function writeUnroutedLine({ request, error, set, server }: UnroutedContext) {
-  const client = readRequest(request, { socketIp: server?.requestIP(request)?.address })
-  const log = createLog(String(set.headers[REQUEST_ID_HEADER]), client)
-  log.fail(error)
-  log.write(errorStatus(error))
-}
-
-export const logging = new Elysia({ name: 'logging' })
-  .use(requestId)
-  .use(requestContext)
-  .derive({ as: 'global' }, ({ requestId, client }) => ({ log: createLog(requestId, client) }))
-  .macro({
-    flow: (name: string) => ({
-      transform({ log }) {
-        log.setFlow(name)
-      },
-    }),
-  })
-  .onError({ as: 'global' }, (ctx) => {
-    const log = logOf(ctx)
-    if (log) log.fail(ctx.error) // the line is written in onAfterResponse
-    else writeUnroutedLine(ctx)
-  })
-  .onAfterResponse({ as: 'global' }, ({ log, set, responseValue }) => {
-    log?.write(responseStatus(set.status, responseValue))
-  })
+…
+export type Log = Pick<RequestLog, 'add' | 'capture'>   // keep 'setFlow' if it is there
 ```
 
-Keep what earlier phases chose:
-- the `flow` macro and `setFlow` (and `setFlow` in `Log` if the flow phase chose option 2);
-- `client_request_id` (read in `readRequest`, written next to `request_id`) if the
-  request id phase chose option 3.
+Nothing else in the file changes.
 
-Edit the existing file to match; don't replace code the user added since.
-The file is about 85 lines. That is expected: do not split it unless the user asks.
-The request context plugin does not change in this phase.
-
-## Step 7 — Use it in app code
+## Step 6 — Use it in app code
 **Option 1 (map the app's own errors):** edit `fromAppError` to read the app's fields.
 Don't rename, reshape or re-status the app's errors.
 
@@ -355,33 +209,33 @@ throw new PaymentError('payment declined', { provider: 'paystack', reason: charg
 throw new DependencyError('sms provider failed', { provider: 'hubtel' }, { cause: error })
 ```
 
-**Wrap with `cause`** when rethrowing, so the original reason stays on the line:
-`throw new Error('order insert failed', { cause: error })`.
+**Both options:**
+- **Wrap with `cause`** when rethrowing, so the original reason stays on the line:
+  `throw new Error('order insert failed', { cause: error })`.
+- **Handled errors** use `log.capture`:
 
-**Handled errors** use `log.capture`:
-
-```ts
-try {
-  await cache.set(key, value)
-} catch (error) {
-  log.capture(error)   // the request carries on; the line still shows what failed
-}
-```
+  ```ts
+  try {
+    await cache.set(key, value)
+  } catch (error) {
+    log.capture(error)   // the request carries on; the line still shows what failed
+  }
+  ```
 
 Existing project: for each `catch` from Step 1 that logs and carries on, replace the
 log call with `log.capture(error)`. Leave `catch` blocks that rethrow as they are.
 If the app's error handler is registered before `logging`, move `.use(logging)` first.
 
 ## Done when
-Show one line each for: a success, a slow success, a validation failure, an
-unparsable body, an unknown route, a thrown error with a `cause`, a domain error
-with `details`, and a handled error on a successful request. For example:
+Show one line each for: a validation failure, an unparsable body, an unknown route, a
+thrown error with a `cause`, an app (or domain) error with `details`, and a handled
+error on a successful request. For example:
 
-`{"level":"error","flow":"sign_up","status_code":422,"error":{"name":"ValidationError","message":"invalid body","code":"VALIDATION","details":{"on":"body","issues":[{"path":"/email","summary":"Property 'email' should be email"}]}},…}`
+`{"level":"info","flow":"sign_up","status_code":422,"error":{"name":"ValidationError","message":"invalid body","code":"VALIDATION","details":{"on":"body","issues":[{"path":"/email","summary":"Property 'email' should be email"}]}},…}`
 
-- The level test passes, and each line's level matches the table in the Goal.
 - An app error's line shows its mapped `code` and `details`, and the client still
   receives the app's own error response.
 - A validation error lists every issue, and no submitted value (such as a password)
   appears in it.
+- Lines are still `info`: the levels phase is next.
 Stop. Show the diff and the lines.
