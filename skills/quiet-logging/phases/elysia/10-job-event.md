@@ -34,9 +34,11 @@ Not in this phase: connecting the queue's workers, scheduled runs without a queu
 Read the jobs answer in the Layout section of `docs/logging.md`.
 
 - **A queue is in use** (BullMQ, pg-boss, bunqueue): use it. Do not suggest switching.
-- **Only a scheduler** (`Bun.cron`, `@elysiajs/cron`), or **"none"**: stop here and
-  tell the user this phase and the queue workers phase are skipped (the scheduled runs
-  phase covers schedulers).
+- **Only a scheduler** (`Bun.cron`, `@elysiajs/cron`): this phase still runs, because
+  the scheduled runs phase uses the job event; skip only Step 2's queue questions. The
+  queue workers phase is skipped.
+- **"none"**: stop here and tell the user this phase, the queue workers phase and the
+  scheduled runs phase are skipped.
 - **"planned"**: ask the user to select one, then stop:
 
   Queues (work triggered by requests, with retries):
@@ -159,11 +161,18 @@ export type JobAttempt = {
   requestId?: string
 }
 
-/** The enqueuing request's id, from the job's data. */
-export const requestIdOf = (data: unknown): string | undefined =>
-  data && typeof data === 'object' && 'request_id' in data && typeof data.request_id === 'string'
-    ? data.request_id
-    : undefined
+/** A plain object, such as a job's data. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** The id of the request that enqueued the job, if the job's data carries one. */
+export function requestIdOf(data: unknown): string | undefined {
+  if (!isRecord(data)) return undefined
+  const id = data.request_id
+  if (typeof id !== 'string' || id === '') return undefined
+  return id
+}
 
 function createJobLog(job: JobAttempt) {
   const start = performance.now()

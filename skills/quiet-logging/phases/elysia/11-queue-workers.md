@@ -11,7 +11,7 @@ shows the request and its jobs, retries included, as one flow.
 Not in this phase: scheduled runs without a queue, request/response bodies.
 
 ## Step 1 — Look first
-Skip this phase if the job event phase was skipped.
+Skip this phase if the project has no queue (the Layout's jobs answer).
 Read the Flows section of `docs/logging.md` for the job flow names, and list (file:line)
 each worker and each place a job is enqueued, as the job event phase found them.
 Stop.
@@ -26,6 +26,16 @@ queue's own job fields. Only the selected one:
 import { UnrecoverableError, type Job } from 'bullmq'
 import { requestIdOf, type JobAttempt } from '<job event path>'
 
+/**
+ * How long the first attempt waited before it started. A retry's wait isn't known:
+ * the job's timestamps then include the earlier attempts and their backoff.
+ */
+function firstAttemptWaitMs(job: Job, attempt: number): number | undefined {
+  if (attempt !== 1 || !job.processedOn) return undefined
+  const delay = job.opts.delay ?? 0
+  return job.processedOn - job.timestamp - delay
+}
+
 /** One BullMQ attempt, in quiet's job fields. */
 export function bullmqAttempt(job: Job, flow: string): JobAttempt {
   const attempt = job.attemptsMade + 1
@@ -35,8 +45,7 @@ export function bullmqAttempt(job: Job, flow: string): JobAttempt {
     jobId: String(job.id),
     attempt,
     maxAttempts: Math.max(1, job.opts.attempts ?? 1),
-    // Only the first attempt's wait is known: a retry's includes earlier attempts and backoff.
-    queueWaitMs: attempt === 1 && job.processedOn ? job.processedOn - job.timestamp - (job.opts.delay ?? 0) : undefined,
+    queueWaitMs: firstAttemptWaitMs(job, attempt),
     requestId: requestIdOf(job.data),
   }
 }
@@ -71,6 +80,16 @@ export function pgBossAttempt(job: JobWithMetadata<unknown>, flow: string): JobA
 import { UnrecoverableError, type Job } from 'bunqueue/client'
 import { requestIdOf, type JobAttempt } from '<job event path>'
 
+/**
+ * How long the first attempt waited before it started. A retry's wait isn't known:
+ * the job's timestamps then include the earlier attempts and their backoff.
+ */
+function firstAttemptWaitMs(job: Job, attempt: number): number | undefined {
+  if (attempt !== 1 || !job.processedOn) return undefined
+  const delay = job.opts.delay ?? 0
+  return job.processedOn - job.timestamp - delay
+}
+
 /** One bunqueue attempt, in quiet's job fields. */
 export function bunqueueAttempt(job: Job, flow: string): JobAttempt {
   const attempt = job.attemptsMade + 1
@@ -80,8 +99,7 @@ export function bunqueueAttempt(job: Job, flow: string): JobAttempt {
     jobId: String(job.id),
     attempt,
     maxAttempts: Math.max(1, job.opts.attempts ?? 1),
-    // Only the first attempt's wait is known: a retry's includes earlier attempts and backoff.
-    queueWaitMs: attempt === 1 && job.processedOn ? job.processedOn - job.timestamp - (job.opts.delay ?? 0) : undefined,
+    queueWaitMs: firstAttemptWaitMs(job, attempt),
     requestId: requestIdOf(job.data),
   }
 }

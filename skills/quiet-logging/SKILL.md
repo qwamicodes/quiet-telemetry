@@ -40,6 +40,8 @@ the Progress section lists the remaining phases under **Not done yet**.
 - Follow this codebase's folders, file naming, exports and import aliases.
 - Every tunable value lives in the agreed constants file. Never inline one.
 - Only build what the current phase asks for. Do not handle later phases' cases.
+- Write conditions out in full. No one-line chains of `&&`, `?:` and `??` that test and
+  pick a value at once: name a small helper and use early returns instead.
 - When there is a choice, list the options and let the user select. Do not recommend or default.
 - When a step says Stop, show your output and wait.
 - After the layout phase: read the Layout section of `docs/logging.md` first. Create
@@ -63,7 +65,7 @@ Run them in this order. Each framework folder has one file per phase.
 | 9 | Tail sampling | [09-tail-sampling.md](phases/elysia/09-tail-sampling.md) |
 | 10 | Job event (one line per job attempt) | [10-job-event.md](phases/elysia/10-job-event.md) |
 | 11 | Queue workers | [11-queue-workers.md](phases/elysia/11-queue-workers.md) |
-| 12 | Scheduled runs (cron) | not written yet |
+| 12 | Scheduled runs (cron) | [12-scheduled-runs.md](phases/elysia/12-scheduled-runs.md) |
 | 13 | Bodies (opt-in) | not written yet |
 | 14 | Verification scripts | not written yet |
 
