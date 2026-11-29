@@ -236,8 +236,16 @@ export type Log = Pick<RequestLog, 'add' | 'capture'>
 /** The request's log, if `derive` ran for it. */
 const logOf = (ctx: object): RequestLog | undefined => ('log' in ctx ? (ctx.log as RequestLog) : undefined)
 
+/** What `writeUnroutedLine` needs from Elysia's error context. */
+type UnroutedContext = {
+  request: Request
+  error: unknown
+  set: { headers: Record<string, unknown> }
+  server: { requestIP(request: Request): { address: string } | null } | null
+}
+
 /** `derive` never ran (unmatched route, unparsable body): read the request and write its line now. */
-function writeUnroutedLine({ request, set, server, error }: { request: Request; set: { headers: Record<string, unknown> }; server: { requestIP(request: Request): { address: string } | null } | null; error: unknown }) {
+function writeUnroutedLine({ request, error, set, server }: UnroutedContext) {
   const client = readRequest(request, { socketIp: server?.requestIP(request)?.address })
   const log = createLog(String(set.headers[REQUEST_ID_HEADER]), client)
   log.fail(error)
