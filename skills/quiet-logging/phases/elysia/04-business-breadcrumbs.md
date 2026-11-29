@@ -76,7 +76,7 @@ type Fields = Record<string, unknown>
 /** Keys the plugin owns. `log.add` can't overwrite them: flow comes from the route, errors from `capture`. */
 const RESERVED = new Set([
   'timestamp', 'level', 'service', 'env', 'version', 'commit_sha',
-  'request_id', 'client_request_id', 'method', 'path', 'request', 'status_code', 'duration_ms',
+  'request_id', 'client_request_id', 'method', 'path', 'request', 'response', 'status_code', 'duration_ms',
   'flow', 'error', 'sample_reason',
   'queue', 'job_id', 'attempt', 'queue_wait_ms', 'retry', 'final',
 ])

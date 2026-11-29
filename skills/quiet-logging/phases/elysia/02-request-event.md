@@ -119,7 +119,7 @@ bodies, so `onError` writes those lines itself (`writeUnroutedLine`). The plugin
 fields come last so nothing added later can overwrite them:
 
 ```ts
-import { Elysia } from 'elysia'
+import { Elysia, ValidationError } from 'elysia'
 import { REQUEST_ID_HEADER } from '<constants path>'
 import { errorStatus, responseStatus } from '<status path>'
 import { logger } from '<logger path>'
@@ -128,9 +128,16 @@ import { readRequest, requestContext, type Client } from '<request context path>
 
 type Fields = Record<string, unknown>
 
-/** A basic error for the line. The error shape phase replaces this with `errorFields`. */
-const errorSummary = (error: unknown) =>
-  error instanceof Error ? { name: error.name, message: error.message } : { message: String(error) }
+/**
+ * A basic error for the line. The error shape phase replaces this with `errorFields`.
+ * A validation error's message holds the submitted body (passwords included), so only
+ * what failed is kept.
+ */
+function errorSummary(error: unknown) {
+  if (error instanceof ValidationError) return { name: 'ValidationError', message: `invalid ${error.type}` }
+  if (error instanceof Error) return { name: error.name, message: error.message }
+  return { message: String(error) }
+}
 
 function createLog(id: string, client: Client) {
   const start = performance.now()
@@ -228,6 +235,7 @@ Leave lines that carry anything else: the breadcrumbs phase moves that into the 
   exactly one line with `request_id` and the status the client got (302 for the
   redirect), and the response's `x-request-id` header matches it.
 - If the app has its own error handler, a failing request's line still has its `error`.
+- A validation failure's line says `invalid body` and contains nothing that was sent.
 - `path` has no query string; the query is under `request.query`, and route params
   under `request.params`.
 - A 404 line shows its path and query.

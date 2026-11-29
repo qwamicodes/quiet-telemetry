@@ -66,8 +66,9 @@ Run them in this order. Each framework folder has one file per phase.
 | 10 | Job event (one line per job attempt) | [10-job-event.md](phases/elysia/10-job-event.md) |
 | 11 | Queue workers | [11-queue-workers.md](phases/elysia/11-queue-workers.md) |
 | 12 | Scheduled runs (cron) | [12-scheduled-runs.md](phases/elysia/12-scheduled-runs.md) |
-| 13 | Bodies (opt-in) | not written yet |
-| 14 | Verification scripts | not written yet |
+| 13 | Response headers | [13-response-headers.md](phases/elysia/13-response-headers.md) |
+| 14 | Bodies (opt-in, per route) | [14-bodies.md](phases/elysia/14-bodies.md) |
+| 15 | Verification scripts | not written yet |
 
 Older runs of this skill had two combined phases. In Progress, "Request id and request
 event" means both Request id and Request event are done, and "Levels and error shape"
