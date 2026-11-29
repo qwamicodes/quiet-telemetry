@@ -60,7 +60,7 @@ Run them in this order. Each framework folder has one file per phase.
 | 6 | Levels | [06-levels.md](phases/elysia/06-levels.md) |
 | 7 | Headers (who sent the request) | [07-headers.md](phases/elysia/07-headers.md) |
 | 8 | Redaction | [08-redaction.md](phases/elysia/08-redaction.md) |
-| 9 | Tail sampling | not written yet |
+| 9 | Tail sampling | [09-tail-sampling.md](phases/elysia/09-tail-sampling.md) |
 | 10 | Jobs and cron | [10-jobs.md](phases/elysia/10-jobs.md) (Step 1 only) |
 | 11 | Bodies (opt-in) | not written yet |
 | 12 | Verification scripts | not written yet |

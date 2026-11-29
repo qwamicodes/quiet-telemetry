@@ -77,7 +77,7 @@ type Fields = Record<string, unknown>
 const RESERVED = new Set([
   'timestamp', 'level', 'service', 'env', 'version', 'commit_sha',
   'request_id', 'client_request_id', 'method', 'path', 'request', 'status_code', 'duration_ms',
-  'flow', 'error',
+  'flow', 'error', 'sample_reason',
 ])
 
 const isPlainObject = (value: unknown): value is Fields =>
