@@ -5,8 +5,14 @@ and pino 10.
 
 ## Goal
 Each line's `level` says how the request went, and its `error` says what broke and
-why, in plain fields: the error's real type, a readable message, its details and its
-cause. A validation failure lists what was wrong without repeating what was sent.
+why, in quiet's error fields: the error's real type, a readable message, its code, its
+details and its cause. A validation failure lists what was wrong without repeating what
+was sent.
+
+**The app keeps its own schemas.** Most apps already have error classes and an API error
+response (`{ success: false, error: { code, message } }` or similar). Nothing in them
+changes for quiet: this phase maps the app's errors onto quiet's fields, and the client
+keeps getting the app's own responses.
 
 The levels are the same in every project:
 
@@ -23,34 +29,38 @@ Not in this phase: headers, redaction, sampling, jobs, request/response bodies.
 
 ## Step 1 — Look first
 List (file:line):
-- error classes in the codebase (domain errors such as `PaymentError`), what they
-  carry and which HTTP status each one returns today;
-- any `onError` handlers or error-mapping plugins;
+- the app's error classes: what each carries (its code, status, details, under whatever
+  names it uses) and which HTTP status each one returns today;
+- the app's API error response schema, and the `onError` handler or plugin that builds it;
+- where that handler is registered compared with `logging` (it must come after);
 - `catch` blocks that log an error and carry on (`console.error`, `logger.error`)
   instead of rethrowing.
 Stop.
 
-## Step 2 — Choose the rules
+## Step 2 — Choose
 Ask the user to select one for each:
 
-**Stack traces**
-1. Never.
-2. Outside production only.
+**Errors in this app**
+1. **Map the app's own errors.** Its error classes and API responses stay exactly as
+   they are; `fromAppError` (Step 4) reads its code and details.
+2. **Add the domain error family** (Step 7), for an app with no error classes yet. Each
+   class has a code and the status it answers with. This changes what the API returns,
+   so confirm the list with the user.
+
+**Stack traces**: the list of files, lines and functions that led to the error. It
+points at the exact line in the code, but it is long (often 1–3 KB per error), it
+repeats in every failing line, and it shows internal file paths.
+1. Never: the error's type, code, details and cause are enough to understand it.
+2. Outside production only: full detail while developing, compact lines in production.
 3. Always.
 
-**Domain error statuses** (a thrown domain error returns 500 unless its class says otherwise)
-1. Leave them as they are.
-2. Give error classes a `status` (such as 402 for a declined payment). This changes
-   what the API returns, so confirm each class with the user.
-
-Stop. The stack choice becomes a constant in Step 3.
+Stop.
 
 ## Step 3 — Constants
-Add to the constants file, with the selected values:
+Add the stack choice to the constants file:
 
 ```ts
 export const LOG_STACK = ENV !== 'production' // never: false, always: true
-export const MAX_VALIDATION_ISSUES = 5
 ```
 
 `SLOW_MS` is already there.
@@ -61,54 +71,68 @@ doesn't list one):
 
 ```ts
 import { ValidationError } from 'elysia'
-import { LOG_STACK, MAX_VALIDATION_ISSUES } from '<constants path>'
+import { LOG_STACK } from '<constants path>'
 
-/** Turn any thrown value into a readable, structured error for the request line. */
-export function errorFields(error: unknown, code?: string): Record<string, unknown> {
-  if (!(error instanceof Error)) return { message: String(error) }
-  const fields: Record<string, unknown> = {
-    name: error.name === 'Error' ? error.constructor.name : error.name,
-    message: error.message,
+export type ErrorFields = {
+  name: string
+  message: string
+  code?: string
+  details?: unknown
+  cause?: { name: string; message: string }
+  stack?: string
+}
+
+const nameOf = (error: Error) => (error.name === 'Error' ? error.constructor.name : error.name)
+
+/**
+ * How this app's own errors map onto quiet's fields. Edit this to read the app's error
+ * shape (its code, its details); never change the app's errors or API responses for quiet.
+ */
+function fromAppError(error: Error): Pick<ErrorFields, 'code' | 'details'> {
+  const { code, details } = error as Error & { code?: unknown; details?: unknown }
+  return { code: typeof code === 'string' ? code : undefined, details }
+}
+
+/** Elysia's validation error: what failed, never what was sent (`error.value` is the client's data). */
+function fromValidationError(error: ValidationError): Pick<ErrorFields, 'message' | 'details'> {
+  return {
+    message: `invalid ${error.type}`,
+    details: { on: error.type, issues: error.all.map((issue) => ({ path: issue.path, summary: issue.summary })) },
   }
-  if (code && code !== 'UNKNOWN') fields.code = code
-  if (error instanceof ValidationError) {
-    fields.message = `invalid ${error.type}`
-    fields.details = {
-      on: error.type,
-      issues: error.all.slice(0, MAX_VALIDATION_ISSUES).map((issue) => ({ path: issue.path, summary: issue.summary })),
-    } // never error.value: it is the data the client sent
-  } else if ('details' in error) {
-    fields.details = error.details
-  }
-  if (error.cause instanceof Error) fields.cause = { name: error.cause.name, message: error.cause.message }
+}
+
+/** Any thrown value as a readable, structured error for the line. */
+export function errorFields(error: unknown): ErrorFields {
+  if (!(error instanceof Error)) return { name: 'NonError', message: String(error) }
+  const fields: ErrorFields = { name: nameOf(error), message: error.message, ...fromAppError(error) }
+  if (error instanceof ValidationError) Object.assign(fields, fromValidationError(error))
+  if (error.cause instanceof Error) fields.cause = { name: nameOf(error.cause), message: error.cause.message }
   if (LOG_STACK && error.stack) fields.stack = error.stack
   return fields
 }
 ```
 
-Why each line is there:
-- Elysia's own errors all report `name: "Error"`; the real type is the constructor
-  (`ValidationError`, `ParseError`, `NotFoundError`).
-- A validation error's `message` is a JSON string and its `value` is the submitted
-  body, which can hold passwords. The issues list replaces both.
+Why each part is there:
+- **`fromAppError`** is the only place that knows the app's error shape. If the app calls
+  its code `errorCode` or its details `meta`, read those here. Elysia's own errors
+  already carry `code` (`VALIDATION`, `NOT_FOUND`, `PARSE`), so they map the same way.
+- **`nameOf`**: Elysia's own errors all report `name: "Error"`; the real type is the
+  constructor (`ValidationError`, `ParseError`, `NotFoundError`).
+- **`fromValidationError`**: a validation error's `message` is a JSON string and its
+  `value` is the submitted body, which can hold passwords. Every issue is listed instead.
+
+Write an **Errors** section in `docs/logging.md`: the app's error classes and how each
+field maps (for example `ApiError.code → error.code`, `ApiError.meta → error.details`).
 
 ## Step 5 — Level
-Add a level file next to the request event file (propose the path if the Layout
-doesn't list one):
+Add a level file next to the request event file:
 
 ```ts
 import { SLOW_MS } from '<constants path>'
 
 export type Level = 'info' | 'warn' | 'error'
 
-type LevelInput = {
-  /** The status the client received. */
-  status: number
-  /** How long the request took. */
-  durationMs: number
-  /** An error was recorded with log.capture() and the request carried on. */
-  handledError: boolean
-}
+type LevelInput = { status?: number; durationMs: number; handledError: boolean }
 
 /**
  * How did this request go?
@@ -117,7 +141,7 @@ type LevelInput = {
  * - info:  it worked cleanly
  */
 export function levelFor({ status, durationMs, handledError }: LevelInput): Level {
-  if (status >= 400) return 'error'
+  if (status !== undefined && status >= 400) return 'error'
   if (handledError) return 'warn'
   if (durationMs >= SLOW_MS) return 'warn'
   return 'info'
@@ -140,6 +164,7 @@ const cases = [
   { status: 422, durationMs: 5, handledError: false, expected: 'error', why: 'validation' },
   { status: 402, durationMs: SLOW_MS * 2, handledError: true, expected: 'error', why: 'failure wins over slow and handled' },
   { status: 500, durationMs: 5, handledError: false, expected: 'error', why: 'server error' },
+  { status: undefined, durationMs: 5, handledError: false, expected: 'info', why: 'status unknown' },
 ] as const
 
 for (const { expected, why, ...input } of cases) {
@@ -149,14 +174,16 @@ for (const { expected, why, ...input } of cases) {
 
 ## Step 6 — Use them in the request event
 The request event file after this phase, in full. Compared with before, it imports
-`errorFields` and `levelFor`, has a `handled` flag and a `capture` method, picks the
-level in `write`, and passes Elysia's error `code` to `errorFields` in `onError`:
+`errorFields` and `levelFor`, adds `capture` and a `handled` flag, records errors with
+`errorFields` in `fail`, and picks the level in `write`:
 
 ```ts
 import { Elysia } from 'elysia'
 import { REQUEST_ID_HEADER } from '<constants path>'
 import { errorFields } from '<errors path>'
+import { addFields } from '<fields path>'
 import { levelFor } from '<level path>'
+import { errorStatus, responseStatus } from '<status path>'
 import { logger } from '<logger path>'
 import { requestId } from '<request id path>'
 import { readRequest, requestContext, type Client } from '<request context path>'
@@ -170,34 +197,32 @@ function createLog(id: string, client: Client) {
   let handled = false
 
   return {
-    fields,
     /** Add to an entity on this request's line; a second add merges into it. */
-    add(entity: string, data: Fields) {
-      const existing = fields[entity]
-      fields[entity] = existing && typeof existing === 'object' ? { ...existing, ...data } : data
+    add(entity: string, data: unknown) {
+      return addFields(fields, entity, data)
     },
     /** Record an error you handled; the request can still succeed. */
     capture(error: unknown) {
       fields.error = errorFields(error)
       handled = true
     },
-    /** Write the line once. Called by the plugin only. */
-    write(status: number) {
+    /** Plugin only: name the flow (from the route's `flow` option). */
+    setFlow(name: string) {
+      fields.flow = name
+    },
+    /** Plugin only: record the error the request failed with. */
+    fail(error: unknown) {
+      fields.error = errorFields(error)
+    },
+    /** Plugin only: write the line, once. */
+    write(status: number | undefined) {
       if (written) return
       written = true
       try {
         const duration_ms = Math.round(performance.now() - start)
         const level = levelFor({ status, durationMs: duration_ms, handledError: handled })
         const { method, path, ...request } = client
-        logger[level]({
-          ...fields,
-          request_id: id,
-          method,
-          path,
-          request,
-          status_code: status,
-          duration_ms,
-        })
+        logger[level]({ ...fields, request_id: id, method, path, request, status_code: status, duration_ms })
       } catch {
         // A logging failure must never affect the response or the process.
       }
@@ -205,7 +230,19 @@ function createLog(id: string, client: Client) {
   }
 }
 
-export type Log = Pick<ReturnType<typeof createLog>, 'add' | 'capture'>
+type RequestLog = ReturnType<typeof createLog>
+export type Log = Pick<RequestLog, 'add' | 'capture'>
+
+/** The request's log, if `derive` ran for it. */
+const logOf = (ctx: object): RequestLog | undefined => ('log' in ctx ? (ctx.log as RequestLog) : undefined)
+
+/** `derive` never ran (unmatched route, unparsable body): read the request and write its line now. */
+function writeUnroutedLine({ request, set, server, error }: { request: Request; set: { headers: Record<string, unknown> }; server: { requestIP(request: Request): { address: string } | null } | null; error: unknown }) {
+  const client = readRequest(request, { socketIp: server?.requestIP(request)?.address })
+  const log = createLog(String(set.headers[REQUEST_ID_HEADER]), client)
+  log.fail(error)
+  log.write(errorStatus(error))
+}
 
 export const logging = new Elysia({ name: 'logging' })
   .use(requestId)
@@ -214,49 +251,100 @@ export const logging = new Elysia({ name: 'logging' })
   .macro({
     flow: (name: string) => ({
       transform({ log }) {
-        log.fields.flow = name
+        log.setFlow(name)
       },
     }),
   })
   .onError({ as: 'global' }, (ctx) => {
-    const { error, code, request, set } = ctx
-    if ('log' in ctx) {
-      (ctx.log as ReturnType<typeof createLog>).fields.error = errorFields(error, String(code))
-      return
-    }
-    // derive never ran (unmatched route, unparsable body): read the request and write the line here
-    const client = readRequest(request, { socketIp: ctx.server?.requestIP(request)?.address })
-    const fallback = createLog(String(set.headers[REQUEST_ID_HEADER]), client)
-    fallback.fields.error = errorFields(error, String(code))
-    fallback.write(error && typeof error === 'object' && 'status' in error ? Number(error.status) : Number(set.status ?? 500))
+    const log = logOf(ctx)
+    if (log) log.fail(ctx.error) // the line is written in onAfterResponse
+    else writeUnroutedLine(ctx)
   })
-  .onAfterResponse({ as: 'global' }, ({ log, set }) => {
-    log?.write(Number(set.status ?? 200))
+  .onAfterResponse({ as: 'global' }, ({ log, set, responseValue }) => {
+    log?.write(responseStatus(set.status, responseValue))
   })
 ```
 
 Keep what earlier phases chose:
-- the `flow` macro only if the flow phase chose the route option;
+- the `flow` macro and `setFlow` (and `setFlow` in `Log` if the flow phase chose option 2);
 - `client_request_id` (read in `readRequest`, written next to `request_id`) if the
   request id phase chose option 3.
 
 Edit the existing file to match; don't replace code the user added since.
-The file is about 80 lines. That is expected: do not split it unless the user asks.
+The file is about 85 lines. That is expected: do not split it unless the user asks.
 The request context plugin does not change in this phase.
 
 ## Step 7 — Use it in app code
-**Domain errors explain themselves.** Error classes carry what a reader needs:
+**Option 1 (map the app's own errors):** edit `fromAppError` to read the app's fields.
+Don't rename, reshape or re-status the app's errors.
+
+**Option 2 (domain error family):** add an app errors file with the confirmed classes.
+Each one answers with its status and carries a code and details for the line:
 
 ```ts
-export class PaymentError extends Error {
-  name = 'PaymentError'
-  status = 402 // only with "give error classes a status"; Elysia uses it as the response status
-  constructor(message: string, public details: Record<string, unknown>) {
-    super(message)
+/** Base for this app's errors: a stable code, the HTTP status to answer with, and details for the line. */
+export class AppError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+    readonly status: number,
+    readonly details?: Record<string, unknown>,
+    options?: ErrorOptions,
+  ) {
+    super(message, options)
+    this.name = new.target.name
   }
 }
 
-throw new PaymentError('payment declined', { provider: 'paystack', reason: 'insufficient_funds' })
+type ErrorArgs = [message: string, details?: Record<string, unknown>, options?: ErrorOptions]
+
+/** The request itself is malformed or missing something. */
+export class BadRequestError extends AppError {
+  constructor(...[message, details, options]: ErrorArgs) { super(message, 'BAD_REQUEST', 400, details, options) }
+}
+/** No valid credentials. */
+export class UnauthorizedError extends AppError {
+  constructor(...[message, details, options]: ErrorArgs) { super(message, 'UNAUTHORIZED', 401, details, options) }
+}
+/** A payment was declined or failed. */
+export class PaymentError extends AppError {
+  constructor(...[message, details, options]: ErrorArgs) { super(message, 'PAYMENT_FAILED', 402, details, options) }
+}
+/** Signed in, but not allowed to do this. */
+export class ForbiddenError extends AppError {
+  constructor(...[message, details, options]: ErrorArgs) { super(message, 'FORBIDDEN', 403, details, options) }
+}
+/** The thing asked for doesn't exist. */
+export class ResourceNotFoundError extends AppError {
+  constructor(...[message, details, options]: ErrorArgs) { super(message, 'NOT_FOUND', 404, details, options) }
+}
+/** It clashes with the current state (already exists, already paid, stale version). */
+export class ConflictError extends AppError {
+  constructor(...[message, details, options]: ErrorArgs) { super(message, 'CONFLICT', 409, details, options) }
+}
+/** Valid input, but a business rule says no (limit reached, not eligible). */
+export class BusinessRuleError extends AppError {
+  constructor(...[message, details, options]: ErrorArgs) { super(message, 'RULE_VIOLATED', 422, details, options) }
+}
+/** Too many requests from this client. */
+export class RateLimitError extends AppError {
+  constructor(...[message, details, options]: ErrorArgs) { super(message, 'RATE_LIMITED', 429, details, options) }
+}
+/** A service we depend on (payments, SMS, email, another of our services) failed. */
+export class DependencyError extends AppError {
+  constructor(...[message, details, options]: ErrorArgs) { super(message, 'DEPENDENCY_FAILED', 502, details, options) }
+}
+/** We are temporarily unable to serve this (maintenance, overloaded). */
+export class UnavailableError extends AppError {
+  constructor(...[message, details, options]: ErrorArgs) { super(message, 'UNAVAILABLE', 503, details, options) }
+}
+```
+
+Throw them where the app decides something failed:
+
+```ts
+throw new PaymentError('payment declined', { provider: 'paystack', reason: charge.reason, order_id: order.id })
+throw new DependencyError('sms provider failed', { provider: 'hubtel' }, { cause: error })
 ```
 
 **Wrap with `cause`** when rethrowing, so the original reason stays on the line:
@@ -274,7 +362,7 @@ try {
 
 Existing project: for each `catch` from Step 1 that logs and carries on, replace the
 log call with `log.capture(error)`. Leave `catch` blocks that rethrow as they are.
-Existing error classes: add `details` only where the user agrees.
+If the app's error handler is registered before `logging`, move `.use(logging)` first.
 
 ## Done when
 Show one line each for: a success, a slow success, a validation failure, an
@@ -284,6 +372,8 @@ with `details`, and a handled error on a successful request. For example:
 `{"level":"error","flow":"sign_up","status_code":422,"error":{"name":"ValidationError","message":"invalid body","code":"VALIDATION","details":{"on":"body","issues":[{"path":"/email","summary":"Property 'email' should be email"}]}},…}`
 
 - The level test passes, and each line's level matches the table in the Goal.
-- A domain error's `status_code` matches the selected status choice.
-- No submitted value (such as a password) appears in any validation error.
+- An app error's line shows its mapped `code` and `details`, and the client still
+  receives the app's own error response.
+- A validation error lists every issue, and no submitted value (such as a password)
+  appears in it.
 Stop. Show the diff and the lines.

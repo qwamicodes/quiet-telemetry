@@ -35,19 +35,29 @@ Ask the user to select one:
 
 1. **Route option**: `{ flow: 'create_order' }` next to `body` and `params`.
    It is set before validation, so 422s and errors still carry the flow.
-2. **In the handler**: `log.fields.flow = 'create_order'` as the first line.
+2. **In the handler**: `log.setFlow('create_order')` as the first line.
    Validation failures (422) have no flow, because the handler never runs.
 
 Stop.
 
 ## Step 3 — Add the flows
+Both options: add a `setFlow` method to `createLog` in the request event plugin, next
+to `fail`:
+
+```ts
+    /** Plugin only: name the flow (from the route's `flow` option). */
+    setFlow(name: string) {
+      fields.flow = name
+    },
+```
+
 Option 1: add this macro to the request event plugin, after its `derive`:
 
 ```ts
   .macro({
     flow: (name: string) => ({
       transform({ log }) {
-        log.fields.flow = name
+        log.setFlow(name)
       },
     }),
   })
@@ -62,7 +72,8 @@ Then on each route:
 }, { flow: 'create_order', body: t.Object({ items: t.Array(t.String()) }) })
 ```
 
-Option 2: set `log.fields.flow` as the first line of each handler.
+Option 2: export it to handlers (`export type Log = Pick<RequestLog, 'add' | 'setFlow'>`)
+and call `log.setFlow(…)` as the first line of each handler.
 
 Use the reviewed names exactly. Add a **Flows** section to `docs/logging.md`
 listing them (method, route, flow), and keep it in sync when routes change.

@@ -113,8 +113,10 @@ The request event file after this phase, in full. Compared with before, it impor
 import { Elysia } from 'elysia'
 import { REQUEST_ID_HEADER } from '<constants path>'
 import { errorFields } from '<errors path>'
+import { addFields } from '<fields path>'
 import { levelFor } from '<level path>'
 import { redact } from '<redact path>'
+import { errorStatus, responseStatus } from '<status path>'
 import { logger } from '<logger path>'
 import { requestId } from '<request id path>'
 import { readRequest, requestContext, type Client } from '<request context path>'
@@ -128,34 +130,32 @@ function createLog(id: string, client: Client) {
   let handled = false
 
   return {
-    fields,
     /** Add to an entity on this request's line; a second add merges into it. */
-    add(entity: string, data: Fields) {
-      const existing = fields[entity]
-      fields[entity] = existing && typeof existing === 'object' ? { ...existing, ...data } : data
+    add(entity: string, data: unknown) {
+      return addFields(fields, entity, data)
     },
     /** Record an error you handled; the request can still succeed. */
     capture(error: unknown) {
       fields.error = errorFields(error)
       handled = true
     },
-    /** Write the line once. Called by the plugin only. */
-    write(status: number) {
+    /** Plugin only: name the flow (from the route's `flow` option). */
+    setFlow(name: string) {
+      fields.flow = name
+    },
+    /** Plugin only: record the error the request failed with. */
+    fail(error: unknown) {
+      fields.error = errorFields(error)
+    },
+    /** Plugin only: write the line, once. */
+    write(status: number | undefined) {
       if (written) return
       written = true
       try {
         const duration_ms = Math.round(performance.now() - start)
         const level = levelFor({ status, durationMs: duration_ms, handledError: handled })
         const { method, path, ...request } = client
-        logger[level](redact({
-          ...fields,
-          request_id: id,
-          method,
-          path,
-          request,
-          status_code: status,
-          duration_ms,
-        }))
+        logger[level](redact({ ...fields, request_id: id, method, path, request, status_code: status, duration_ms }))
       } catch {
         // A logging failure must never affect the response or the process.
       }
@@ -163,7 +163,19 @@ function createLog(id: string, client: Client) {
   }
 }
 
-export type Log = Pick<ReturnType<typeof createLog>, 'add' | 'capture'>
+type RequestLog = ReturnType<typeof createLog>
+export type Log = Pick<RequestLog, 'add' | 'capture'>
+
+/** The request's log, if `derive` ran for it. */
+const logOf = (ctx: object): RequestLog | undefined => ('log' in ctx ? (ctx.log as RequestLog) : undefined)
+
+/** `derive` never ran (unmatched route, unparsable body): read the request and write its line now. */
+function writeUnroutedLine({ request, set, server, error }: { request: Request; set: { headers: Record<string, unknown> }; server: { requestIP(request: Request): { address: string } | null } | null; error: unknown }) {
+  const client = readRequest(request, { socketIp: server?.requestIP(request)?.address })
+  const log = createLog(String(set.headers[REQUEST_ID_HEADER]), client)
+  log.fail(error)
+  log.write(errorStatus(error))
+}
 
 export const logging = new Elysia({ name: 'logging' })
   .use(requestId)
@@ -172,28 +184,21 @@ export const logging = new Elysia({ name: 'logging' })
   .macro({
     flow: (name: string) => ({
       transform({ log }) {
-        log.fields.flow = name
+        log.setFlow(name)
       },
     }),
   })
   .onError({ as: 'global' }, (ctx) => {
-    const { error, code, request, set } = ctx
-    if ('log' in ctx) {
-      (ctx.log as ReturnType<typeof createLog>).fields.error = errorFields(error, String(code))
-      return
-    }
-    // derive never ran (unmatched route, unparsable body): read the request and write the line here
-    const client = readRequest(request, { socketIp: ctx.server?.requestIP(request)?.address })
-    const fallback = createLog(String(set.headers[REQUEST_ID_HEADER]), client)
-    fallback.fields.error = errorFields(error, String(code))
-    fallback.write(error && typeof error === 'object' && 'status' in error ? Number(error.status) : Number(set.status ?? 500))
+    const log = logOf(ctx)
+    if (log) log.fail(ctx.error) // the line is written in onAfterResponse
+    else writeUnroutedLine(ctx)
   })
-  .onAfterResponse({ as: 'global' }, ({ log, set }) => {
-    log?.write(Number(set.status ?? 200))
+  .onAfterResponse({ as: 'global' }, ({ log, set, responseValue }) => {
+    log?.write(responseStatus(set.status, responseValue))
   })
 ```
 
-Keep what earlier phases chose (the `flow` macro, `client_request_id`). Edit the
+Keep what earlier phases chose (the `flow` macro and `setFlow`, `client_request_id`). Edit the
 existing file to match; don't replace code the user added since.
 
 Existing project: keep any existing logger redaction as well; this one covers the
