@@ -136,6 +136,8 @@ Owners change these in the UI; members see them read-only. Writes need a session
 
 **Precedence (muted lines in search):** a source's own choice → Settings → General → `QUIET_SEARCH_INCLUDE_MUTED` → off.
 
+**Which sources are listed:** Sources, the sidebar and stream filters show a Docker source only while quiet follows a running container for it, and an HTTP, OTLP or pipe source only while it has stored lines. A source that drops out keeps its stored lines until they expire; find them with search (`source:<name>`).
+
 **Custom source groups:** owners can make their own groups on **Sources** (New group, a source's ⋯ → Move to group, a group header's ⋯ → Rename / Move up / Move down / Delete). A group you assign wins over automatic grouping, sits above the automatic groups, and survives mode Off (the list goes flat; the groups come back). Deleting a group puts its sources back to automatic grouping and deletes no lines. `QUIET_GROUP_BY` locks only the mode.
 
 | Page | What |

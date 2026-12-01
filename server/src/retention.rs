@@ -9,6 +9,7 @@
 //! shorter window of their own lose their older lines line by line.
 
 use crate::history::{History, Pass};
+use crate::hub::Hub;
 use crate::settings::Settings;
 use crate::store::Store;
 use crate::system::SystemState;
@@ -79,6 +80,7 @@ const EVERY: Duration = Duration::from_secs(60);
 
 pub async fn run(
     store: Arc<dyn Store>,
+    hub: Arc<Hub>,
     settings: Arc<Settings>,
     system: Arc<SystemState>,
     hold: Arc<AtomicUsize>,
@@ -135,6 +137,12 @@ pub async fn run(
             Ok(s) => {
                 system.swept(now, s.capped);
                 if s != Swept::default() {
+                    // The source list hides sources left with no lines.
+                    if let Ok(r) = store.restore().await {
+                        let stored: Vec<_> =
+                            r.sources.into_iter().map(|s| (s.name, s.lines)).collect();
+                        hub.refresh_lines(&stored);
+                    }
                     tracing::info!(
                         expired = s.expired,
                         per_source = s.per_source,

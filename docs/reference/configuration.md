@@ -75,6 +75,6 @@ services:
 
 On Swarm, put the labels under the service's `labels:` (they land on its containers), not `deploy.labels:` (the service only); quiet reads container labels.
 
-Upgrading from a version that followed every container: containers are no longer followed by default. Label the ones you want with `quiet.enable=true`, or set `QUIET_DOCKER_FOLLOW=all` to keep the old behaviour. Sources that stop being followed keep their stored lines until they age out, like a stopped container.
+Upgrading from a version that followed every container: containers are no longer followed by default. Label the ones you want with `quiet.enable=true`, or set `QUIET_DOCKER_FOLLOW=all` to keep the old behaviour. The source list (Sources, the sidebar, stream filters) shows a Docker source only while quiet follows a running container for it; stopped, removed and not opted-in containers drop out at once. Their stored lines stay searchable (`source:<name>`) until they expire. HTTP, OTLP and pipe sources show while they have stored lines.
 
 Upgrading from a version that named sources by the bare service: on the first start, an old source with one running container keeps its name, lines and settings; an old source that had merged several containers keeps its lines (labelled "merged, before the split") until they age out, and each container gets its own source that inherits the old one's settings (not its display name) and custom group.

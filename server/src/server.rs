@@ -66,7 +66,8 @@ pub async fn run(args: ServerArgs) -> anyhow::Result<()> {
             Arc::new(tokio::task::spawn_blocking(move || SqliteStore::open(opts)).await??)
         }
     };
-    let pipeline = Pipeline::with_settings(store.clone(), Hub::new(), settings.clone());
+    let hub = Hub::new();
+    let pipeline = Pipeline::with_settings(store.clone(), hub.clone(), settings.clone());
     pipeline.restore().await?;
     crate::format::warm(&pipeline).await;
 
@@ -181,6 +182,7 @@ pub async fn run(args: ServerArgs) -> anyhow::Result<()> {
     }
     tasks.spawn(retention::run(
         store.clone(),
+        hub,
         settings.clone(),
         system,
         export_hold,
