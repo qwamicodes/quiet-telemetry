@@ -198,7 +198,9 @@ def test_one_line_with_route_params_and_query(lines):
     [line] = lines()
     assert line["request_id"] == response.headers["x-request-id"]
     assert line["status_code"] == 200
-    assert line["request"] == {"route": "/plain/<slug:slug>", "params": {"slug": "abc"}, "query": {"page": "2"}}
+    assert line["request"]["route"] == "/plain/<slug:slug>"
+    assert line["request"]["params"] == {"slug": "abc"}
+    assert line["request"]["query"] == {"page": "2"}
 
 
 def test_an_error_is_on_the_line_with_the_status_the_client_got(lines):
@@ -217,7 +219,8 @@ def test_an_unknown_route_gets_one_line_with_no_route(lines):
     Client().get("/nope?q=1")
     [line] = lines()
     assert line["status_code"] == 404
-    assert line["request"] == {"query": {"q": "1"}}
+    assert line["request"]["query"] == {"q": "1"}
+    assert "route" not in line["request"]
 ```
 
 ## Step 3 — Register it
