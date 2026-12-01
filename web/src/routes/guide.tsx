@@ -1,210 +1,91 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import {
-  ArrowLeftIcon,
   ArrowRightIcon,
   BotIcon,
   ChevronRightIcon,
-  CopyIcon,
-  DownloadIcon,
   GaugeIcon,
   HashIcon,
   KeyboardIcon,
   ListIcon,
   PlugIcon,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
-import { EventExamples } from '@/components/guide/event-examples'
-import { GuideTabs } from '@/components/guide/guide-tabs'
+import type { ReactNode } from 'react'
+import { GUIDE_TARGET, GuideTabs } from '@/components/guide/guide-tabs'
 import { IdsFlows } from '@/components/guide/ids-flows'
-import { type AgentStep, CopyPromptButton, PromptKeys, Stepper } from '@/components/guide/kit'
-import { LanguageExamples } from '@/components/guide/language-examples'
-import { PromptReview, reviewSub } from '@/components/guide/prompt-review'
-import { AddedBanner, PromptSetup } from '@/components/guide/prompt-setup'
-import { TemplatesDrawer } from '@/components/guide/templates-drawer'
-import { VerifyActions, VerifyLogs } from '@/components/guide/verify-logs'
+import { Command, CopyInstallButton, Tag } from '@/components/guide/kit'
+import { SetupLogging } from '@/components/guide/setup-logging'
+import { TheLine } from '@/components/guide/the-line'
+import { RecheckButton, VerifyLogs } from '@/components/guide/verify-logs'
 import { Caps } from '@/components/settings/kit'
 import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
 import { WhatsNewBanner } from '@/components/whats-new/whats-new-banner'
-import { useSources } from '@/lib/api'
-import { blankGoal, downloadPrompt, PROMPT_COPIED, type StackId, useSetup, useStack } from '@/lib/guide'
 import type { GuideTab } from '@/lib/search-params'
+import { FRAMEWORKS, INSTALL_COMMAND, PHASES } from '@/lib/skill'
 import { cn } from '@/lib/utils'
-import { type Target, useSeenOnVisit } from '@/lib/whats-new'
+import { useSeenOnVisit } from '@/lib/whats-new'
 
-const TITLES: Record<Exclude<GuideTab, 'agent'>, [string, string]> = {
+const TITLES: Record<GuideTab, [string, string]> = {
   overview: [
     'How to use quiet',
     'From a running container to a request you can follow end to end, in about ten minutes.',
   ],
-  canonical: [
-    'Event examples',
-    'One completion event per request, job attempt or cron run. Measure every eligible unit; tail sampling chooses what is emitted.',
+  setup: [
+    'Set up logging',
+    'Install the skill once. Your coding agent then adds the logging one phase at a time, and you review each one.',
   ],
+  line: ['The line', 'One JSON line per request, job attempt or scheduled run. Every framework writes the same shape.'],
   ids: [
     'Ids & flows',
     'quiet joins lines that share an id. Get the ids right and a request, the job it enqueued and every retry open as one flow.',
   ],
-  check: [
+  verify: [
     'Verify your logs',
-    'Review a received sample, then verify emission, delivery and SLO measurement in your codebase.',
+    'Before rollout, a script in your repo. After rollout, quiet checks the live lines. Every failure names the phase to run again.',
   ],
 }
 
-const AGENT_TITLES: Record<Exclude<AgentStep, 'verify'>, [string, string]> = {
-  setup: [
-    'Set up your logging prompt',
-    "Choose what to log and what good service looks like. We'll turn your choices into a ready-to-use prompt.",
-  ],
-  review: ['Review your logging prompt', ''],
-  examples: [
-    'Use the language examples',
-    'Start with the matching reference package, then adapt it to your framework and queue.',
-  ],
-}
-
-const STEP_KEY = 'quiet.guide.step'
-const readStep = (): Exclude<AgentStep, 'verify'> => {
-  const v = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(STEP_KEY) : null
-  return v === 'review' || v === 'examples' ? v : 'setup'
-}
-
-/** `/guide` (boards v0.1.0-11.x, v0.1.1-11.1 … 11.9). */
+/** `/guide` (boards v0.1.0-11.x, v0.1.2-11.1 … 11.4). */
 export function GuidePage() {
   const search = useSearch({ from: '/guide' })
   const tab: GuideTab = search.tab ?? 'overview'
-  useSeenOnVisit(tab === 'overview' ? null : (`guide.${tab}` as Target))
-  const [stack, setStack] = useStack()
-  const [setup, update] = useSetup()
-  // The step lives in the URL (`?tab=agent&step=review`); this browser
-  // session's last step is the fallback when the URL has none.
-  const step = search.step ?? readStep()
-  const [copied, setCopied] = useState(false)
-  const [drawer, setDrawer] = useState(false)
-  const [editing, setEditing] = useState<string | null>(null)
-  const sources = useSources().data
+  useSeenOnVisit(GUIDE_TARGET[tab])
   const navigate = useNavigate()
-
-  const toCheck = () => navigate({ to: '/guide', search: { tab: 'check' } })
-  const setStep = (s: AgentStep) => {
-    if (s === 'verify') return toCheck()
-    setCopied(false)
-    sessionStorage.setItem(STEP_KEY, s)
-    navigate({ to: '/guide', search: { tab: 'agent', step: s } })
-    document.querySelector('[data-guide-scroll]')?.scrollTo?.({ top: 0 })
-  }
-  // After a copy the stepper moves on to "Apply in your repo" (v0.1.0-11.5).
-  useEffect(() => {
-    const on = () => setCopied(true)
-    window.addEventListener(PROMPT_COPIED, on)
-    return () => window.removeEventListener(PROMPT_COPIED, on)
-  }, [])
-
-  const reviewBtn = (
-    <Button type="button" onClick={() => setStep('review')}>
-      <CopyIcon /> Review prompt <PromptKeys />
-    </Button>
-  )
-  let title: string
-  let sub: string
-  let actions: ReactNode
-  if (tab === 'agent') {
-    ;[title, sub] = AGENT_TITLES[step]
-    if (step === 'review') sub = reviewSub(setup)
-    actions =
-      step === 'setup' ? (
-        <>
-          <Button type="button" variant="outline" onClick={() => setDrawer(true)}>
-            <DownloadIcon /> Browse templates
-          </Button>
-          {reviewBtn}
-        </>
-      ) : step === 'review' ? (
-        <>
-          <Button type="button" variant="outline" onClick={() => downloadPrompt(stack)}>
-            <DownloadIcon /> Download .md
-          </Button>
-          <CopyPromptButton stack={stack} onVerify={toCheck} />
-        </>
-      ) : (
-        <>
-          <Button type="button" variant="outline" onClick={() => setStep('setup')}>
-            <ArrowLeftIcon /> Back to setup
-          </Button>
-          {reviewBtn}
-        </>
-      )
-  } else {
-    ;[title, sub] = TITLES[tab]
-    actions =
-      tab === 'check' ? (
-        <VerifyActions source={search.source} />
-      ) : (
-        <>
-          {tab !== 'ids' && (
-            <Button type="button" variant="outline" onClick={toCheck}>
-              <GaugeIcon /> Check my logs
-            </Button>
-          )}
-          <CopyPromptButton stack={stack} onVerify={toCheck} />
-        </>
-      )
-  }
+  const [title, sub] = TITLES[tab]
 
   return (
     <div className="min-h-0 flex-1 overflow-auto" data-guide-scroll>
       <div className="mx-auto flex max-w-[1192px] flex-col px-8 pt-7 pb-10">
-        <header className="flex items-start justify-between gap-6">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="font-semibold text-xl tracking-tight">{title}</h1>
-            <p className="text-muted-foreground text-sm">{sub}</p>
+        <header className="flex items-end justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <h1 className="font-semibold text-xl leading-6 tracking-tight">{title}</h1>
+            <p className="text-[13px] text-muted-foreground leading-[18px]">{sub}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          <div className="flex shrink-0 items-center gap-2">
+            {tab === 'verify' ? (
+              <RecheckButton source={search.source} />
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate({ to: '/guide', search: { tab: 'verify', source: search.source } })}
+              >
+                <GaugeIcon /> Verify my logs
+              </Button>
+            )}
+            <CopyInstallButton />
+          </div>
         </header>
-        <div className="mt-3 mb-5">
+        <div className="mt-4 mb-6">
           <GuideTabs active={tab} search={search} />
         </div>
         {tab === 'overview' && <WhatsNewBanner className="mb-5" />}
-        {tab === 'overview' && <Overview stack={stack} />}
-        {tab === 'agent' && (
-          <div className="flex flex-col gap-5">
-            {step === 'setup' && <AddedBanner setup={setup} update={update} />}
-            <Stepper current={copied && step === 'review' ? 'examples' : step} onStep={setStep} />
-            {step === 'setup' && (
-              <PromptSetup
-                setup={setup}
-                update={update}
-                stack={stack}
-                setStack={setStack}
-                editing={editing}
-                setEditing={setEditing}
-                onReview={() => setStep('review')}
-                onTemplates={() => setDrawer(true)}
-              />
-            )}
-            {step === 'review' && (
-              <PromptReview setup={setup} stack={stack} onEditGoals={() => setStep('setup')} onVerify={toCheck} />
-            )}
-            {step === 'examples' && <LanguageExamples stack={stack} setStack={setStack} />}
-          </div>
-        )}
-        {tab === 'canonical' && <EventExamples />}
+        {tab === 'overview' && <Overview />}
+        {tab === 'setup' && <SetupLogging source={search.source} />}
+        {tab === 'line' && <TheLine />}
         {tab === 'ids' && <IdsFlows />}
-        {tab === 'check' && <VerifyLogs source={search.source} onFullPrompt={() => setStep('review')} />}
+        {tab === 'verify' && <VerifyLogs source={search.source} />}
       </div>
-      <TemplatesDrawer
-        key={drawer ? 'open' : 'closed'}
-        open={drawer}
-        onOpenChange={setDrawer}
-        setup={setup}
-        projects={(sources ?? []).filter((s) => !s.hidden).map((s) => s.name)}
-        onAdd={(patch) => update(patch)}
-        onCreateOwn={() => {
-          const g = blankGoal()
-          update((s) => ({ goals: [...s.goals, g] }))
-          setEditing(g.id)
-        }}
-      />
     </div>
   )
 }
@@ -239,7 +120,7 @@ function StepCard({
 
 const linkCls = 'inline-flex items-center gap-1.5 hover:underline'
 
-function Overview({ stack }: { stack: StackId }) {
+function Overview() {
   return (
     <div className="flex flex-col gap-6">
       <Caps>How quiet works</Caps>
@@ -278,7 +159,7 @@ function Overview({ stack }: { stack: StackId }) {
         >
           <div className="flex flex-col border font-mono text-[11px]">
             {[
-              ['07:33', 'warn', 'POST /charge', '402'],
+              ['07:33', 'error', 'POST /charge', '402'],
               ['07:34', 'info', 'POST /orders', '201'],
               ['07:35', 'error', 'GET /reports', '500'],
             ].map(([t, l, f, s]) => (
@@ -295,7 +176,7 @@ function Overview({ stack }: { stack: StackId }) {
                   {l}
                 </span>
                 <span className="flex-1">{f}</span>
-                <span className={cn(s === '500' && 'text-destructive')}>{s}</span>
+                <span className={cn(l === 'error' && 'text-destructive')}>{s}</span>
               </div>
             ))}
           </div>
@@ -330,7 +211,7 @@ function Overview({ stack }: { stack: StackId }) {
           title="Read the field card"
           body="Open a record: request, response, context and typed errors. JSON and Raw show sanitized data; redacted values cannot be revealed."
           link={
-            <Link to="/guide" search={{ tab: 'canonical' }} className={linkCls}>
+            <Link to="/guide" search={{ tab: 'line' }} className={linkCls}>
               How fields are read <ArrowRightIcon className="size-3.5" />
             </Link>
           }
@@ -352,70 +233,21 @@ function Overview({ stack }: { stack: StackId }) {
         </StepCard>
       </div>
 
-      <section
-        aria-label="Instruct your agent"
-        className="grid grid-cols-[1fr_minmax(0,560px)] gap-6 border border-brand/60 bg-brand/5 p-6"
-      >
-        <div className="flex flex-col gap-3">
-          <h2 className="flex items-center gap-2 font-medium text-base">
-            <BotIcon className="size-4 text-brand" /> Instruct your agent
-            <span className="bg-brand/15 px-1.5 py-0.5 font-mono text-[11px] text-brand">recommended</span>
-          </h2>
-          <p className="text-muted-foreground text-sm leading-relaxed">
-            Paste the prompt into your coding agent. It detects your stack, uses one wide event per request or job
-            attempt, and asks for your SLOs, capture policy and sampling rules.
-          </p>
-          <div className="flex items-center gap-2">
-            <CopyPromptButton stack={stack} />
-            <Link to="/guide" search={{ tab: 'agent' }}>
-              <Button type="button" variant="outline">
-                Read the prompt <ArrowRightIcon />
-              </Button>
-            </Link>
-          </div>
-          <span className="font-mono text-[11px] text-muted-foreground">
-            pino · Elysia · structlog · slog · any JSON logger
-          </span>
-        </div>
-        <div className="grid grid-cols-2 gap-4 border bg-background p-4 font-mono text-[11px]">
-          <div className="flex flex-col gap-2">
-            <Caps>Before</Caps>
-            {[
-              ['14:07:34.101', '"start create order"'],
-              ['14:07:34.118', '"user ok"'],
-              ['14:07:34.160', '"charging..."'],
-              ['14:07:34.231', '"done" 201'],
-            ].map(([t, m]) => (
-              <span key={t}>
-                <span className="text-muted-foreground">{t}</span> {m}
-              </span>
-            ))}
-            <span className="text-level-warn">4 lines, no ids, no timing</span>
-          </div>
-          <div className="flex flex-col gap-1 border-l pl-4">
-            <Caps>After</Caps>
-            <span>{'{ "flow": "create_order",'}</span>
-            <span className="pl-3">"request_id": "req_8f2a8c",</span>
-            <span className="pl-3 text-level-warn">"status_code": 201, "duration_ms": 142,</span>
-            <span className="pl-3">{'"order": { "id": 1182 } }'}</span>
-            <span className="text-status-ok">1 canonical line → a flow with timing</span>
-          </div>
-        </div>
-      </section>
+      <SkillCallout />
 
       <Caps>Quick links</Caps>
       <div className="grid grid-cols-3 gap-3">
         <QuickLink
           icon={<BotIcon />}
-          title="Instrument with an agent"
-          sub="the full prompt + stack notes"
-          to={{ to: '/guide', search: { tab: 'agent' } }}
+          title="Set up logging"
+          sub={`install the skill, run ${PHASES.length} phases`}
+          to={{ to: '/guide', search: { tab: 'setup' } }}
         />
         <QuickLink
           icon={<ListIcon />}
-          title="The canonical line"
-          sub="every field and what quiet does with it"
-          to={{ to: '/guide', search: { tab: 'canonical' } }}
+          title="The line"
+          sub="every field, level and sample_reason"
+          to={{ to: '/guide', search: { tab: 'line' } }}
         />
         <QuickLink
           icon={<HashIcon />}
@@ -425,9 +257,9 @@ function Overview({ stack }: { stack: StackId }) {
         />
         <QuickLink
           icon={<GaugeIcon />}
-          title="Check my logs"
-          sub="checks for one source, with fixes"
-          to={{ to: '/guide', search: { tab: 'check' } }}
+          title="Verify my logs"
+          sub="script in your repo, checks in quiet"
+          to={{ to: '/guide', search: { tab: 'verify' } }}
         />
         <QuickLink
           icon={<PlugIcon />}
@@ -443,6 +275,71 @@ function Overview({ stack }: { stack: StackId }) {
         />
       </div>
     </div>
+  )
+}
+
+const BEFORE: [string, string][] = [
+  ['14:07:34.101', '"start create order"'],
+  ['14:07:34.118', '"user ok"'],
+  ['14:07:34.160', '"charging..."'],
+  ['14:07:34.231', '"done" 201'],
+]
+
+/** Set up logging with the skill (11.1): install, then before and after. */
+function SkillCallout() {
+  const ready = FRAMEWORKS.filter((f) => f.status === 'ready').map((f) => f.name)
+  const next = FRAMEWORKS.filter((f) => f.status === 'next').map((f) => f.name)
+  return (
+    <section
+      aria-label="Set up logging with the skill"
+      className="flex flex-col gap-6 border border-brand/45 bg-row-selected px-6 py-5 xl:flex-row xl:gap-8"
+    >
+      <div className="flex shrink-0 flex-col gap-2.5 xl:w-[470px]">
+        <h2 className="flex items-center gap-2 font-semibold text-base tracking-[-0.01em]">
+          <BotIcon className="size-4 text-brand" /> Set up logging with the skill
+          <Tag tone="brand" className="font-medium">
+            {PHASES.length} phases
+          </Tag>
+        </h2>
+        <p className="text-[13px] text-muted-foreground leading-5">
+          Install the quiet-logging skill, then ask your coding agent to run it. It adds the logging one reviewed phase
+          at a time: request id, flows, errors, redaction, sampling, jobs and goals. It stops at every choice and lets
+          you pick.
+        </p>
+        <Command className="self-stretch">{INSTALL_COMMAND}</Command>
+        <div className="mt-1 flex gap-2">
+          <CopyInstallButton />
+          <Link to="/guide" search={{ tab: 'setup' }}>
+            <Button type="button" variant="outline">
+              See the phases <ArrowRightIcon />
+            </Button>
+          </Link>
+        </div>
+        <span className="font-mono text-[11px] text-muted-foreground leading-3.5">
+          {ready.join(' · ')} ready{next.length > 0 && ` · ${next.join(' · ')} next`}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-1 gap-5 overflow-x-auto border bg-code px-4 py-3.5 font-mono text-[11px] leading-3.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Caps className="font-medium">Before</Caps>
+          {BEFORE.map(([t, m]) => (
+            <span key={t} className="flex h-5 items-center gap-2">
+              <span className="text-muted-foreground">{t}</span> {m}
+            </span>
+          ))}
+          <span className="text-level-warn">4 lines, no ids, no timing</span>
+        </div>
+        <span className="w-px shrink-0 self-stretch bg-border" aria-hidden />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 whitespace-pre">
+          <Caps className="font-medium">After</Caps>
+          <span>{'{ "flow": "create_order",'}</span>
+          <span className="text-syntax-string">{'  "request_id": "req_8f2a8c",'}</span>
+          <span className="text-syntax-number">{'  "status_code":201,"duration_ms":142,'}</span>
+          <span>{'  "sample_reason": "sampled" }'}</span>
+          <span className="whitespace-normal text-status-ok">1 line per request → a flow with timing</span>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -462,14 +359,14 @@ function QuickLink({
   const inner = (
     <>
       <span className="text-muted-foreground [&_svg]:size-4">{icon}</span>
-      <span className="flex flex-1 flex-col text-left">
-        <span className="text-sm">{title}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
+        <span className="font-medium text-[13px] leading-[18px]">{title}</span>
         <span className="font-mono text-[11px] text-muted-foreground">{sub}</span>
       </span>
-      <ChevronRightIcon className="size-4 text-muted-foreground" />
+      <ChevronRightIcon className="size-3.5 text-muted-foreground" />
     </>
   )
-  const cls = 'flex h-14 items-center gap-4 border bg-card px-4 hover:bg-accent'
+  const cls = 'flex h-14 items-center gap-3 border bg-card px-3.5 hover:bg-accent'
   if (onClick)
     return (
       <button type="button" className={cls} onClick={onClick}>

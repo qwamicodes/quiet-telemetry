@@ -165,7 +165,7 @@ export function SourceDetailPage() {
             <Button
               nativeButton={false}
               onClick={() => patchSetup({ project: name })}
-              render={<Link to="/guide" search={{ tab: 'agent', step: 'setup', source: name }} />}
+              render={<Link to="/guide" search={{ tab: 'setup', source: name }} />}
             >
               Continue in guide
             </Button>

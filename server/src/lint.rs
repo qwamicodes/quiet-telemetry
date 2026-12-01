@@ -94,6 +94,13 @@ pub struct LintReport {
     pub passed: u32,
     pub applicable: u32,
     pub checks: Vec<LintCheck>,
+    /// quiet-logging phases whose fields show up in the sample (Guide → Set
+    /// up logging, v0.1.2-11.2), by id: `layout`, `request_id`,
+    /// `request_event`, `flow`, `breadcrumbs`, `errors`, `levels`,
+    /// `headers`, `redaction`, `tail_sampling`, `job_event`,
+    /// `queue_workers`, `scheduled_runs`, `bodies`. Verification runs in the
+    /// app's repo and is never seen here.
+    pub phases_seen: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -519,6 +526,58 @@ pub fn lint(lines: &[Line]) -> Vec<LintCheck> {
         },
     ));
 
+    // A flow name on every request completion. Unmatched routes (bots,
+    // typos) may go without one, so a miss is for a person to look at.
+    let finished: Vec<_> = http
+        .iter()
+        .filter(|(_, m)| http_status(m).is_some())
+        .collect();
+    let no_flow: Vec<_> = finished
+        .iter()
+        .filter(|(_, m)| !present(m, &["flow"]))
+        .collect();
+    let mut c = as_review(check(
+        "flow",
+        "flow on request lines",
+        finished.len() - no_flow.len(),
+        finished.len(),
+        (0.98, 0.5),
+        "request records",
+        "Name each route's flow where the route is declared; unmatched routes may go without one.",
+    ));
+    if !no_flow.is_empty() && c.status != LintStatus::Na {
+        let mut by_route: HashMap<String, usize> = HashMap::new();
+        for (_, m) in &no_flow {
+            let method = m.get("method").and_then(Value::as_str).unwrap_or("");
+            let path = ["route", "request.route", "path"]
+                .iter()
+                .find_map(|k| get_path(m, k).and_then(Value::as_str))
+                .unwrap_or("?");
+            *by_route
+                .entry(format!("{method} {path}").trim().to_string())
+                .or_default() += 1;
+        }
+        let (route, k) = by_route
+            .into_iter()
+            .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+            .unwrap_or_default();
+        c.detail = if k == no_flow.len() {
+            format!("{k} lines on {route} have no flow")
+        } else {
+            format!(
+                "{} lines have no flow · most on {route} ({k})",
+                no_flow.len()
+            )
+        };
+    }
+    out.push(with_failing(c, || {
+        take_failing(
+            no_flow
+                .iter()
+                .map(|(l, _)| (*l, "request line without flow".to_string())),
+        )
+    }));
+
     let jobish: Vec<_> = objs
         .iter()
         .filter(|(l, m)| has_id(l, &IdKey::JobId) || present(m, JOB_KEYS))
@@ -751,6 +810,30 @@ pub fn lint(lines: &[Line]) -> Vec<LintCheck> {
     }
     out.push(c);
 
+    // Tail sampling: every written line says why it was kept.
+    let reasoned = objs
+        .iter()
+        .filter(|(_, m)| present(m, &["sample_reason"]))
+        .count();
+    out.push(with_failing(
+        check(
+            "sample_reason",
+            "sample_reason on every line",
+            reasoned,
+            n,
+            (0.98, 0.5),
+            "records",
+            "Decide after the line is complete: keep every failure, slow or vital line, sample clean successes, and write `sample_reason`.",
+        ),
+        || {
+            take_failing(
+                objs.iter()
+                    .filter(|(_, m)| !present(m, &["sample_reason"]))
+                    .map(|(l, _)| (*l, "no sample_reason".to_string())),
+            )
+        },
+    ));
+
     // Unredacted credentials. A clean scan is still `review`: key and shape
     // matching can't prove a record holds no secret.
     let mut found = BTreeSet::new();
@@ -803,6 +886,146 @@ pub fn lint(lines: &[Line]) -> Vec<LintCheck> {
     out
 }
 
+/// Top-level objects the logger or earlier phases own; anything else that
+/// is an object is a business breadcrumb (`order`, `payment`, `user`).
+const NOT_BREADCRUMBS: &[&str] = &[
+    "request",
+    "response",
+    "error",
+    "err",
+    "retry",
+    "headers",
+    "http",
+    "req",
+    "res",
+    "wideEvents",
+    "context",
+    "service",
+    "trace",
+    "span",
+    "otel",
+    "resource",
+    "attributes",
+    "labels",
+    "kubernetes",
+    "docker",
+    "host",
+    "log",
+    "process",
+];
+
+fn has_redacted(v: &Value, depth: usize) -> bool {
+    match v {
+        Value::String(s) => s == REDACTED,
+        Value::Object(o) if depth < 6 => o.values().any(|x| has_redacted(x, depth + 1)),
+        Value::Array(a) if depth < 6 => a.iter().take(50).any(|x| has_redacted(x, depth + 1)),
+        _ => false,
+    }
+}
+
+/// Which quiet-logging phases show in `lines` (one source, newest first).
+/// A phase counts as seen when its fields appear: on most lines for the
+/// base fields, on any line for the ones only some lines carry.
+pub fn phases_seen(lines: &[Line]) -> Vec<String> {
+    let objs: Vec<(&Line, &Map<String, Value>)> = lines
+        .iter()
+        .filter_map(|l| match &l.fields {
+            Some(Value::Object(m)) => Some((l, m)),
+            _ => None,
+        })
+        .collect();
+    if objs.is_empty() {
+        return Vec::new();
+    }
+    let n = objs.len();
+    let most = |k: usize, of: usize| of > 0 && k * 2 >= of;
+    let any = |f: &dyn Fn(&Line, &Map<String, Value>) -> bool| objs.iter().any(|(l, m)| f(l, m));
+    let http: Vec<_> = objs
+        .iter()
+        .filter(|(l, m)| present(m, HTTP_KEYS) && !has_id(l, &IdKey::JobId))
+        .collect();
+    let errors: Vec<_> = objs
+        .iter()
+        .filter(|(_, m)| http_status(m).is_some_and(|s| s >= 400.0))
+        .collect();
+
+    let mut seen = Vec::new();
+    let mut mark = |id: &str, ok: bool| {
+        if ok {
+            seen.push(id.to_string());
+        }
+    };
+    mark(
+        "layout",
+        most(
+            objs.iter()
+                .filter(|(_, m)| present(m, SERVICE_KEYS) && present(m, VERSION_KEYS))
+                .count(),
+            n,
+        ),
+    );
+    mark(
+        "request_id",
+        most(
+            http.iter()
+                .filter(|(l, _)| has_id(l, &IdKey::RequestId))
+                .count(),
+            http.len(),
+        ),
+    );
+    mark(
+        "request_event",
+        http.iter()
+            .any(|(_, m)| http_status(m).is_some() && num(m, "duration_ms").is_some()),
+    );
+    mark("flow", any(&|_, m| present(m, &["flow"])));
+    mark(
+        "breadcrumbs",
+        any(&|_, m| {
+            m.iter()
+                .any(|(k, v)| v.is_object() && !NOT_BREADCRUMBS.contains(&k.as_str()))
+        }),
+    );
+    mark("errors", any(&|_, m| typed_error(m)));
+    mark(
+        "levels",
+        objs.iter().filter(|(l, _)| l.level.is_some()).count() * 50 >= n * 49
+            && errors
+                .iter()
+                .all(|(l, _)| matches!(l.level, Some(Level::Error | Level::Fatal))),
+    );
+    mark(
+        "headers",
+        any(&|_, m| get_path(m, "request.headers").is_some_and(Value::is_object)),
+    );
+    mark(
+        "redaction",
+        any(&|_, m| m.values().any(|v| has_redacted(v, 0))),
+    );
+    mark("tail_sampling", any(&|_, m| present(m, &["sample_reason"])));
+    mark(
+        "job_event",
+        any(&|l, m| has_id(l, &IdKey::JobId) && num(m, "duration_ms").is_some()),
+    );
+    mark(
+        "queue_workers",
+        any(&|_, m| {
+            m.get("retry").is_some_and(Value::is_object)
+                || m.get("final").is_some_and(Value::is_boolean)
+                || num(m, "queue_wait_ms").is_some()
+        }),
+    );
+    mark(
+        "scheduled_runs",
+        any(&|_, m| m.get("queue").and_then(Value::as_str) == Some("schedule")),
+    );
+    mark(
+        "bodies",
+        any(&|_, m| present(m, &["request.body", "response.body"])),
+    );
+    seen
+}
+
 async fn lint_source(
     State(s): State<AppState>,
     Path(name): Path<String>,
@@ -853,6 +1076,7 @@ async fn lint_source(
         passed,
         applicable,
         checks,
+        phases_seen: phases_seen(&page.lines),
     })
     .into_response()
 }
@@ -876,10 +1100,10 @@ mod tests {
     #[test]
     fn canonical_source_passes() {
         let c = lint(&lines(&[
-            r#"{"timestamp":"2026-11-23T14:07:31.123Z","level":"info","service":"api","env":"production","version":"1.42.0","flow":"create_order","request_id":"req_1","method":"POST","path":"/orders","status_code":201,"duration_ms":142,"request":{"headers":{"authorization":"[REDACTED]"},"body_capture":"disabled"},"response":{"headers":{},"body_capture":"disabled"},"order":{"id":"ord_1"}}"#,
-            r#"{"timestamp":"2026-11-23T14:07:32.000Z","level":"error","service":"api","env":"production","version":"1.42.0","flow":"build_report","request_id":"req_2","method":"GET","path":"/r/1","status_code":500,"duration_ms":3412,"request":{"headers":{}},"error":{"name":"ReportError","code":"X","message":"boom","details":{"renderer":"pdf"}}}"#,
-            r#"{"timestamp":"2026-11-23T14:07:33.000Z","level":"error","service":"worker","env":"production","version":"1.42.0","flow":"deliver_order","job_id":"job_456","queue":"orders","request_id":"req_1","attempt":1,"duration_ms":350,"error":{"code":"PROVIDER_UNAVAILABLE","message":"down","reason":"upstream_unavailable"}}"#,
-            r#"{"timestamp":"2026-11-23T14:07:38.000Z","level":"info","service":"worker","env":"production","version":"1.42.0","flow":"deliver_order","job_id":"job_456","queue":"orders","request_id":"req_1","attempt":2,"duration_ms":200}"#,
+            r#"{"timestamp":"2026-11-23T14:07:31.123Z","level":"info","service":"api","env":"production","version":"1.42.0","flow":"create_order","request_id":"req_1","method":"POST","path":"/orders","status_code":201,"duration_ms":142,"sample_reason":"sampled","request":{"headers":{"authorization":"[REDACTED]"},"body_capture":"disabled"},"response":{"headers":{},"body_capture":"disabled"},"order":{"id":"ord_1"}}"#,
+            r#"{"timestamp":"2026-11-23T14:07:32.000Z","level":"error","service":"api","env":"production","version":"1.42.0","flow":"build_report","request_id":"req_2","method":"GET","path":"/r/1","status_code":500,"duration_ms":3412,"sample_reason":"error","request":{"headers":{}},"error":{"name":"ReportError","code":"X","message":"boom","details":{"renderer":"pdf"}}}"#,
+            r#"{"timestamp":"2026-11-23T14:07:33.000Z","level":"error","service":"worker","env":"production","version":"1.42.0","flow":"deliver_order","job_id":"job_456","queue":"orders","request_id":"req_1","attempt":1,"duration_ms":350,"sample_reason":"error","error":{"code":"PROVIDER_UNAVAILABLE","message":"down","reason":"upstream_unavailable"}}"#,
+            r#"{"timestamp":"2026-11-23T14:07:38.000Z","level":"info","service":"worker","env":"production","version":"1.42.0","flow":"deliver_order","job_id":"job_456","queue":"orders","request_id":"req_1","attempt":2,"duration_ms":200,"sample_reason":"sampled"}"#,
         ]));
         for check in &c {
             if check.id == "secrets" {
@@ -1033,6 +1257,54 @@ mod tests {
         );
         // Passing checks list nothing.
         assert!(get(&r, "level").failing.is_empty());
+    }
+
+    #[test]
+    fn flow_names_the_route_most_lines_miss_it_on() {
+        let c = lint(&lines(&[
+            r#"{"time":1,"level":"info","service":"api","request_id":"r1","method":"GET","path":"/tickets/1","route":"/tickets/:id","status_code":200,"duration_ms":4}"#,
+            r#"{"time":2,"level":"info","service":"api","request_id":"r2","method":"GET","path":"/tickets/2","route":"/tickets/:id","status_code":200,"duration_ms":4}"#,
+            r#"{"time":3,"level":"info","service":"api","request_id":"r3","flow":"create_order","method":"POST","path":"/orders","status_code":201,"duration_ms":4}"#,
+        ]));
+        let f = get(&c, "flow");
+        assert_eq!(f.status, LintStatus::Review);
+        assert_eq!(f.detail, "2 lines on GET /tickets/:id have no flow");
+        assert_eq!(f.failing.len(), 2);
+        assert_eq!(get(&c, "sample_reason").status, LintStatus::Fail);
+    }
+
+    #[test]
+    fn phases_seen_reads_each_phase_from_its_fields() {
+        let ids = |raws: &[&str]| phases_seen(&lines(raws));
+        let full = ids(&[
+            r#"{"timestamp":"2026-12-01T14:07:34Z","level":"error","service":"api","version":"1.4.0","request_id":"req_1","flow":"create_order","method":"POST","path":"/orders","request":{"headers":{"authorization":"[REDACTED]"},"body":{"items":1}},"order":{"id":"ord_1"},"error":{"name":"PaymentDeclined","message":"declined","code":"PAYMENT_DECLINED"},"status_code":402,"duration_ms":142,"sample_reason":"error"}"#,
+            r#"{"timestamp":"2026-12-01T14:07:35Z","level":"error","service":"api","version":"1.4.0","flow":"send_email","queue":"emails","job_id":"1300","attempt":2,"queue_wait_ms":380,"retry":{"retries_left":1},"duration_ms":40,"sample_reason":"error","error":{"name":"E","message":"m"}}"#,
+            r#"{"timestamp":"2026-12-01T14:07:36Z","level":"info","service":"api","version":"1.4.0","flow":"clean_temp_files","queue":"schedule","job_id":"clean_temp_files@1","attempt":1,"duration_ms":9,"sample_reason":"sampled"}"#,
+        ]);
+        for id in [
+            "layout",
+            "request_id",
+            "request_event",
+            "flow",
+            "breadcrumbs",
+            "errors",
+            "levels",
+            "headers",
+            "redaction",
+            "tail_sampling",
+            "job_event",
+            "queue_workers",
+            "scheduled_runs",
+            "bodies",
+        ] {
+            assert!(full.contains(&id.to_string()), "{id} in {full:?}");
+        }
+        // A 4xx at info: levels not done; plain lines show little else.
+        let early = ids(&[
+            r#"{"time":1,"level":"info","service":"api","version":"1","request_id":"r1","method":"GET","path":"/a","status_code":404,"duration_ms":2}"#,
+        ]);
+        assert_eq!(early, vec!["layout", "request_id", "request_event"]);
+        assert!(ids(&["plain text"]).is_empty());
     }
 
     #[test]

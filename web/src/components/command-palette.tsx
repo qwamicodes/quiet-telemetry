@@ -34,15 +34,13 @@ import { fetchJson, useSources } from '@/lib/api'
 import { kindLabel } from '@/lib/connect'
 import { useFlowSummaries } from '@/lib/flow-api'
 import { fmtClock, isRecent } from '@/lib/format'
-import { copyPrompt, STACKS, stackNow } from '@/lib/guide'
 import { searchResponse } from '@/lib/schemas'
+import { copyInstallCommand } from '@/lib/skill'
 import { groupSources, KIND_TAG } from '@/lib/source-groups'
 import { useCustomGroups } from '@/lib/source-groups-api'
 import { useTheme } from '@/lib/theme'
 import { useDebounced } from '@/lib/use-debounced'
 import { useRates } from '@/lib/use-rates'
-
-const stackLabel = (id: string) => STACKS.find((x) => x.id === id)?.label ?? id
 
 /** Shortcut keys as keycaps ("⌘ ⇧ C" → three boxes). */
 function Keys({ k }: { k: string }) {
@@ -307,39 +305,39 @@ export function CommandPalette({
           {/* Guide entry points (11.6 B). */}
           <CommandGroup heading="Guide">
             <CommandItem
-              value="copy agent prompt logging instrument"
-              onSelect={() => run(() => void copyPrompt(stackNow()))}
+              value="copy install command quiet-logging skill agent logging instrument"
+              onSelect={() => run(() => void copyInstallCommand())}
             >
               <CopyIcon />
-              Copy agent prompt
-              <span className="font-mono text-muted-foreground text-xs">{stackLabel(stackNow())} notes</span>
+              Copy install command
+              <span className="font-mono text-muted-foreground text-xs">quiet-logging skill</span>
               <Keys k="⌘ ⇧ C" />
             </CommandItem>
             <CommandItem
-              value="open guide instrument with an agent"
-              onSelect={() => run(() => navigate({ to: '/guide', search: { tab: 'agent' } }))}
+              value="open guide set up logging skill phases instrument agent"
+              onSelect={() => run(() => navigate({ to: '/guide', search: { tab: 'setup' } }))}
             >
               <BotIcon />
-              Open guide · Instrument with an agent
+              Open guide · Set up logging
               <Enter />
             </CommandItem>
             <CommandItem
-              value="check my logs lint scorecard guide"
+              value="verify my logs check lint scorecard guide"
               onSelect={() =>
-                run(() => navigate({ to: '/guide', search: { tab: 'check', source: currentSource ?? undefined } }))
+                run(() => navigate({ to: '/guide', search: { tab: 'verify', source: currentSource ?? undefined } }))
               }
             >
               <GaugeIcon />
-              Check my logs
+              Verify my logs
               {currentSource && <span className="font-mono text-muted-foreground text-xs">{currentSource}</span>}
               <Keys k="G L" />
             </CommandItem>
             <CommandItem
-              value="open guide the canonical line how to use quiet help docs"
-              onSelect={() => run(() => navigate({ to: '/guide', search: { tab: 'canonical' } }))}
+              value="open guide the line canonical fields how to use quiet help docs"
+              onSelect={() => run(() => navigate({ to: '/guide', search: { tab: 'line' } }))}
             >
               <ListIcon />
-              Open guide · The canonical line
+              Open guide · The line
               <Keys k="G H" />
             </CommandItem>
           </CommandGroup>

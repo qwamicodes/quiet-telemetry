@@ -567,8 +567,8 @@ export function Welcome() {
         </div>
         <p className="text-muted-foreground text-xs">
           Logs are plain text or have no ids?{' '}
-          <Link to="/guide" search={{ tab: 'agent' }} className="text-brand hover:underline">
-            Instrument your app →
+          <Link to="/guide" search={{ tab: 'setup' }} className="text-brand hover:underline">
+            Set up logging →
           </Link>
         </p>
       </div>

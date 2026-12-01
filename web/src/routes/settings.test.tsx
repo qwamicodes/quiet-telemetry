@@ -847,7 +847,7 @@ describe('source settings', () => {
     await user.type(screen.getByRole('textbox', { name: 'Queue / worker' }), 'BullMQ')
     expect(JSON.parse(localStorage.getItem('quiet.guide.setup') ?? '{}').queue).toBe('BullMQ')
     const next = screen.getByRole('button', { name: 'Continue in guide' })
-    expect(next).toHaveAttribute('href', '/guide?tab=agent&step=setup&source=legivent-api')
+    expect(next).toHaveAttribute('href', '/guide?tab=setup&source=legivent-api')
     await user.click(next)
     expect(JSON.parse(localStorage.getItem('quiet.guide.setup') ?? '{}').project).toBe('legivent-api')
   })

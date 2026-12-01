@@ -12,10 +12,10 @@ import { SystemBanners } from '@/components/system-banners'
 import { WhatsNewSheet } from '@/components/whats-new/whats-new-sheet'
 import { useAuth } from '@/lib/auth-api'
 import { setDisplayTimeZone, setPublicUrl, setTimestampStyle } from '@/lib/format'
-import { copyPrompt, stackNow } from '@/lib/guide'
 import { useSettings } from '@/lib/settings-api'
 import { SidebarProvider, useSidebarPrefs } from '@/lib/sidebar'
 import { SIDEBAR_DESKTOP } from '@/lib/sidebar-width'
+import { copyInstallCommand } from '@/lib/skill'
 import { useTheme } from '@/lib/theme'
 import { useHotkeys, useKeySequences } from '@/lib/use-hotkeys'
 import { cn } from '@/lib/utils'
@@ -56,12 +56,12 @@ export function AppShell() {
     'mod+b': () => {
       if (window.innerWidth >= SIDEBAR_DESKTOP) sidebar.toggle()
     },
-    // ⌘⇧C copies the agent logging prompt anywhere (Guide boards 11.x).
-    'mod+shift+c': () => void copyPrompt(stackNow()),
+    // ⌘⇧C copies the quiet-logging install command anywhere (Guide boards v0.1.2-11.x).
+    'mod+shift+c': () => void copyInstallCommand(),
   })
   useKeySequences({
     'g h': () => navigate({ to: '/guide' }),
-    'g l': () => navigate({ to: '/guide', search: { tab: 'check' } }),
+    'g l': () => navigate({ to: '/guide', search: { tab: 'verify' } }),
   })
   useInstanceDisplay()
 

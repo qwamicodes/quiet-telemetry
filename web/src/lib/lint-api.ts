@@ -24,6 +24,8 @@ export const lintReport = z.object({
   passed: z.number(),
   applicable: z.number(),
   checks: z.array(lintCheck),
+  // Set up logging's phases; older servers send none.
+  phases_seen: z.array(z.string()).default([]),
 }) satisfies z.ZodType<LintReport>
 
 /** Guide → Check my logs: the scorecard for one source's newest lines. */
