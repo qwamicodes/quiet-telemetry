@@ -108,15 +108,14 @@ function renderAt(path: string) {
 
 describe('markers (v0.1.1-00.4)', () => {
   it('own change first, then roll-up as updated, nothing once seen', () => {
-    // 00.1: Guide and its changed tabs; a tab's own updated wins over new parts under it.
-    expect(markerFor('guide.agent', CHANGES)).toBe('updated')
-    expect(markerFor('guide.canonical', CHANGES)).toBe('updated')
-    expect(markerFor('guide.check', CHANGES)).toBe('updated')
+    // 00.1: each changed Guide tab shows its own change; Guide rolls them up as updated.
+    expect(markerFor('guide.setup', CHANGES)).toBe('new')
+    expect(markerFor('guide.line', CHANGES)).toBe('new')
+    expect(markerFor('guide.verify', CHANGES)).toBe('updated')
     expect(markerFor('guide.ids', CHANGES)).toBeNull()
     expect(markerFor('guide', CHANGES)).toBe('updated')
     expect(markerFor('settings', CHANGES)).toBeNull()
     expect(markerFor('search', CHANGES)).toBeNull()
-    expect(markerFor('guide.agent.templates', CHANGES)).toBe('new')
     expect(
       markerFor(
         'guide',
@@ -141,18 +140,18 @@ describe("What's new", () => {
     const user = userEvent.setup()
     renderAt('/guide')
     const banner = await screen.findByRole('region', { name: "What's new" }, { timeout: 15_000 })
-    expect(banner).toHaveTextContent('quiet is now v0.1.1 · the logging guide changed')
+    expect(banner).toHaveTextContent('quiet is now v0.1.3 · the logging guide changed')
     expect(banner).toHaveTextContent('1 source still uses the v0.1.0 format.')
     const sidebar = screen.getByRole('complementary', { name: 'Sidebar' })
-    expect(within(sidebar).getByRole('button', { name: /9 unseen changes/ })).toBeInTheDocument()
+    expect(within(sidebar).getByRole('button', { name: /6 unseen changes/ })).toBeInTheDocument()
     expect(within(sidebar).getByText('· v0.1.0')).toBeInTheDocument()
     // Guide rolls up its changed tabs; nothing else in the nav is marked (00.1).
-    expect(within(sidebar).getByRole('link', { name: /Guide/ })).toHaveTextContent('updated in v0.1.1')
+    expect(within(sidebar).getByRole('link', { name: /Guide/ })).toHaveTextContent('updated in v0.1.3')
     expect(within(sidebar).getByRole('link', { name: /Settings/ })).not.toHaveTextContent('updated')
 
     await user.click(within(banner).getByRole('button', { name: 'What changed' }))
     const sheet = await screen.findByRole('dialog')
-    expect(within(sheet).getByRole('heading', { name: "What's new in v0.1.1" })).toBeInTheDocument()
+    expect(within(sheet).getByRole('heading', { name: "What's new in v0.1.3" })).toBeInTheDocument()
     expect(within(sheet).getByText('Changes to your logs')).toBeInTheDocument()
     expect(within(sheet).getByText('1 source still logs in the v0.1.0 format')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Upgrade legacy-api' })).toBeInTheDocument()

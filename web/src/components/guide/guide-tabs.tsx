@@ -12,13 +12,13 @@ export const GUIDE_TABS: { id: GuideTab; label: string }[] = [
   { id: 'verify', label: 'Verify' },
 ]
 
-/** The What's new area each tab clears when opened (v0.1.1 named them by their old tabs). */
+/** The What's new area each tab clears when opened. */
 export const GUIDE_TARGET: Record<GuideTab, Target | null> = {
   overview: null,
-  setup: 'guide.agent',
-  line: 'guide.canonical',
+  setup: 'guide.setup',
+  line: 'guide.line',
   ids: 'guide.ids',
-  verify: 'guide.check',
+  verify: 'guide.verify',
 }
 
 /** `new` / `updated` on a Guide tab until it is opened (v0.1.1-00.1). */

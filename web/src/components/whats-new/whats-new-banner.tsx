@@ -3,11 +3,11 @@ import { XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useSources } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { PREVIOUS, RELEASE, setWhatsNewOpen, useWhatsNew } from '@/lib/whats-new'
+import { OLD_FORMAT, RELEASE, setWhatsNewOpen, useWhatsNew } from '@/lib/whats-new'
 
 /**
  * The one-time banner after an upgrade (v0.1.1-00.1): logs already sent keep
- * working, how many sources still write the v0.1.0 format, and the way in.
+ * working, how many sources still write the old format, and the way in.
  * It sits on the Guide overview, where the sidebar's `updated` marker leads;
  * × hides it for good (per account).
  */
@@ -29,9 +29,10 @@ export function WhatsNewBanner({ className }: { className?: string }) {
           quiet is now v{RELEASE} · the logging guide changed
         </span>
         <span className="text-[13px] text-muted-foreground leading-4.5">
-          Logs you already send keep working. The prompt now adds request and response context, redaction and SLO goals.
+          Logs you already send keep working. Set up logging now runs the quiet-logging skill one reviewed phase at a
+          time, and Verify names the phase to run again.
           {old.length > 0 &&
-            ` ${old.length === 1 ? '1 source still uses' : `${old.length} sources still use`} the v${PREVIOUS} format.`}
+            ` ${old.length === 1 ? '1 source still uses' : `${old.length} sources still use`} the ${OLD_FORMAT} format.`}
         </span>
       </div>
       <Button
