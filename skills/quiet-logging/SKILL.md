@@ -68,6 +68,7 @@ Run them in this order. Each framework folder has one file per phase.
 | 12 | Scheduled runs (cron) | [12-scheduled-runs.md](phases/elysia/12-scheduled-runs.md) |
 | 13 | Bodies and response | [13-bodies-and-response.md](phases/elysia/13-bodies-and-response.md) |
 | 14 | Verification | [14-verification.md](phases/elysia/14-verification.md) |
+| 15 | Goals (SLOs: how fast, how reliable) | [15-goals.md](phases/elysia/15-goals.md) |
 
 Older runs of this skill had two combined phases. In Progress, "Request id and request
 event" means both Request id and Request event are done, and "Levels and error shape"
@@ -77,11 +78,14 @@ means both Error shape and Levels are done. A "Jobs and cron" line with only its
 
 | Language | Framework | Folder | Status |
 |---|---|---|---|
-| TypeScript / JavaScript | Elysia (Bun) | `phases/elysia/` | in progress; tested on Elysia 1.4.32, Bun 1.4, pino 10 |
+| TypeScript / JavaScript | Elysia (Bun) | `phases/elysia/` | all phases; tested on Elysia 1.4.32, Bun 1.4, pino 10 |
 | TypeScript / JavaScript | Hono (Bun, Node, Deno, Cloudflare Workers) | `phases/hono/` | all phases; tested on Hono 4.13 with Bun 1.4, Node 22 and Workers (wrangler 4) |
 | TypeScript / JavaScript | Express, Fastify, NestJS | — | planned |
-| Python | Django, FastAPI, Flask | — | planned |
-| Go | net/http (and chi), Gin, Echo, Fiber | — | planned |
+| Python | Django with Django REST Framework | `phases/django/` | all phases; tested on Django 6.1, DRF 3.18, Python 3.13, Celery 5.7, RQ 3.0 |
+| Python | FastAPI, Flask | — | planned |
+| Go | Gin | `phases/gin/` | all phases; tested on Gin 1.11 and 1.12, Go 1.24 and 1.26, asynq 0.26, River 0.30 and 0.51, robfig/cron v3 |
+| Go | chi | `phases/chi/` | all phases; tested on chi 5.5, Go 1.24 and 1.26, asynq 0.26, River 0.30 and 0.51, robfig/cron v3 |
+| Go | net/http, Echo, Fiber | — | planned |
 | Java | Spring Boot, Quarkus, Micronaut | — | planned |
 | PHP | Laravel, Symfony, Leaf | — | planned |
 | .NET | ASP.NET Core | — | planned |
