@@ -32,6 +32,12 @@ import { Elysia } from 'elysia'
 type Fields = Record<string, unknown>
 type Arrival = { route?: string; params?: Fields; socketIp?: string }
 
+/** The map, or undefined when it has no entries, so empty sections stay off the line. */
+function nonEmpty(map: Fields | undefined): Fields | undefined {
+  if (!map || Object.keys(map).length === 0) return undefined
+  return map
+}
+
 /** Everything about the incoming request, read the moment it arrives. */
 export function readRequest(request: Request, { route, params }: Arrival = {}) {
   const url = new URL(request.url)
@@ -40,8 +46,8 @@ export function readRequest(request: Request, { route, params }: Arrival = {}) {
     method: request.method,
     path: url.pathname,
     route,
-    params: params && Object.keys(params).length ? params : undefined,
-    query: Object.keys(query).length ? query : undefined,
+    params: nonEmpty(params),
+    query: nonEmpty(query),
   }
 }
 
@@ -83,8 +89,10 @@ export function responseStatus(setStatus: SetStatus, responseValue?: unknown): n
 
 /** The status an error is answered with: its own `status`, otherwise 500, as Elysia answers any other thrown error. */
 export function errorStatus(error: unknown): number {
-  const status = error && typeof error === 'object' && 'status' in error ? Number(error.status) : Number.NaN
-  return Number.isInteger(status) ? status : 500
+  if (!error || typeof error !== 'object' || !('status' in error)) return 500
+  const status = Number(error.status)
+  if (!Number.isInteger(status)) return 500
+  return status
 }
 ```
 
@@ -167,7 +175,10 @@ function createLog(id: string, client: Client) {
 type RequestLog = ReturnType<typeof createLog>
 
 /** The request's log, if `derive` ran for it. */
-const logOf = (ctx: object): RequestLog | undefined => ('log' in ctx ? (ctx.log as RequestLog) : undefined)
+function logOf(ctx: object): RequestLog | undefined {
+  if (!('log' in ctx)) return undefined
+  return ctx.log as RequestLog
+}
 
 /** What `writeUnroutedLine` needs from Elysia's error context. */
 type UnroutedContext = {

@@ -61,9 +61,12 @@ export function redact(value: unknown, seen = new WeakSet<object>()): unknown {
   if (seen.has(value)) return '[CIRCULAR]'
   seen.add(value)
   if (Array.isArray(value)) return value.map((item) => redact(item, seen))
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, isSecret(key) ? '[REDACTED]' : redact(item, seen)]),
-  )
+  const copy: Record<string, unknown> = {}
+  for (const [key, item] of Object.entries(value)) {
+    if (isSecret(key)) copy[key] = '[REDACTED]'
+    else copy[key] = redact(item, seen)
+  }
+  return copy
 }
 ```
 
@@ -167,7 +170,10 @@ type RequestLog = ReturnType<typeof createLog>
 export type Log = Pick<RequestLog, 'add' | 'capture'>
 
 /** The request's log, if `derive` ran for it. */
-const logOf = (ctx: object): RequestLog | undefined => ('log' in ctx ? (ctx.log as RequestLog) : undefined)
+function logOf(ctx: object): RequestLog | undefined {
+  if (!('log' in ctx)) return undefined
+  return ctx.log as RequestLog
+}
 
 /** What `writeUnroutedLine` needs from Elysia's error context. */
 type UnroutedContext = {

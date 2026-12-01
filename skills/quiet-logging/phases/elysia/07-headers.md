@@ -4,29 +4,23 @@ Follow the style rules and run order in `SKILL.md`. Tested on Elysia 1.4.32, Bun
 and pino 10.
 
 ## Goal
-The line says who sent the request, so it can be traced back to a client: the user
-agent, the client's IP, a device id, the app version, whichever the user chooses.
-Only the headers the user names are logged (an allow-list), read when the request
-arrives.
+The line says who sent the request, so it can be traced back to a client: every
+request header (user agent, device id, app version, tenant…) and, if chosen, the
+client's IP, read when the request arrives.
+
+Every header is recorded; quiet decides what to show. Credentials (`authorization`,
+`cookie`) are hidden by the redaction phase, which comes next: until it is done, lines
+carry them as sent.
 
 Not in this phase: redaction, sampling, jobs, request/response bodies.
 
 ## Step 1 — Look first
-List:
-- request headers the app relies on (user agent, app version, device id, tenant…)
-  and where they are read (file:line);
-- what sits in front of the app (Traefik, Nginx, Cloudflare, a load balancer) and which
+List what sits in front of the app (Traefik, Nginx, Cloudflare, a load balancer) and which
   header carries the client's IP there.
 Stop.
 
 ## Step 2 — Choose
-Ask the user to select or confirm each. These decide what a line can tell you about
-who sent the request.
-
-**Headers to log**: propose an allow-list from Step 1. Start from `content-type` and
-`user-agent`, and add the client headers the app receives, such as a device id
-(`x-device-id`), app version (`x-app-version`) or platform. Never propose
-`authorization` or `cookie`.
+Ask the user to select one:
 
 **Client IP** (personal data)
 1. Don't log it.
@@ -43,31 +37,31 @@ proxy's address, and which header that proxy sets for option 3.
 Stop.
 
 ## Step 3 — Constants
-Update the constants file with the selected values (`REQUEST_HEADERS` is already there
-from the layout phase):
+Add the selected values to the constants file:
 
 ```ts
-// Allow-listed request headers. Add any custom headers your clients send (x-device-id, x-app-version…).
-export const REQUEST_HEADERS = ['content-type', 'user-agent']
 export const CLIENT_IP: 'none' | 'socket' | 'proxy' = 'none'
 export const CLIENT_IP_HEADER = 'x-forwarded-for' // used only with 'proxy'
 ```
 
-`REQUEST_HEADERS` can grow at any time: when a client starts sending a new custom
-header worth tracing, adding its name here is all it takes.
-
 ## Step 4 — Request context
-The request context plugin after this phase, in full. `readRequest` now also reads the
-allow-listed headers and the client's IP, and the two helpers below it are new. Every
+The request context plugin after this phase, in full. `readRequest` now also reads
+every header and the client's IP, and the helpers below it are new. Every
 handler and service gets them through `client` (`client.headers['x-device-id']`,
 `client.ip`), and so does the line:
 
 ```ts
 import { Elysia } from 'elysia'
-import { CLIENT_IP, CLIENT_IP_HEADER, REQUEST_HEADERS } from '<constants path>'
+import { CLIENT_IP, CLIENT_IP_HEADER } from '<constants path>'
 
 type Fields = Record<string, unknown>
 type Arrival = { route?: string; params?: Fields; socketIp?: string }
+
+/** The map, or undefined when it has no entries, so empty sections stay off the line. */
+function nonEmpty(map: Fields | undefined): Fields | undefined {
+  if (!map || Object.keys(map).length === 0) return undefined
+  return map
+}
 
 /** Everything about the incoming request, read the moment it arrives. */
 export function readRequest(request: Request, { route, params, socketIp }: Arrival = {}) {
@@ -77,9 +71,9 @@ export function readRequest(request: Request, { route, params, socketIp }: Arriv
     method: request.method,
     path: url.pathname,
     route,
-    params: params && Object.keys(params).length ? params : undefined,
-    query: Object.keys(query).length ? query : undefined,
-    headers: pickHeaders(request.headers),
+    params: nonEmpty(params),
+    query: nonEmpty(query),
+    headers: Object.fromEntries(request.headers),
     ip: clientIp(request, socketIp),
   }
 }
@@ -92,20 +86,17 @@ export const requestContext = new Elysia({ name: 'request-context' })
     client: readRequest(request, { route, params, socketIp: server?.requestIP(request)?.address }),
   }))
 
-/** Only the allow-listed request headers, lowercase names. */
-export function pickHeaders(headers: Headers): Record<string, string> {
-  const picked: Record<string, string> = {}
-  for (const name of REQUEST_HEADERS) {
-    const value = headers.get(name)
-    if (value !== null) picked[name] = value
-  }
-  return picked
+/** The first address in a proxy header such as `x-forwarded-for: client, proxy1`. */
+function firstAddress(value: string | null): string | undefined {
+  const first = value?.split(',')[0]?.trim()
+  if (!first) return undefined
+  return first
 }
 
 /** The client's IP, per the CLIENT_IP choice. */
 export function clientIp(request: Request, socketIp?: string): string | undefined {
   if (CLIENT_IP === 'socket') return socketIp
-  if (CLIENT_IP === 'proxy') return request.headers.get(CLIENT_IP_HEADER)?.split(',')[0]?.trim() || undefined
+  if (CLIENT_IP === 'proxy') return firstAddress(request.headers.get(CLIENT_IP_HEADER))
   return undefined
 }
 ```
@@ -115,10 +106,8 @@ The request event plugin does not change in this phase: it already builds the li
 from `client`. Keep what earlier phases chose.
 
 ## Done when
-- A line shows the chosen client details: the allow-listed headers under
-  `request.headers` and, if chosen, the client's IP under `request.ip`. A 404 line
-  shows them too.
+- A line shows every request header under `request.headers` and, if chosen, the
+  client's IP under `request.ip`. A 404 line shows them too.
 - The IP appears only if chosen, from the chosen source.
 - A handler can read the same details from `client`.
-- No header outside the allow-list appears on any line.
 Stop. Show the diff and the lines.
