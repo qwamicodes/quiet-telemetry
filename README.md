@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/logo-lockup-dark.png" />
+  <img alt="quiet" src="docs/assets/brand/logo-lockup-light.png" width="320" />
+</picture>
+
 # quiet
 
 **A calm, self-hosted log viewer for canonical events.** Pick one source, watch only its events, and open any of them as a flow: the request, the jobs it started and every retry, in one place.

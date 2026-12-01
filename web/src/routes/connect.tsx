@@ -15,6 +15,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react
 import { CodeBlock } from '@/components/connect/code-block'
 import { Live } from '@/components/connect/live'
 import { CopyButton } from '@/components/copy-button'
+import { Mark } from '@/components/logo'
 import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -521,7 +522,7 @@ export function Welcome() {
     <div className="flex flex-1 flex-col overflow-y-auto px-18">
       <div className="flex flex-1 flex-col justify-center gap-10 py-10">
         <div className="flex flex-col gap-5">
-          <span aria-hidden className="size-11 rounded-full border-[3px] border-brand" />
+          <Mark size={44} />
           <h1 className="font-semibold text-[40px] leading-11 tracking-tight">Nothing is sending lines yet.</h1>
           <p className="max-w-155 text-base text-muted-foreground">
             quiet reads anything that already ships logs. Pick how yours leave the box, choose one source, and watch it
