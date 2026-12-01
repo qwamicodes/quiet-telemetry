@@ -51,7 +51,7 @@ the Progress section lists the remaining phases under **Not done yet**.
 
 Run them in this order. Each framework folder has one file per phase.
 
-| # | Phase | Elysia file |
+| # | Phase | File (the same name in every framework's folder) |
 |---|---|---|
 | 0 | Layout, logger and constants | [00-layout-logger-constants.md](phases/elysia/00-layout-logger-constants.md) |
 | 1 | Request id | [01-request-id.md](phases/elysia/01-request-id.md) |
@@ -78,7 +78,8 @@ means both Error shape and Levels are done. A "Jobs and cron" line with only its
 | Language | Framework | Folder | Status |
 |---|---|---|---|
 | TypeScript / JavaScript | Elysia (Bun) | `phases/elysia/` | in progress; tested on Elysia 1.4.32, Bun 1.4, pino 10 |
-| TypeScript / JavaScript | Hono, Express, Fastify, NestJS | — | planned |
+| TypeScript / JavaScript | Hono (Bun, Node, Deno, Cloudflare Workers) | `phases/hono/` | in progress: phase 0 written |
+| TypeScript / JavaScript | Express, Fastify, NestJS | — | planned |
 | Python | Django, FastAPI, Flask | — | planned |
 | Go | net/http (and chi), Gin, Echo, Fiber | — | planned |
 | Java | Spring Boot, Quarkus, Micronaut | — | planned |
