@@ -3,6 +3,7 @@
 
 use crate::auth::{AuthMode, CookieSecure};
 use crate::grouping::GroupMode;
+use crate::receiver::docker::DockerFollow;
 use crate::receiver::IngestAuth;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::net::SocketAddr;
@@ -107,6 +108,12 @@ pub struct ServerArgs {
     /// Read container logs from the local Docker socket (on/off).
     #[arg(long, env = "QUIET_DOCKER", default_value = "on", value_parser = parse_switch, action = clap::ArgAction::Set)]
     pub docker: bool,
+
+    /// Which containers to follow: `labeled` (only those labelled
+    /// `quiet.enable=true`) or `all` (every container except those labelled
+    /// `quiet.ignore=true`).
+    #[arg(long, env = "QUIET_DOCKER_FOLLOW", value_enum, default_value_t = DockerFollow::Labeled)]
+    pub docker_follow: DockerFollow,
 
     /// Live lines kept in memory per source.
     #[arg(long, env = "QUIET_RING", default_value_t = 10_000)]
@@ -433,6 +440,14 @@ mod tests {
             }
             other => panic!("expected pipe, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn docker_follow_defaults_to_labeled() {
+        let cli = Cli::try_parse_from(["quiet"]).unwrap();
+        assert_eq!(cli.server.docker_follow, DockerFollow::Labeled);
+        let cli = Cli::try_parse_from(["quiet", "--docker-follow", "all"]).unwrap();
+        assert_eq!(cli.server.docker_follow, DockerFollow::All);
     }
 
     #[test]

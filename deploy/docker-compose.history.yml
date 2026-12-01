@@ -35,8 +35,6 @@ services:
     volumes:
       - ./garage/garage.toml:/etc/garage.toml:ro
       - garage-data:/var/lib/garage
-    labels:
-      quiet.ignore: "true"
     stop_grace_period: 15s
 
 volumes:

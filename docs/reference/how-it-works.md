@@ -155,7 +155,7 @@ Changing which id keys count applies to new lines, to every line read from now o
 
 ## System banners
 
-From `GET /api/system`: Docker unreachable (with troubleshooting steps), disk near (≥ 90%) or at the cap (the cap dropped hours in the last hour), the data volume itself almost full (< 500MB or < 5% free), lines failing to save (e.g. `database or disk is full`), and refused ingest requests in the last 15 minutes. Each can be dismissed for the tab.
+From `GET /api/system`: Docker unreachable (with troubleshooting steps), Docker connected but no container labelled `quiet.enable=true` (in `labeled` mode), disk near (≥ 90%) or at the cap (the cap dropped hours in the last hour), the data volume itself almost full (< 500MB or < 5% free), lines failing to save (e.g. `database or disk is full`), and refused ingest requests in the last 15 minutes. Each can be dismissed for the tab.
 
 ## Export
 

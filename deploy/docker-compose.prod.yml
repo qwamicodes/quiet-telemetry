@@ -25,6 +25,10 @@ services:
       QUIET_AUTH: "on"
       QUIET_TRUST_PROXY: "on"
       QUIET_COOKIE_SECURE: auto
+      # Container logs: only containers labelled quiet.enable=true are
+      # followed (quiet's own isn't). `all` follows every container except
+      # those labelled quiet.ignore=true.
+      QUIET_DOCKER_FOLLOW: labeled
       # Retained history (optional): with Garage running next to quiet (see
       # the commented `garage` service below), quiet sets it up on first
       # start and archives hours that leave the window. Or connect R2 / S3 in
@@ -44,8 +48,6 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       # The searchable window: SQLite (quiet.db + WAL), hourly partitions.
       - quiet-prod-data:/data
-    labels:
-      quiet.ignore: "true"
     healthcheck:
       test: ["CMD", "/quiet", "healthcheck"]
       interval: 10s
@@ -67,8 +69,6 @@ services:
   #   volumes:
   #     - ./garage/garage.toml:/etc/garage.toml:ro
   #     - quiet-prod-garage:/var/lib/garage
-  #   labels:
-  #     quiet.ignore: "true"
 
 volumes:
   quiet-prod-data:

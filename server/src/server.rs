@@ -90,7 +90,7 @@ pub async fn run(args: ServerArgs) -> anyhow::Result<()> {
         ingest,
     ))];
     let docker_status = if args.docker {
-        let docker = Arc::new(DockerReceiver::new(pipeline.clone()));
+        let docker = Arc::new(DockerReceiver::new(pipeline.clone(), args.docker_follow));
         let status = docker.status.clone();
         receivers.push(docker);
         status
@@ -195,6 +195,7 @@ pub async fn run(args: ServerArgs) -> anyhow::Result<()> {
     tracing::info!(
         addr = %args.addr,
         docker = args.docker,
+        docker_follow = ?args.docker_follow,
         ring = args.ring,
         ring_memory_mb = args.ring_memory / 1_000_000,
         store = store.kind(),
