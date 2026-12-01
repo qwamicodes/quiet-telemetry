@@ -159,9 +159,14 @@ import { Hono } from 'hono'
 import { logger } from '<logger path>'
 import { logging, type LoggingEnv } from '<request event path>'
 
-const info = spyOn(logger, 'info').mockImplementation(() => {})
-afterEach(() => info.mockClear())
-const lineOf = () => info.mock.calls[0]?.[0] as unknown as Record<string, any>
+// Every line the middleware writes, at any level. Later phases add levels and sampling:
+// a draw of 0 keeps every line, so this test holds through them.
+const lines: Record<string, any>[] = []
+for (const level of ['info', 'warn', 'error'] as const) {
+  spyOn(logger, level).mockImplementation(((line: Record<string, any>) => { lines.push(line) }) as never)
+}
+spyOn(Math, 'random').mockReturnValue(0)
+afterEach(() => { lines.length = 0 })
 
 const app = new Hono<LoggingEnv>().use(logging)
 app.onError((_, c) => c.text('failed', 500))
@@ -171,8 +176,8 @@ app.get('/go', (c) => c.redirect('/orders/1'))
 
 test('one line with the route, params and query', async () => {
   const response = await app.request('/orders/42?page=2')
-  expect(info).toHaveBeenCalledTimes(1)
-  expect(lineOf()).toMatchObject({
+  expect(lines).toHaveLength(1)
+  expect(lines[0]).toMatchObject({
     request_id: response.headers.get('x-request-id'), method: 'GET', path: '/orders/42', status_code: 200,
     request: { route: '/orders/:id', params: { id: '42' }, query: { page: '2' } },
   })
@@ -180,19 +185,19 @@ test('one line with the route, params and query', async () => {
 
 test('a thrown error is on the line, with the status the client got', async () => {
   await app.request('/boom')
-  expect(lineOf()).toMatchObject({ status_code: 500, error: { message: 'boom' } })
+  expect(lines[0]).toMatchObject({ status_code: 500, error: { message: 'boom' } })
 })
 
 test('a redirect is logged with its own status', async () => {
   await app.request('/go')
-  expect(lineOf()).toMatchObject({ status_code: 302 })
+  expect(lines[0]).toMatchObject({ status_code: 302 })
 })
 
 test('an unknown route still gets one line, with no route', async () => {
   await app.request('/nope?q=1')
-  expect(info).toHaveBeenCalledTimes(1)
-  expect(lineOf()).toMatchObject({ status_code: 404, path: '/nope', request: { query: { q: '1' } } })
-  expect(lineOf().request.route).toBeUndefined()
+  expect(lines).toHaveLength(1)
+  expect(lines[0]).toMatchObject({ status_code: 404, path: '/nope', request: { query: { q: '1' } } })
+  expect(lines[0].request.route).toBeUndefined()
 })
 ```
 
