@@ -1,7 +1,7 @@
 # quiet · Gin · Queue workers
 
-Follow the style rules and run order in `SKILL.md`. Tested on Go 1.24 with asynq 0.26
-(Redis 7) and River 0.30 (Postgres 16).
+Follow the style rules and run order in `SKILL.md`. Tested on Go 1.24–1.26 with asynq 0.26
+(Redis 7) and River 0.30–0.51 (Postgres 16).
 
 ## Goal
 Every attempt of every queued job goes through `qlog.RunJob` (the job event phase), once,

@@ -1,6 +1,6 @@
 # quiet · Gin · Scheduled runs
 
-Follow the style rules and run order in `SKILL.md`. Tested on Go 1.24 and robfig/cron v3.
+Follow the style rules and run order in `SKILL.md`. Tested on Go 1.24–1.26 and robfig/cron v3.
 
 ## Goal
 Every run of a schedule writes one line, like a job attempt: what the run did

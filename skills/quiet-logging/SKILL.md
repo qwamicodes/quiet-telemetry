@@ -83,8 +83,9 @@ means both Error shape and Levels are done. A "Jobs and cron" line with only its
 | TypeScript / JavaScript | Express, Fastify, NestJS | — | planned |
 | Python | Django with Django REST Framework | `phases/django/` | all phases; tested on Django 6.1, DRF 3.18, Python 3.13, Celery 5.7, RQ 3.0 |
 | Python | FastAPI, Flask | — | planned |
-| Go | Gin | `phases/gin/` | all phases; tested on Gin 1.11, Go 1.24, asynq 0.26, River 0.30, robfig/cron v3 |
-| Go | net/http (and chi), Echo, Fiber | — | planned |
+| Go | Gin | `phases/gin/` | all phases; tested on Gin 1.11 and 1.12, Go 1.24 and 1.26, asynq 0.26, River 0.30 and 0.51, robfig/cron v3 |
+| Go | chi | `phases/chi/` | all phases; tested on chi 5.5, Go 1.24 and 1.26, asynq 0.26, River 0.30 and 0.51, robfig/cron v3 |
+| Go | net/http, Echo, Fiber | — | planned |
 | Java | Spring Boot, Quarkus, Micronaut | — | planned |
 | PHP | Laravel, Symfony, Leaf | — | planned |
 | .NET | ASP.NET Core | — | planned |

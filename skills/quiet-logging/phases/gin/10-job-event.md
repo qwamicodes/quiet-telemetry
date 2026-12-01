@@ -1,6 +1,6 @@
 # quiet · Gin · Job event
 
-Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11 with Go 1.24.
+Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11–1.12 with Go 1.24–1.26.
 
 ## Goal
 Every job attempt writes one line, like a request does: what the job was working on

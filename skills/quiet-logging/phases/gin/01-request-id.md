@@ -1,6 +1,6 @@
 # quiet · Gin · Request id
 
-Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11 with Go 1.24.
+Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11–1.12 with Go 1.24–1.26.
 
 ## Goal
 Every request gets one id, set before anything else runs. Code reads it from the
