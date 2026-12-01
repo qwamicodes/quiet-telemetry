@@ -67,7 +67,7 @@ Run them in this order. Each framework folder has one file per phase.
 | 11 | Queue workers | [11-queue-workers.md](phases/elysia/11-queue-workers.md) |
 | 12 | Scheduled runs (cron) | [12-scheduled-runs.md](phases/elysia/12-scheduled-runs.md) |
 | 13 | Bodies and response | [13-bodies-and-response.md](phases/elysia/13-bodies-and-response.md) |
-| 14 | Verification scripts | not written yet |
+| 14 | Verification | [14-verification.md](phases/elysia/14-verification.md) |
 
 Older runs of this skill had two combined phases. In Progress, "Request id and request
 event" means both Request id and Request event are done, and "Levels and error shape"
@@ -85,6 +85,8 @@ means both Error shape and Levels are done. A "Jobs and cron" line with only its
 | PHP | Laravel, Symfony, Leaf | — | planned |
 | .NET | ASP.NET Core | — | planned |
 | Rust | Axum, Actix Web, Rocket | — | planned |
+
+The verification scripts in `scripts/` read any app's output, so every framework uses them.
 
 For a planned framework, tell the user it is planned but not written yet, then
 offer the choice in step 3 of "How to run this skill".
