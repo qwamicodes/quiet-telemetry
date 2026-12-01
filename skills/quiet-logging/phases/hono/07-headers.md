@@ -4,29 +4,23 @@ Follow the style rules and run order in `SKILL.md`. Tested on Hono 4.13 with Bun
 (`@hono/bun`) and Node 22 (`@hono/node-server`), and pino 10.
 
 ## Goal
-The line says who sent the request, so it can be traced back to a client: the user
-agent, the client's IP, a device id, the app version, whichever the user chooses.
-Only the headers the user names are logged (an allow-list), read when the request
-arrives.
+The line says who sent the request, so it can be traced back to a client: every
+request header (user agent, device id, app version, tenant…) and, if chosen, the
+client's IP, read when the request arrives.
+
+Every header is recorded; quiet decides what to show. Credentials (`authorization`,
+`cookie`) are hidden by the redaction phase, which comes next: until it is done, lines
+carry them as sent.
 
 Not in this phase: redaction, sampling, jobs, request/response bodies.
 
 ## Step 1 — Look first
-List:
-- request headers the app relies on (user agent, app version, device id, tenant…)
-  and where they are read (file:line);
-- what sits in front of the app (Traefik, Nginx, Cloudflare, a load balancer) and which
+List what sits in front of the app (Traefik, Nginx, Cloudflare, a load balancer) and which
   header carries the client's IP there.
 Stop.
 
 ## Step 2 — Choose
-Ask the user to select or confirm each. These decide what a line can tell you about
-who sent the request.
-
-**Headers to log**: propose an allow-list from Step 1. Start from `content-type` and
-`user-agent`, and add the client headers the app receives, such as a device id
-(`x-device-id`), app version (`x-app-version`) or platform. Never propose
-`authorization` or `cookie`.
+Ask the user to select one:
 
 **Client IP** (personal data)
 1. Don't log it.
@@ -44,22 +38,16 @@ proxy's address, and which header that proxy sets for option 3.
 Stop.
 
 ## Step 3 — Constants
-Update the constants file with the selected values (`REQUEST_HEADERS` is already there
-from the layout phase):
+Add the selected values to the constants file:
 
 ```ts
-// Allow-listed request headers. Add any custom headers your clients send (x-device-id, x-app-version…).
-export const REQUEST_HEADERS = ['content-type', 'user-agent']
 export const CLIENT_IP: 'none' | 'socket' | 'proxy' = 'none'
 export const CLIENT_IP_HEADER = 'x-forwarded-for' // used only with 'proxy'
 ```
 
-`REQUEST_HEADERS` can grow at any time: when a client starts sending a new custom
-header worth tracing, adding its name here is all it takes.
-
 ## Step 4 — Request context
 The request context middleware after this phase, in full. `readRequest` now also reads
-the allow-listed headers and the client's IP, and the helpers above it are new. Every
+every header and the client's IP, and the helpers above it are new. Every
 handler and service gets them through `c.get('client')` (`client.headers['x-device-id']`,
 `client.ip`), and so does the line:
 
@@ -68,7 +56,7 @@ import type { Context } from 'hono'
 import { getConnInfo } from '@hono/bun' // the runtime's own: see below
 import { createMiddleware } from 'hono/factory'
 import { routePath } from 'hono/route'
-import { CLIENT_IP, CLIENT_IP_HEADER, REQUEST_HEADERS } from '<constants path>'
+import { CLIENT_IP, CLIENT_IP_HEADER } from '<constants path>'
 
 type Fields = Record<string, unknown>
 
@@ -79,16 +67,6 @@ function queryOf(url: URL): Fields | undefined {
   const query = Object.fromEntries(url.searchParams)
   if (Object.keys(query).length === 0) return undefined
   return query
-}
-
-/** Only the allow-listed request headers, lowercase names. */
-export function pickHeaders(headers: Headers): Record<string, string> {
-  const picked: Record<string, string> = {}
-  for (const name of REQUEST_HEADERS) {
-    const value = headers.get(name)
-    if (value !== null) picked[name] = value
-  }
-  return picked
 }
 
 /** The connection's address. With no real server behind the app (`app.request()` in tests) there is none. */
@@ -121,7 +99,7 @@ export function readRequest(request: Request, ip?: string) {
     method: request.method,
     path: url.pathname,
     query: queryOf(url),
-    headers: pickHeaders(request.headers),
+    headers: Object.fromEntries(request.headers),
     ip,
   }
 }
@@ -165,10 +143,9 @@ The request event middleware does not change in this phase: it already builds th
 from `client`. Keep what earlier phases chose.
 
 ## Done when
-- A line shows the chosen client details: the allow-listed headers under
-  `request.headers`, and `request.ip` if chosen.
+- A line shows every request header under `request.headers`, and `request.ip` if
+  chosen.
 - The IP appears only if chosen, from the chosen source.
 - A handler can read the same details from `c.get('client')`.
-- No header outside the allow-list appears on any line.
 - A test using `app.request()` still passes (no IP, no error).
 Stop. Show the diff and the lines.

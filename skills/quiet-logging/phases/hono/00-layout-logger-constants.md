@@ -79,7 +79,6 @@ Then, on every runtime:
 export const REQUEST_ID_HEADER = 'x-request-id'
 export const SLOW_MS = 2000
 export const SAMPLE_RATE = 1
-export const REQUEST_HEADERS = ['content-type', 'user-agent']
 export const REDACT_KEYS = ['authorization', 'cookie', 'password', 'token', 'api_key', 'secret']
 ```
 

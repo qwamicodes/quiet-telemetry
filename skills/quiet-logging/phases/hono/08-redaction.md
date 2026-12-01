@@ -61,9 +61,12 @@ export function redact(value: unknown, seen = new WeakSet<object>()): unknown {
   if (seen.has(value)) return '[CIRCULAR]'
   seen.add(value)
   if (Array.isArray(value)) return value.map((item) => redact(item, seen))
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, isSecret(key) ? '[REDACTED]' : redact(item, seen)]),
-  )
+  const copy: Record<string, unknown> = {}
+  for (const [key, item] of Object.entries(value)) {
+    if (isSecret(key)) copy[key] = '[REDACTED]'
+    else copy[key] = redact(item, seen)
+  }
+  return copy
 }
 ```
 

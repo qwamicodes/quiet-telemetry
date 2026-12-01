@@ -82,6 +82,12 @@ type SampleInput = {
   forced: boolean
 }
 
+/** Keep a line at this rate: `sampled`, or `dropped`. */
+function draw(random: () => number, rate: number): SampleReason {
+  if (random() < rate) return 'sampled'
+  return 'dropped'
+}
+
 /**
  * Write this line, and why? Decided when the request ends (tail sampling), so every
  * failure, slow request and vital operation is kept, and only ordinary clean
@@ -91,11 +97,11 @@ export function evaluateSampling(
   { status, durationMs, hasError, unmatched, forced }: SampleInput,
   random: () => number = Math.random,
 ): SampleReason {
-  if (unmatched) return random() < UNMATCHED_SAMPLE_RATE ? 'sampled' : 'dropped'
+  if (unmatched) return draw(random, UNMATCHED_SAMPLE_RATE)
   if (hasError || (status !== undefined && status >= 400)) return 'error'
   if (durationMs >= SLOW_MS) return 'slow_request'
   if (forced) return 'vital_operation_sampled'
-  return random() < SAMPLE_RATE ? 'sampled' : 'dropped'
+  return draw(random, SAMPLE_RATE)
 }
 ```
 
