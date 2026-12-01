@@ -64,12 +64,19 @@ def flow(name: str):
     return name_view
 
 
+def view_class_of(view_func):
+    """The class behind a view: DRF's `cls`, Django's `view_class`, or None for a function view."""
+    if hasattr(view_func, "cls"):
+        return view_func.cls
+    return getattr(view_func, "view_class", None)
+
+
 def flow_of(view_func, method: str) -> str | None:
     """The view's flow: `@flow` on a function, or `flow` / `flows` on a DRF or Django class."""
     named = getattr(view_func, "flow", None)
     if named:
         return named
-    view_class = getattr(view_func, "cls", None) or getattr(view_func, "view_class", None)
+    view_class = view_class_of(view_func)
     flows = getattr(view_class, "flows", None)       # a ViewSet: {"create": "create_order", …}
     actions = getattr(view_func, "actions", None)    # the router's {"post": "create", …}
     if flows and actions:
