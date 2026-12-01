@@ -14,7 +14,8 @@ A goal is per flow (SLO):
 A speed goal replaces `SLOW_MS` (jobs: `JOB_SLOW_MS`) for its flow only. Flows without a
 goal keep the thresholds they have.
 
-quiet reads the goals from `docs/logging.md`; this phase adds no new field to the lines.
+This phase adds no new field to the lines. The goals live in the Goals section of
+`docs/logging.md`, next to the flows they belong to.
 
 ## Step 1 — Look first
 List:
