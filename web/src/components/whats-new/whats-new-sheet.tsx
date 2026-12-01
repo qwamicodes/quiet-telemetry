@@ -10,6 +10,7 @@ import {
   CHANGELOG_URL,
   CHANGES,
   type Change,
+  OLD_FORMAT,
   PREVIOUS,
   RELEASE,
   RELEASED,
@@ -93,7 +94,7 @@ export function WhatsNewSheet() {
             <div className="flex items-center gap-3 border-status-warn border-l-2 bg-level-warn-muted px-3.5 py-3">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="font-medium text-[13px] text-foreground leading-4.5">
-                  {old.length === 1 ? '1 source still logs' : `${old.length} sources still log`} in the v{PREVIOUS}{' '}
+                  {old.length === 1 ? '1 source still logs' : `${old.length} sources still log`} in the {OLD_FORMAT}{' '}
                   format
                 </span>
                 <span className="truncate font-mono text-muted-foreground text-xs leading-4">
