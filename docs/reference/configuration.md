@@ -8,9 +8,11 @@ Every flag also reads its env var (`quiet --help`). `quiet` with no subcommand i
 |---|---|---|
 | `--addr` / `QUIET_ADDR` | `127.0.0.1:7070` | The image uses `0.0.0.0:7070`. Everything except `/health`, `/ready` and token-gated ingest needs a signed-in session, so listening on all interfaces is fine; put TLS in front (a reverse proxy) for anything beyond your machine. |
 | `--auth` / `QUIET_AUTH` | `on` | `on`: accounts and sign-in. `off`: no sign-in, every request acts as a local owner, for local development only; the server refuses to start with `off` unless `--addr` is a loopback address. |
+| `--auth-off-any-addr` / `QUIET_AUTH_OFF_ANY_ADDR` | `off` | `on`: let `QUIET_AUTH=off` start on a non-loopback address. Only for a container whose port is published on the host's loopback (`127.0.0.1:7070:7070`), as `deploy/docker-compose.history.yml` does; anything else that can reach the address reads every log without signing in. |
 | `--cookie-secure` / `QUIET_COOKIE_SECURE` | `auto` | `Secure` flag on the session cookie. `auto`: set when the proxy says the request came over https (`X-Forwarded-Proto: https`). `on` / `off` force it. |
 | `--trust-proxy` / `QUIET_TRUST_PROXY` | `off` | Take the client address from `X-Forwarded-For` (rightmost hop) / `X-Real-IP`, for sign-in backoff and the sessions list. Turn on only when a reverse proxy you run sets those headers and quiet isn't reachable around it. |
 | `--docker` / `QUIET_DOCKER` | `on` | `0`/`off` disables the Docker receiver. |
+| `--docker-follow` / `QUIET_DOCKER_FOLLOW` | `labeled` | Which containers quiet follows. `labeled`: only those labelled `quiet.enable=true`. `all`: every container except those labelled `quiet.ignore=true` (the old behaviour). See [Docker labels](#docker-labels). |
 | `--ring` / `QUIET_RING` | `10000` | Live lines kept in memory per source (the stream backlog). |
 | `--ring-memory` / `QUIET_RING_MEMORY` | `64MB` | Memory for those lines, every source together (estimated: raw line + parsed fields). Split evenly between sources; a source over its share drops its oldest live lines (stored lines are unaffected). Keeps quiet inside the prod compose's 256MB limit. |
 | `--store` / `QUIET_STORE` | `sqlite` | `sqlite`: the searchable window on disk. `memory`: the live ring only, nothing survives a restart, search covers the ring. |
@@ -50,12 +52,15 @@ Optional. With all three of the first variables set, quiet sets Garage up on fir
 
 ## Docker labels
 
-Every container is its own source, keyed by what survives a redeploy: the Swarm service name (`<stack>_<svc>`, plus `.<slot>` for replicas after the first), else `<compose project>.<service>` (plus `.<n>` after container 1), else the container name. Two `postgres` services in different projects or environments are two sources. The UI shows the service name, and adds the project or stack (`api · shop-prod`) only when another source would show the same name.
+quiet follows only containers labelled `quiet.enable=true` (`QUIET_DOCKER_FOLLOW=labeled`, the default). Unlabelled containers, quiet's own included, are never read and never show up as sources. `QUIET_DOCKER_FOLLOW=all` follows every container instead, minus those labelled `quiet.ignore=true`. While Docker is connected in `labeled` mode and no container is opted in, a banner says so.
+
+Every followed container is its own source, keyed by what survives a redeploy: the Swarm service name (`<stack>_<svc>`, plus `.<slot>` for replicas after the first), else `<compose project>.<service>` (plus `.<n>` after container 1), else the container name. Two `postgres` services in different projects or environments are two sources. The UI shows the service name, and adds the project or stack (`api · shop-prod`) only when another source would show the same name.
 
 | Label | Effect |
 |---|---|
-| `quiet.source=<name>` | Choose the source name. Give several containers the same one to merge them on purpose. |
-| `quiet.ignore=true` | Skip the container. |
+| `quiet.enable=true` | Follow the container (`labeled` mode, the default). |
+| `quiet.source=<name>` | Choose the source name. Give several containers the same one to merge them on purpose. Doesn't opt the container in. |
+| `quiet.ignore=true` | Skip the container in `all` mode. Ignored in `labeled` mode. |
 | `quiet.group=<name>` | Put the source in that group in `auto` grouping (or the label named by `QUIET_GROUP_LABEL` in `label` mode). |
 
 ```yaml
@@ -63,10 +68,13 @@ Every container is its own source, keyed by what survives a redeploy: the Swarm 
 services:
   my-api:
     labels:
-      quiet.source: my-api      # rename the source
-  redis:
-    labels:
-      quiet.ignore: "true"      # hide noisy containers
+      quiet.enable: "true"      # follow it
+      quiet.source: my-api      # rename the source (optional)
+  redis: {}                     # no label: not followed
 ```
+
+On Swarm, put the labels under the service's `labels:` (they land on its containers), not `deploy.labels:` (the service only); quiet reads container labels.
+
+Upgrading from a version that followed every container: containers are no longer followed by default. Label the ones you want with `quiet.enable=true`, or set `QUIET_DOCKER_FOLLOW=all` to keep the old behaviour. The source list (Sources, the sidebar, stream filters) shows a Docker source only while quiet follows a running container for it; stopped, removed and not opted-in containers drop out at once. Their stored lines stay searchable (`source:<name>`) until they expire. HTTP, OTLP and pipe sources show while they have stored lines. Label job workers too (a Celery or Sidekiq worker is its own source); flows join their job events to requests by `request_id` either way. A short-lived job container (a cron run, `docker compose run --rm …`) leaves the list when it exits; its events stay in flows and search.
 
 Upgrading from a version that named sources by the bare service: on the first start, an old source with one running container keeps its name, lines and settings; an old source that had merged several containers keeps its lines (labelled "merged, before the split") until they age out, and each container gets its own source that inherits the old one's settings (not its display name) and custom group.

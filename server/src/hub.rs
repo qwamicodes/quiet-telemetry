@@ -182,6 +182,19 @@ pub struct SourceInfo {
     pub paused: bool,
 }
 
+impl SourceInfo {
+    /// Whether the source list shows it (d-docker-opt-in). Docker: while a
+    /// followed container is attached; stopped, removed and not opted-in
+    /// containers don't show, stored lines or not (search still finds them).
+    /// Anything pushed (HTTP, OTLP, pipe): while it has stored lines.
+    pub fn listed(&self) -> bool {
+        match self.kind {
+            SourceKind::Docker => !self.meta.containers.is_empty(),
+            _ => self.meta.lines > 0,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Hub {
     sources: RwLock<HashMap<String, Arc<Source>>>,
@@ -212,6 +225,16 @@ impl Hub {
                 })
             })
             .clone()
+    }
+
+    /// Line counts as the store has them now, after retention dropped
+    /// hours. Sources the store doesn't report are left alone.
+    pub fn refresh_lines(&self, stored: &[(String, u64)]) {
+        for (name, lines) in stored {
+            if let Some(s) = self.source(name) {
+                s.update_meta(|m| m.lines = *lines);
+            }
+        }
     }
 
     /// `(name, kind, container labels)` of every source, for the grouping preview.
@@ -311,6 +334,32 @@ pub fn label_sources(sources: &mut [SourceInfo]) {
 mod tests {
     use super::*;
     use crate::normalize::normalize;
+
+    #[test]
+    fn only_live_sources_are_listed() {
+        let hub = Hub::new();
+        let listed = |name: &str| {
+            hub.list()
+                .into_iter()
+                .find(|s| s.name == name)
+                .unwrap()
+                .listed()
+        };
+        // Docker: only while a followed container is attached, stored lines or not.
+        hub.ensure_source("shop.redis", SourceKind::Docker)
+            .update_meta(|m| m.lines = 40);
+        assert!(!listed("shop.redis"));
+        hub.ensure_source("shop.api", SourceKind::Docker)
+            .update_meta(|m| m.containers.push("shop-api-1".into()));
+        assert!(listed("shop.api"));
+        // Pushed sources: only while they have stored lines.
+        hub.ensure_source("probe", SourceKind::Http);
+        assert!(!listed("probe"));
+        hub.refresh_lines(&[("probe".into(), 3)]);
+        assert!(listed("probe"));
+        hub.refresh_lines(&[("probe".into(), 0)]);
+        assert!(!listed("probe"));
+    }
 
     #[test]
     fn a_source_remembers_the_id_key_its_rows_show() {

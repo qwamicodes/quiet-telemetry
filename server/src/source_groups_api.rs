@@ -284,6 +284,8 @@ mod tests {
     /// project, so Standalone; one in a Compose project.
     fn docker(st: &AppState, name: &str, compose: Option<&str>) {
         let src = st.pipeline.hub().ensure_source(name, SourceKind::Docker);
+        // Followed, so the source list shows it.
+        src.update_meta(|m| m.containers.push(format!("{name}-1")));
         if let Some(p) = compose {
             src.update_meta(|m| {
                 m.labels

@@ -1,6 +1,6 @@
 # Ingest
 
-Docker needs nothing: quiet reads every container's stdout/stderr through the local socket (see [Docker labels](configuration.md#docker-labels)). Everything else pushes over HTTP with an **ingest token**.
+Docker needs one label: quiet reads the stdout/stderr of containers labelled `quiet.enable=true` through the local socket (see [Docker labels](configuration.md#docker-labels)). Everything else pushes over HTTP with an **ingest token**.
 
 ## Ingest tokens
 

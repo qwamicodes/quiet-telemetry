@@ -264,6 +264,7 @@ async fn sources(State(s): State<AppState>) -> Json<SourcesResponse> {
     let custom = settings.custom_groups();
     let per_source = settings.sources();
     let mut sources = s.pipeline.hub().list();
+    sources.retain(SourceInfo::listed);
     for src in &mut sources {
         if let Some(st) = per_source.get(&src.name) {
             src.display_name = st.display_name.clone();
@@ -780,6 +781,29 @@ mod tests {
         assert_eq!(lines[0]["display_id"]["key"], "request_id");
         assert_eq!(lines[0]["display_id"]["value"], "r1");
         assert_eq!(lines[3]["msg"], "b");
+    }
+
+    #[tokio::test]
+    async fn only_live_sources_are_listed() {
+        let st = state();
+        let hub = st.pipeline.hub();
+        hub.ensure_source("shop.redis", SourceKind::Docker)
+            .update_meta(|m| m.lines = 12);
+        hub.ensure_source("shop.api", SourceKind::Docker)
+            .update_meta(|m| m.containers.push("shop-api-1".into()));
+        hub.ensure_source("old-probe", SourceKind::Http);
+        let res = app(&st)
+            .oneshot(Request::get("/api/sources").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let v = json_of(res).await;
+        let names: Vec<_> = v["sources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["name"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(names, vec!["shop.api"]);
     }
 
     #[test]

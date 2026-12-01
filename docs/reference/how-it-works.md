@@ -136,6 +136,8 @@ Owners change these in the UI; members see them read-only. Writes need a session
 
 **Precedence (muted lines in search):** a source's own choice → Settings → General → `QUIET_SEARCH_INCLUDE_MUTED` → off.
 
+**Which sources are listed:** Sources, the sidebar and stream filters show a Docker source only while quiet follows a running container for it, and an HTTP, OTLP or pipe source only while it has stored lines. A source that drops out keeps its stored lines until they expire; find them with search (`source:<name>`).
+
 **Custom source groups:** owners can make their own groups on **Sources** (New group, a source's ⋯ → Move to group, a group header's ⋯ → Rename / Move up / Move down / Delete). A group you assign wins over automatic grouping, sits above the automatic groups, and survives mode Off (the list goes flat; the groups come back). Deleting a group puts its sources back to automatic grouping and deletes no lines. `QUIET_GROUP_BY` locks only the mode.
 
 | Page | What |
@@ -155,7 +157,7 @@ Changing which id keys count applies to new lines, to every line read from now o
 
 ## System banners
 
-From `GET /api/system`: Docker unreachable (with troubleshooting steps), disk near (≥ 90%) or at the cap (the cap dropped hours in the last hour), the data volume itself almost full (< 500MB or < 5% free), lines failing to save (e.g. `database or disk is full`), and refused ingest requests in the last 15 minutes. Each can be dismissed for the tab.
+From `GET /api/system`: Docker unreachable (with troubleshooting steps), Docker connected but no container labelled `quiet.enable=true` (in `labeled` mode), disk near (≥ 90%) or at the cap (the cap dropped hours in the last hour), the data volume itself almost full (< 500MB or < 5% free), lines failing to save (e.g. `database or disk is full`), and refused ingest requests in the last 15 minutes. Each can be dismissed for the tab.
 
 ## Export
 
