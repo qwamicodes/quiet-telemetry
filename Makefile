@@ -4,7 +4,7 @@
 COMPOSE := docker compose -f deploy/docker-compose.local.yml
 COMPOSE_HISTORY := $(COMPOSE) -f deploy/docker-compose.history.yml
 
-## dev: server (cargo watch if installed) + Vite with hot reload on :5173 (proxies /api, /ingest, /v1 to :7070)
+## dev: server (restarts on save with watchexec or cargo-watch, if installed) + Vite with hot reload on :5173 (proxies /api, /ingest, /v1 to :7070)
 dev:
 	@trap 'kill 0' EXIT INT TERM; \
 	$(MAKE) --no-print-directory server & \
@@ -18,7 +18,9 @@ QUIET_INGEST_AUTH ?= open
 export QUIET_INGEST_AUTH
 
 server:
-	@cd server && if command -v cargo-watch >/dev/null; then cargo watch -w src -x run; else cargo run; fi
+	@cd server && if command -v watchexec >/dev/null; then watchexec -r -w src -w Cargo.toml -- cargo run; \
+	elif command -v cargo-watch >/dev/null; then cargo watch -w src -x run; \
+	else echo "server: no watchexec or cargo-watch, so it won't restart on save"; cargo run; fi
 
 ## sample: feed sample-api + sample-worker into a running server over HTTP
 sample:
@@ -35,7 +37,7 @@ up-history:
 	@echo "quiet: http://127.0.0.1:7070 · retained history in Garage (Settings → Storage)"
 
 ## dev-history: `make dev` plus Garage for retained history, sign-in off. Nothing
-## is built into an image: only Garage runs in Docker; the server (cargo watch)
+## is built into an image: only Garage runs in Docker; the server (watchexec)
 ## and the UI (Vite on :7070, server on :7071) run on this machine and reload as you edit. Data
 ## stays in server/data and the garage-data volume. `make down` stops Garage.
 GARAGE_ADMIN_TOKEN_LOCAL := $(or $(QUIET_GARAGE_ADMIN_TOKEN),quiet-local-garage-admin)
