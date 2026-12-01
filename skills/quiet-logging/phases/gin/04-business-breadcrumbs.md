@@ -1,6 +1,6 @@
 # quiet · Gin · Business breadcrumbs
 
-Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11 with Go 1.24; the
+Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11–1.12 with Go 1.24–1.26; the
 handler and service code below is an example to adapt.
 
 ## Before you start

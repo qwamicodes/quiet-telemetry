@@ -1,6 +1,6 @@
 # quiet · Gin · Goals
 
-Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11 with Go 1.24.
+Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11–1.12 with Go 1.24–1.26.
 
 ## Goal
 Write down what "good" means for the flows that matter, and make the logging honour it.

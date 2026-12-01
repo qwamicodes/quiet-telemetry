@@ -1,6 +1,6 @@
 # quiet · Gin · Layout, logger and constants
 
-Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11 with Go 1.24.
+Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11–1.12 with Go 1.24–1.26.
 
 ## Step 1 — Map the codebase
 Report each row with one real file path as evidence:

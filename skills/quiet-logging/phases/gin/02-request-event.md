@@ -1,6 +1,6 @@
 # quiet · Gin · Request event
 
-Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11 with Go 1.24.
+Follow the style rules and run order in `SKILL.md`. Tested on Gin 1.11–1.12 with Go 1.24–1.26.
 
 ## Goal
 Every request produces exactly one line, including errors, panics, redirects and
