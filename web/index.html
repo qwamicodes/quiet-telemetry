@@ -4,10 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0b0c0e" />
+    <meta name="description" content="A calm, self-hosted log viewer for canonical events." />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>quiet</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Boot splash: React replaces it. Fades in late so fast loads never see it. -->
+    <style>
+      .boot { position: fixed; inset: 0; display: grid; place-items: center; opacity: 0; animation: boot-in 300ms ease-out 400ms forwards; }
+      .boot svg { color: #8087ff; animation: boot-pulse 1.6s ease-in-out 700ms infinite; }
+      @keyframes boot-in { to { opacity: 1; } }
+      @keyframes boot-pulse { 50% { opacity: 0.45; } }
+      @media (prefers-reduced-motion: reduce) { .boot svg { animation: none; } }
+    </style>
+    <div id="root"><div class="boot" role="status" aria-label="Loading quiet"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="4"/></svg></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

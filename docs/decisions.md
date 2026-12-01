@@ -4,6 +4,16 @@ Technical choices made while building quiet, newest slice first. Each one
 stands unless Kwaame pushes back. The product-level log lives with the
 project notes; this file records what the code does and why.
 
+## Docker containers are opt-in, d-docker-opt-in (2026-12-01)
+
+Every running container used to become a source unless it carried `quiet.ignore=true`, so quiet's own logs showed up unless its compose file said otherwise, and every new container on the host started collecting the moment it ran.
+
+- **Opt-in by label, like Traefik's `exposedByDefault=false`.** `--docker-follow labeled` (`QUIET_DOCKER_FOLLOW`, the default) follows only containers labelled `quiet.enable=true`. quiet's own container is skipped because nobody labels it: no self-detection needed. `all` keeps the old behaviour, with `quiet.ignore=true` as the opt-out.
+- **`quiet.source` only renames.** Naming a container doesn't opt it in: one label decides, one rule to explain.
+- **Deploy-time only, no runtime toggle.** A runtime exclude list (per-source toggle, an Excluded sources page, self-detection) was designed and dropped: labels already live next to the service they describe and need no new UI. `paused` still stops collecting at runtime.
+- **Breaking, with a banner.** An upgraded install follows nothing until containers are labelled. While Docker is connected in `labeled` mode with nothing followed, `/api/system` reports `docker_none_enabled`. The source list shows only what is live (`SourceInfo::listed`): a Docker source while a followed container is attached, anything pushed (HTTP, OTLP, pipe) while it has stored lines. Stopped, removed and not opted-in containers drop out at once; their lines aren't deleted and stay searchable until they expire, which is where to look at them. Before this, every row ever written to the `sources` table was listed forever, even at 0 lines. The retention job now refreshes the hub's line counts after it drops lines, so emptied sources leave without a restart.
+- **Docker only.** HTTP ingest and `quiet pipe` are opt-in already: the sender chooses to send.
+
 ## v0.1.1 · redaction, server data, old formats, What's new (2026-11-23)
 
 - **Redaction runs once, in the pipeline, before anything else sees the line** (`server/src/redact.rs`). After normalize and before ids, the store and the broadcast, so raw retention, fields, the FTS index, the stream, Copy, Raw, exports and retained history all hold the same `[REDACTED]` data. No reveal switch: what was redacted was never stored. Stored lines are not rewritten.
@@ -408,7 +418,10 @@ session, `qi_`/`qx_` tokens keep working without one.
 **`QUIET_AUTH=off`**
 - Kept, for local development only: every request is a synthetic local owner,
   no cookie, no CSRF. The server refuses to start with `off` unless `--addr` is
-  a loopback address. Default `on` everywhere, including `make dev` and both
+  a loopback address, or `QUIET_AUTH_OFF_ANY_ADDR=on` is set: in a container
+  quiet must listen on `0.0.0.0` and cannot see that the port is published on
+  the host's loopback only, so `QUIET_AUTH=off make up-history` needs the
+  opt-out (set in `docker-compose.history.yml`). Default `on` everywhere, including `make dev` and both
   compose files (setup takes ten seconds once per data dir).
 
 **Listening address**

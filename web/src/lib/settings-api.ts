@@ -200,6 +200,7 @@ const rejection = z.object({
 const issue = z.object({
   kind: z.enum([
     'docker_unavailable',
+    'docker_none_enabled',
     'disk_near_cap',
     'disk_at_cap',
     'disk_low',

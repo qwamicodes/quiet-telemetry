@@ -84,6 +84,8 @@ export const dockerStatus = z.discriminatedUnion('state', [
     // Older servers send neither.
     endpoint: z.string().default(''),
     engine: z.string().nullable().default(null),
+    /** Which containers quiet follows (`--docker-follow`); older servers don't say. */
+    follow: z.enum(['labeled', 'all']).optional(),
   }),
   z.object({
     state: z.literal('unavailable'),

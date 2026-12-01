@@ -11,7 +11,7 @@ export const connectSearch = z.object({
 export type ConnectSearch = z.infer<typeof connectSearch>
 
 export const KIND_INFO: Record<ConnectKind, { letter: string; title: string; blurb: string }> = {
-  docker: { letter: 'D', title: 'Docker', blurb: 'read every container on this host' },
+  docker: { letter: 'D', title: 'Docker', blurb: 'read labelled containers on this host' },
   vector: { letter: 'V', title: 'Vector', blurb: 'add an http sink to vector.toml' },
   fluentbit: { letter: 'F', title: 'Fluent Bit', blurb: 'forward with the http output' },
   otlp: { letter: 'O', title: 'OpenTelemetry', blurb: 'OTLP logs + traces over HTTP' },
@@ -58,7 +58,7 @@ export function snippets(
             'volumes:',
             '  quiet-data:',
           ].join('\n'),
-          note: 'Then docker compose up -d quiet. Using docker run? Add the same socket flag. No token needed: every container becomes a source, named after its swarm or compose service.',
+          note: 'Then docker compose up -d quiet. Using docker run? Add the same socket flag. No token needed: each container labelled quiet.enable=true becomes a source, named after its swarm or compose service. QUIET_DOCKER_FOLLOW=all follows every container instead.',
         },
       ]
     case 'vector':
