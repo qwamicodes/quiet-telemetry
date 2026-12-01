@@ -80,8 +80,10 @@ means both Error shape and Levels are done. A "Jobs and cron" line with only its
 | TypeScript / JavaScript | Elysia (Bun) | `phases/elysia/` | in progress; tested on Elysia 1.4.32, Bun 1.4, pino 10 |
 | TypeScript / JavaScript | Hono (Bun, Node, Deno, Cloudflare Workers) | `phases/hono/` | all phases; tested on Hono 4.13 with Bun 1.4, Node 22 and Workers (wrangler 4) |
 | TypeScript / JavaScript | Express, Fastify, NestJS | — | planned |
-| Python | Django, FastAPI, Flask | — | planned |
-| Go | net/http (and chi), Gin, Echo, Fiber | — | planned |
+| Python | Django with Django REST Framework | `phases/django/` | all phases; tested on Django 6.1, DRF 3.18, Python 3.13, Celery 5.7, RQ 3.0 |
+| Python | FastAPI, Flask | — | planned |
+| Go | Gin | — | next: needs Go modules, which this environment can't download yet |
+| Go | net/http (and chi), Echo, Fiber | — | planned |
 | Java | Spring Boot, Quarkus, Micronaut | — | planned |
 | PHP | Laravel, Symfony, Leaf | — | planned |
 | .NET | ASP.NET Core | — | planned |

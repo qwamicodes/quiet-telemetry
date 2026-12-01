@@ -242,6 +242,11 @@ REST_FRAMEWORK = {
 Both middlewares go first, so they time and see every request, including those other
 middleware reject.
 
+Server access logs repeat the request line and print the full URL, query secrets
+included: turn them off. `runserver`'s is silenced in `LOGGING` (the layout phase); for
+gunicorn, drop `--access-logfile` (or set `accesslog = None`); for uvicorn, pass
+`--no-access-log`.
+
 Existing project: remove the request-logging middleware and "request started/finished"
 lines from Step 1 that only repeat what this line now has (method, path, status,
 duration). Leave lines that carry anything else: the breadcrumbs phase moves that into

@@ -113,13 +113,22 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {"quiet": {"()": "<logger module>.JsonLineFormatter"}},
-    "handlers": {"quiet": {"class": "logging.StreamHandler", "stream": "ext://sys.stdout", "formatter": "quiet"}},
-    "loggers": {"quiet": {"handlers": ["quiet"], "level": "INFO", "propagate": False}},
+    "handlers": {
+        "quiet": {"class": "logging.StreamHandler", "stream": "ext://sys.stdout", "formatter": "quiet"},
+        "silent": {"class": "logging.NullHandler"},
+    },
+    "loggers": {
+        "quiet": {"handlers": ["quiet"], "level": "INFO", "propagate": False},
+        # runserver's own access line: it prints the full URL (query secrets included),
+        # and the request line replaces it
+        "django.server": {"handlers": ["silent"], "propagate": False},
+    },
 }
 ```
 
-If `LOGGING` already exists, add the `quiet` formatter, handler and logger to it and
-keep everything else. For another logger choice, match the same output: top-level
+If `LOGGING` already exists, add the `quiet` formatter, the two handlers and the two
+loggers to it and keep everything else. `django.server` needs the `NullHandler`: with no
+handler at all, Python still prints its warnings through a last-resort handler. For another logger choice, match the same output: top-level
 fields, a `timestamp` key, a lowercase `level` with `warn` (not `warning`), and no
 message key.
 

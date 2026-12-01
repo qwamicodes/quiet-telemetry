@@ -75,7 +75,7 @@ Each problem prints as `FAIL` with the probe's name. Fix it in the phase it belo
 | more than one line, `status_code` differs, `path` has the query | Request event |
 | no `error` on a 5xx | Error shape |
 | `level` is wrong | Levels |
-| a fake secret reached the output | Redaction (add the key to `REDACT_KEYS`) |
+| a fake secret reached the output | Redaction (add the key to `REDACT_KEYS`), or a server's own access log printing the URL: turn it off |
 | a job line is missing a field | Job event |
 | old `wideEvents` or `status` field | Layout, logger and constants |
 
