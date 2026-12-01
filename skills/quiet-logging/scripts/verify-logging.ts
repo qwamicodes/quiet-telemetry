@@ -16,21 +16,24 @@ const LEGACY_KEYS = ['wideEvents', 'status']
 const START_TIMEOUT_MS = 30_000
 const SETTLE_MS = 1000
 
-/** Start the app and collect every line it prints on stdout. */
+/** Collect every line a stream prints into `lines`. */
+async function collect(stream: ReadableStream<Uint8Array>, lines: string[]) {
+  const decoder = new TextDecoder()
+  let rest = ''
+  for await (const chunk of stream) {
+    rest += decoder.decode(chunk, { stream: true })
+    const parts = rest.split('\n')
+    rest = parts.pop() ?? ''
+    lines.push(...parts)
+  }
+  if (rest) lines.push(rest)
+}
+
+/** Start the app and collect every line it prints, on stdout and stderr: a secret must reach neither. */
 function startApp(command: string[]) {
-  const app = Bun.spawn(command, { stdout: 'pipe', stderr: 'inherit' })
+  const app = Bun.spawn(command, { stdout: 'pipe', stderr: 'pipe' })
   const lines: string[] = []
-  const done = (async () => {
-    const decoder = new TextDecoder()
-    let rest = ''
-    for await (const chunk of app.stdout) {
-      rest += decoder.decode(chunk, { stream: true })
-      const parts = rest.split('\n')
-      rest = parts.pop() ?? ''
-      lines.push(...parts)
-    }
-    if (rest) lines.push(rest)
-  })()
+  const done = Promise.all([collect(app.stdout, lines), collect(app.stderr, lines)])
   return { app, lines, done }
 }
 

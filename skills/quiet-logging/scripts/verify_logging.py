@@ -25,7 +25,7 @@ def load_config(path):
 
 
 def start_app(command):
-    """Start the app and collect every line it prints on stdout."""
+    """Start the app and collect every line it prints, on stdout and stderr: a secret must reach neither."""
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     lines = []
 
