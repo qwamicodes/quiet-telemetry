@@ -12,7 +12,7 @@ import type { GuideTab } from '@/lib/search-params'
  */
 export type ChangeKind = 'new' | 'updated'
 /**
- * Where a change shows: a screen, or a part of one (`guide.agent`). Parents
+ * Where a change shows: a screen, or a part of one (`guide.setup`). Parents
  * roll up as `updated`; visiting a screen clears the changes under it.
  */
 export type Target =
@@ -24,15 +24,10 @@ export type Target =
   | 'settings'
   | 'settings.appearance'
   | 'guide'
-  | 'guide.agent'
-  | 'guide.agent.templates'
-  | 'guide.agent.examples'
-  | 'guide.canonical'
-  | 'guide.canonical.context'
-  | 'guide.canonical.redaction'
-  | 'guide.canonical.levels'
+  | 'guide.setup'
+  | 'guide.line'
   | 'guide.ids'
-  | 'guide.check'
+  | 'guide.verify'
 
 export interface Change {
   id: string
@@ -49,89 +44,66 @@ export interface Change {
   open?: { label: string; to: '/' | '/guide'; tab?: GuideTab }
 }
 
-export const RELEASE = '0.1.1'
-export const PREVIOUS = '0.1.0'
+export const RELEASE = '0.1.3'
+export const PREVIOUS = '0.1.2'
 /** Release date, shown in the sheet header. */
-export const RELEASED = '23 Nov 2026'
+export const RELEASED = '1 Dec 2026'
 export const CHANGELOG_URL = 'https://github.com/qwamicodes/quiet-telemetry/blob/main/CHANGELOG.md'
+/** The log format the upgrade screen (`/sources/$name/upgrade`) moves sources off. */
+export const OLD_FORMAT = 'v0.1.0'
 
 export const CHANGES: Change[] = [
   {
-    id: 'event-shape',
-    kind: 'updated',
-    target: 'guide.canonical',
-    area: 'logs',
-    title: 'One event shape for every request and job',
-    fields:
-      'status → status_code · msg → flow · outcome → level + error · wideEvents.calls → removed, add fields directly',
-    summary: 'Old lines keep working in Stream, Flow and Search.',
-  },
-  {
-    id: 'context',
+    id: 'sample-reason',
     kind: 'new',
-    target: 'guide.canonical.context',
+    target: 'guide.line',
     area: 'logs',
-    title: 'Request and response context',
-    fields: 'request.headers · params · query · route · response.headers · body_capture: disabled | truncated',
-    summary: 'Bodies stay off until you allow them per route. 8 KB per body, 32 KB per event.',
-  },
-  {
-    id: 'redaction',
-    kind: 'new',
-    target: 'guide.canonical.redaction',
-    area: 'logs',
-    title: 'Sensitive values are marked [REDACTED]',
+    title: 'Every line says why it was kept',
+    fields: 'sample_reason: error · slow_request · vital_operation_sampled · sampled',
     summary:
-      'Passwords, tokens, cookies and fields you choose are removed before the log is written. Email and phone stay visible unless you hide them.',
+      'Failures, slow and vital lines are always kept; only clean successes are sampled. Verify flags lines without it.',
   },
   {
-    id: 'levels-jobs',
-    kind: 'updated',
-    target: 'guide.canonical.levels',
+    id: 'job-retries',
+    kind: 'new',
+    target: 'guide.line',
     area: 'logs',
-    title: 'Levels and job ids',
+    title: 'Job attempts carry their retry state',
+    fields: 'retry { retries_left } · final · queue_wait_ms',
     summary:
-      "error for a recorded error or HTTP ≥400, warn for slow successes, info otherwise. Jobs keep the queue's own id plus its queue: payout-88-1300 on payouts.",
+      'Same base fields as a request line; the request_id of the request that enqueued the job joins them into one flow.',
   },
   {
-    id: 'prompt-setup',
-    kind: 'updated',
-    target: 'guide.agent',
-    area: 'app',
-    title: 'Prompt setup: language, goals and privacy in one place',
-    open: { label: 'Guide', to: '/guide', tab: 'setup' },
-  },
-  {
-    id: 'templates',
+    id: 'skill-setup',
     kind: 'new',
-    target: 'guide.agent.templates',
+    target: 'guide.setup',
     area: 'app',
-    title: '20 product templates for SLO goals',
+    title: 'Set up logging with the quiet-logging skill, one phase at a time',
     open: { label: 'Guide', to: '/guide', tab: 'setup' },
   },
   {
-    id: 'examples',
+    id: 'phases-seen',
     kind: 'new',
-    target: 'guide.agent.examples',
+    target: 'guide.setup',
     area: 'app',
-    title: 'Examples for TypeScript, Python, Go and Rust',
+    title: "See which of the 16 phases a source's lines show",
     open: { label: 'Guide', to: '/guide', tab: 'setup' },
   },
   {
-    id: 'check-logs',
+    id: 'the-line',
     kind: 'updated',
-    target: 'guide.check',
+    target: 'guide.line',
     area: 'app',
-    title: 'Check my logs: 12 checks for the new format',
+    title: 'The line: one request line, levels and sample_reason',
+    open: { label: 'Guide', to: '/guide', tab: 'line' },
+  },
+  {
+    id: 'verify-phases',
+    kind: 'updated',
+    target: 'guide.verify',
+    area: 'app',
+    title: 'Verify names the phase to run again for each miss',
     open: { label: 'Guide', to: '/guide', tab: 'verify' },
-  },
-  {
-    id: 'field-card',
-    kind: 'updated',
-    target: 'flow.fieldcard',
-    area: 'app',
-    title: 'Field card groups Request, Response and Context',
-    open: { label: 'Stream', to: '/' },
   },
 ]
 

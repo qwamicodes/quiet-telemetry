@@ -13,7 +13,7 @@ quiet is one Rust binary with the web UI built in. It runs on a single host, rea
 
 ![The quiet stream: one source, one row per request, with flow, result and duration](docs/assets/stream.png)
 
-**Status:** [v0.1.1](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.1.1) is the latest release: canonical completion events, redaction before storage, retained history in object storage, and screens matched to the designs. See the [CHANGELOG](CHANGELOG.md).
+**Status:** [v0.1.2](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.1.2) is the latest release: Docker containers are opt-in with `quiet.enable=true`, and the quiet-logging skill sets up logging one reviewed phase at a time. It builds on v0.1.1's canonical completion events, redaction before storage and retained history. See the [CHANGELOG](CHANGELOG.md).
 
 ## What you get
 
