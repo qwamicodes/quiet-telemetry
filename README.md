@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/logo-lockup-dark.png" />
+  <img alt="quiet" src="docs/assets/brand/logo-lockup-light.png" width="320" />
+</picture>
+
 # quiet
 
 **A calm, self-hosted log viewer for canonical events.** Pick one source, watch only its events, and open any of them as a flow: the request, the jobs it started and every retry, in one place.
@@ -48,16 +53,14 @@ The full setup, troubleshooting and release flow are in [docs/development.md](do
 
 ## Connect your apps
 
-**Containers on the same host** need nothing: quiet reads their stdout through the Docker socket. Optional labels:
+**Containers on the same host** need one label: quiet reads the stdout of containers labelled `quiet.enable=true` through the Docker socket. Unlabelled containers, quiet's own included, are skipped (`QUIET_DOCKER_FOLLOW=all` follows every container instead).
 
 ```yaml
 services:
   my-api:
     labels:
-      quiet.source: my-api     # rename the source
-  redis:
-    labels:
-      quiet.ignore: "true"     # skip it
+      quiet.enable: "true"     # follow it
+      quiet.source: my-api     # rename the source (optional)
 ```
 
 **Anything else** pushes over HTTP with a send-only `qi_` ingest token. Open **Connect a source** in the UI for a ready-made Vector, Fluent Bit or OpenTelemetry config, or send lines directly:

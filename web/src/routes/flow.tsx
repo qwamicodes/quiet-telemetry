@@ -663,7 +663,6 @@ const LOOKED_FOR = 'request_id, job_id, trace_id, correlation_id'
 function NotFound({ nf }: { nf: FlowNotFound }) {
   const health = useHealth().data
   const retention = health?.retention_ms ?? nf.until - nf.since
-  const sources = useSources().data
   const window = fmtWindow(retention || 86_400_000)
   // v0.1.1-04.5: the flow layout either way; close matches only when there are some.
   return (
@@ -674,7 +673,7 @@ function NotFound({ nf }: { nf: FlowNotFound }) {
         <span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">not found</span>
       </div>
       <p className="mt-1 font-mono text-muted-foreground text-xs">
-        searched {LOOKED_FOR} · all {sources?.length ?? ''} sources · last {window}
+        searched {LOOKED_FOR} · every source · last {window}
       </p>
       <div className="mx-auto mt-24 flex w-full max-w-[460px] flex-col gap-4">
         <div className="flex flex-col items-center gap-3 border border-dashed p-8 text-center">

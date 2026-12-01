@@ -1,5 +1,5 @@
 # Retained history with Garage, in-house next to quiet (v0.1.1).
-#   make up-history     quiet built into an image, sign-in on
+#   make up-history     quiet built into an image, sign-in on (QUIET_AUTH=off make up-history: off)
 #   make dev-history    no image: Garage here, quiet via `make dev` on the host, sign-in off
 #   (or: docker compose -f deploy/docker-compose.local.yml -f deploy/docker-compose.history.yml up --build)
 # quiet keeps its local window as before; hours that leave it are archived to
@@ -14,6 +14,14 @@ services:
       QUIET_GARAGE_ADMIN_ENDPOINT: http://garage:3903
       QUIET_GARAGE_ADMIN_TOKEN: ${QUIET_GARAGE_ADMIN_TOKEN:-quiet-local-garage-admin}
       QUIET_GARAGE_BUCKET: quiet-history
+      # Sign-in follows QUIET_AUTH from your shell (default on):
+      #   QUIET_AUTH=off make up-history
+      # quiet listens on 0.0.0.0 inside the container, where it would refuse
+      # to start without sign-in; the second line allows it. Safe here only
+      # because the port is published on 127.0.0.1 (docker-compose.local.yml).
+      # It does nothing while sign-in is on.
+      QUIET_AUTH: "${QUIET_AUTH:-on}"
+      QUIET_AUTH_OFF_ANY_ADDR: "on"
     depends_on:
       garage: { condition: service_started }
 
@@ -27,8 +35,6 @@ services:
     volumes:
       - ./garage/garage.toml:/etc/garage.toml:ro
       - garage-data:/var/lib/garage
-    labels:
-      quiet.ignore: "true"
     stop_grace_period: 15s
 
 volumes:

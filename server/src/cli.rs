@@ -3,6 +3,7 @@
 
 use crate::auth::{AuthMode, CookieSecure};
 use crate::grouping::GroupMode;
+use crate::receiver::docker::DockerFollow;
 use crate::receiver::IngestAuth;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::net::SocketAddr;
@@ -86,6 +87,14 @@ pub struct ServerArgs {
     #[arg(long, env = "QUIET_AUTH", value_enum, default_value_t = AuthMode::On)]
     pub auth: AuthMode,
 
+    /// Let `--auth off` start on a non-loopback address (on/off). For a
+    /// container whose port is published on the host's loopback only: quiet
+    /// has to listen on 0.0.0.0 in there, and cannot see that the publish is
+    /// what keeps it private. Anything else that reaches the address reads
+    /// every log without signing in.
+    #[arg(long, env = "QUIET_AUTH_OFF_ANY_ADDR", default_value = "off", value_parser = parse_switch, action = clap::ArgAction::Set)]
+    pub auth_off_any_addr: bool,
+
     /// Session cookie `Secure` flag: `auto` (when the proxy says
     /// `X-Forwarded-Proto: https`), `on` or `off`.
     #[arg(long, env = "QUIET_COOKIE_SECURE", value_enum, default_value_t = CookieSecure::Auto)]
@@ -99,6 +108,12 @@ pub struct ServerArgs {
     /// Read container logs from the local Docker socket (on/off).
     #[arg(long, env = "QUIET_DOCKER", default_value = "on", value_parser = parse_switch, action = clap::ArgAction::Set)]
     pub docker: bool,
+
+    /// Which containers to follow: `labeled` (only those labelled
+    /// `quiet.enable=true`) or `all` (every container except those labelled
+    /// `quiet.ignore=true`).
+    #[arg(long, env = "QUIET_DOCKER_FOLLOW", value_enum, default_value_t = DockerFollow::Labeled)]
+    pub docker_follow: DockerFollow,
 
     /// Live lines kept in memory per source.
     #[arg(long, env = "QUIET_RING", default_value_t = 10_000)]
@@ -358,6 +373,9 @@ mod tests {
         assert_eq!(cli.server.auth, AuthMode::On);
         assert_eq!(cli.server.cookie_secure, CookieSecure::Auto);
         assert!(!cli.server.trust_proxy);
+        assert!(!cli.server.auth_off_any_addr);
+        let cli = Cli::try_parse_from(["quiet", "--auth-off-any-addr", "on"]).unwrap();
+        assert!(cli.server.auth_off_any_addr);
         let cli = Cli::try_parse_from([
             "quiet",
             "--auth",
@@ -422,6 +440,14 @@ mod tests {
             }
             other => panic!("expected pipe, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn docker_follow_defaults_to_labeled() {
+        let cli = Cli::try_parse_from(["quiet"]).unwrap();
+        assert_eq!(cli.server.docker_follow, DockerFollow::Labeled);
+        let cli = Cli::try_parse_from(["quiet", "--docker-follow", "all"]).unwrap();
+        assert_eq!(cli.server.docker_follow, DockerFollow::All);
     }
 
     #[test]

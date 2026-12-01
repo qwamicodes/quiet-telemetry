@@ -26,6 +26,7 @@ const readDismissed = (): IssueKind[] => {
 
 const ICON: Record<IssueKind, typeof AlertTriangleIcon> = {
   docker_unavailable: ShieldAlertIcon,
+  docker_none_enabled: AlertTriangleIcon,
   disk_near_cap: HardDriveIcon,
   disk_at_cap: HardDriveIcon,
   disk_low: HardDriveIcon,
@@ -125,7 +126,8 @@ function Banner({ issue, onDismiss }: { issue: Issue; onDismiss: () => void }) {
 }
 
 /**
- * App-wide banners from `/api/system`: Docker unreachable, disk near/at the
+ * App-wide banners from `/api/system`: Docker unreachable or no containers
+ * opted in, disk near/at the
  * cap or the disk itself filling up, lines failing to save, ingest requests
  * refused. One per issue, dismissible for this tab.
  */

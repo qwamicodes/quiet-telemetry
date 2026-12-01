@@ -9,6 +9,7 @@
 //! shorter window of their own lose their older lines line by line.
 
 use crate::history::{History, Pass};
+use crate::hub::Hub;
 use crate::settings::Settings;
 use crate::store::Store;
 use crate::system::SystemState;
@@ -79,6 +80,7 @@ const EVERY: Duration = Duration::from_secs(60);
 
 pub async fn run(
     store: Arc<dyn Store>,
+    hub: Arc<Hub>,
     settings: Arc<Settings>,
     system: Arc<SystemState>,
     hold: Arc<AtomicUsize>,
@@ -135,6 +137,12 @@ pub async fn run(
             Ok(s) => {
                 system.swept(now, s.capped);
                 if s != Swept::default() {
+                    // The source list hides sources left with no lines.
+                    if let Ok(r) = store.restore().await {
+                        let stored: Vec<_> =
+                            r.sources.into_iter().map(|s| (s.name, s.lines)).collect();
+                        hub.refresh_lines(&stored);
+                    }
                     tracing::info!(
                         expired = s.expired,
                         per_source = s.per_source,
@@ -256,8 +264,12 @@ mod tests {
         let settings = Arc::new(crate::settings::Settings::memory());
         let system = Arc::new(SystemState::default());
         let shutdown = CancellationToken::new();
+        let hub = Hub::new();
+        hub.ensure_source("api", SourceKind::Http)
+            .update_meta(|m| m.lines = 3);
         let job = tokio::spawn(run(
             store.clone(),
+            hub.clone(),
             settings.clone(),
             system.clone(),
             Arc::new(AtomicUsize::new(0)),
@@ -278,6 +290,16 @@ mod tests {
             }
         };
         assert!(wait_for(4).await);
+        // The hub's count follows what the store still holds.
+        let mut api_lines = 0;
+        for _ in 0..100 {
+            api_lines = hub.source("api").unwrap().meta().lines;
+            if api_lines == 2 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(api_lines, 2);
 
         // worker keeps 1h only: its 2h-old line goes once the job wakes.
         settings

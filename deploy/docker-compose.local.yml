@@ -20,8 +20,6 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       # Search history survives `make down`/`up`; `docker volume rm quiet-local_quiet-data` resets it.
       - quiet-data:/data
-    labels:
-      quiet.ignore: "true"
     healthcheck:
       test: ["CMD", "/quiet", "healthcheck"]
       interval: 10s
@@ -44,7 +42,9 @@ services:
       RATE: "4"
       QUIET_URL: http://quiet:7070
       STDOUT_SOURCE: sample-api
+    # quiet follows only containers with quiet.enable=true.
     labels:
+      quiet.enable: "true"
       quiet.source: sample-api
     depends_on:
       quiet: { condition: service_healthy }

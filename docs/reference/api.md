@@ -17,7 +17,7 @@ Every `/api` route needs a session cookie except the public auth routes, and eve
 - `GET /api/sources/:name/format`: the newest 5,000 records against the v0.1.1 contract, for the upgrade screen → `{ source, sample, old, new, other, tag, last_old, last_new, changes: [{ id, from, to, count, old_format }], rollout: [{ start, old, new }], now }`. A record is v0.1.0 when it carries `outcome`, `wideEvents.calls`, `msg` without `flow`, or `status` without `status_code`; `err` and `job_id` without `queue` are listed as advice.
 - `POST /api/sources/:name/remove {"confirm":"<name>","revoke_tokens":true}` (owner): pause + hide the source, delete its stored lines and revoke the ingest tokens bound to it; returns `{ lines, revoked, previous }` (Undo = restore each token within 60 s + `PUT` the previous settings)
 - `GET /api/id-coverage?keys=a,b&sample=2000`: how often each id key appears, across sources
-- `GET /api/system` → `{ ok, issues: [{kind, severity, title, detail}], docker, disk, ingest, store, now }` (the system banners). `docker` is `{ state: "connected", containers, endpoint, engine }`, `{ state: "unavailable", error, retry_at, attempt }` (the next reconnect, unix ms, and failed attempts in a row), `connecting` or `disabled`; `/api/health` carries the same object
+- `GET /api/system` → `{ ok, issues: [{kind, severity, title, detail}], docker, disk, ingest, store, now }` (the system banners). `docker` is `{ state: "connected", containers, endpoint, engine, follow }` (`follow`: `labeled` | `all`), `{ state: "unavailable", error, retry_at, attempt }` (the next reconnect, unix ms, and failed attempts in a row), `connecting` or `disabled`; `/api/health` carries the same object
 
 ## Stream
 
