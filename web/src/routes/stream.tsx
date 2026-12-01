@@ -839,7 +839,7 @@ function QuietState({
           </>
         )}
       </p>
-      <Link to="/guide" search={{ tab: 'check', source }} className="text-brand text-xs hover:underline">
+      <Link to="/guide" search={{ tab: 'verify', source }} className="text-brand text-xs hover:underline">
         Check {name}'s logs against the canonical line →
       </Link>
     </div>

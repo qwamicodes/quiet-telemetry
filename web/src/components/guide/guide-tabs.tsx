@@ -6,19 +6,29 @@ import { type Target, useWhatsNew } from '@/lib/whats-new'
 
 export const GUIDE_TABS: { id: GuideTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
-  { id: 'agent', label: 'Instrument with an agent' },
-  { id: 'canonical', label: 'The canonical line' },
+  { id: 'setup', label: 'Set up logging' },
+  { id: 'line', label: 'The line' },
   { id: 'ids', label: 'Ids & flows' },
-  { id: 'check', label: 'Check my logs' },
+  { id: 'verify', label: 'Verify' },
 ]
+
+/** The What's new area each tab clears when opened (v0.1.1 named them by their old tabs). */
+export const GUIDE_TARGET: Record<GuideTab, Target | null> = {
+  overview: null,
+  setup: 'guide.agent',
+  line: 'guide.canonical',
+  ids: 'guide.ids',
+  verify: 'guide.check',
+}
 
 /** `new` / `updated` on a Guide tab until it is opened (v0.1.1-00.1). */
 function GuideTabMarker({ tab }: { tab: GuideTab }) {
-  const kind = useWhatsNew().marker(`guide.${tab}` as Target)
-  return kind && tab !== 'overview' ? <Marker kind={kind} /> : null
+  const target = GUIDE_TARGET[tab]
+  const kind = useWhatsNew().marker(target ?? 'guide')
+  return kind && target ? <Marker kind={kind} /> : null
 }
 
-/** The Guide's line tabs; the upgrade screen (00.3) shows them with Check my logs active. */
+/** The Guide's line tabs; the upgrade screen (00.3) shows them with Verify active. */
 export function GuideTabs({ active, search = {} }: { active: GuideTab; search?: GuideSearch }) {
   return (
     <nav aria-label="Guide sections" className="flex items-end gap-1 border-b">

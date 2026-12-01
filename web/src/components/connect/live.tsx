@@ -7,7 +7,7 @@ import { Kbd } from '@/components/ui/kbd'
 import type { LogLine, SourceFields, SourceInfo } from '@/gen'
 import type { ConnectKind } from '@/lib/connect'
 import { fmtTime } from '@/lib/format'
-import { copyPrompt, stackNow } from '@/lib/guide'
+import { copyInstallCommand } from '@/lib/skill'
 import { useSourceFields, useStreamStats } from '@/lib/stream-api'
 import { useStream } from '@/lib/use-stream'
 import { cn } from '@/lib/utils'
@@ -185,20 +185,20 @@ export function Live({
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-medium text-sm">Next: instrument your app</span>
           <span className="text-muted-foreground text-xs">
-            Lines are arriving. For flows with timing, give your coding agent one prompt: one canonical line per request
-            and job, with ids.
+            Lines are arriving. For flows with timing, install the quiet-logging skill and let your coding agent add one
+            line per request and job, with ids, a phase at a time.
           </span>
         </div>
-        <Button size="sm" onClick={() => void copyPrompt(stackNow())}>
-          <CopyIcon /> Copy agent prompt
+        <Button size="sm" onClick={() => void copyInstallCommand()}>
+          <CopyIcon /> Copy install command
         </Button>
         <Button
           size="sm"
           variant="outline"
           nativeButton={false}
-          render={<Link to="/guide" search={{ tab: 'check', source: name }} />}
+          render={<Link to="/guide" search={{ tab: 'verify', source: name }} />}
         >
-          Check my logs
+          Verify my logs
         </Button>
       </section>
 

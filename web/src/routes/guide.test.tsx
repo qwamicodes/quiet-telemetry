@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Health, LintReport, SettingsResponse, SourceInfo } from '@/gen'
 import { BASE_PROMPT, PACKS, promptFor, promptSections, SETUP_DEFAULTS, STACKS } from '@/lib/guide'
+import { INSTALL_COMMAND } from '@/lib/skill'
 import { makeQueryClient, Providers } from '@/providers'
 import { makeRouter } from '@/router'
 import { owner, seedAuth } from '@/test/auth'
@@ -119,6 +120,24 @@ const report = (src: string): LintReport => ({
       ],
     },
     {
+      id: 'flow',
+      title: 'flow on request lines',
+      status: 'review',
+      share: 0.96,
+      detail: '212 lines on GET /tickets/:id have no flow',
+      fix: 'Name each route.',
+      failing: [],
+    },
+    {
+      id: 'sample_reason',
+      title: 'sample_reason on every line',
+      status: 'fail',
+      share: 0,
+      detail: '0 of 420 records',
+      fix: 'Write sample_reason.',
+      failing: [],
+    },
+    {
       id: 'secrets',
       title: 'Sensitive-value scan',
       status: 'review',
@@ -127,6 +146,17 @@ const report = (src: string): LintReport => ({
       fix: '',
       failing: [],
     },
+  ],
+  phases_seen: [
+    'layout',
+    'request_id',
+    'request_event',
+    'flow',
+    'breadcrumbs',
+    'errors',
+    'levels',
+    'headers',
+    'redaction',
   ],
 })
 
@@ -189,6 +219,7 @@ function renderAt(path: string) {
   return { router }
 }
 
+// The prompt still backs Sources → a source → Logging setup.
 describe('agent prompt', () => {
   it('the copies in src/guide match docs/', () => {
     for (const f of ['agent-logging-prompt.md', 'logging-product-templates.md']) {
@@ -259,8 +290,8 @@ describe('agent prompt', () => {
   })
 })
 
-describe('Guide (11.x)', () => {
-  it('the sidebar opens the overview with the four steps and quick links', async () => {
+describe('Guide (v0.1.2-11.x)', () => {
+  it('the sidebar opens the overview: four steps, the skill and quick links', async () => {
     const user = userEvent.setup()
     const { router } = renderAt('/settings')
     await user.click(await screen.findByRole('link', { name: 'Guide' }))
@@ -268,24 +299,27 @@ describe('Guide (11.x)', () => {
     expect(router.state.location.pathname).toBe('/guide')
     for (const t of ['Connect a source', 'Watch the stream', 'Open a line as a flow', 'Read the field card'])
       expect(screen.getByRole('region', { name: t })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Instruct your agent' })).toHaveTextContent('recommended')
-    expect(screen.getByRole('link', { name: /Check my logs.*checks for one source/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open a sample flow/ })).toBeInTheDocument()
+    const skill = screen.getByRole('region', { name: 'Set up logging with the skill' })
+    expect(skill).toHaveTextContent('16 phases')
+    expect(skill).toHaveTextContent(INSTALL_COMMAND)
+    expect(skill).toHaveTextContent('Elysia · Hono · Django + DRF ready · Gin next')
+    expect(screen.getByRole('link', { name: /Verify my logs.*script in your repo/ })).toBeInTheDocument()
+    await user.click(within(skill).getByRole('button', { name: /See the phases/ }))
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: 'setup' }))
   })
 
-  it('Copy prompt copies the full prompt with the default Node · pino notes and says so', async () => {
+  it('Copy install command copies the command and says so', async () => {
     const user = userEvent.setup()
     renderAt('/guide')
     const header = await screen.findByRole('heading', { name: 'How to use quiet' })
-    await user.click(within(header.closest('header') as HTMLElement).getByRole('button', { name: 'Copy prompt' }))
-    const text = await navigator.clipboard.readText()
-    expect(text).toBe(promptFor('node'))
-    expect(text).toContain('## Stack notes (Node · pino)')
-    expect(await screen.findByText('Prompt copied')).toBeInTheDocument()
-    expect(screen.getByText('Node · pino notes included')).toBeInTheDocument()
+    await user.click(
+      within(header.closest('header') as HTMLElement).getByRole('button', { name: /Copy install command/ }),
+    )
+    expect(await navigator.clipboard.readText()).toBe(INSTALL_COMMAND)
+    expect(await screen.findByText('Install command copied')).toBeInTheDocument()
   })
 
-  it('⌘⇧C copies the prompt from anywhere; plain ⌘C is left alone', async () => {
+  it('⌘⇧C copies the install command from anywhere; plain ⌘C is left alone', async () => {
     const user = userEvent.setup()
     renderAt('/sources')
     await screen.findByRole('link', { name: 'Guide' })
@@ -293,127 +327,83 @@ describe('Guide (11.x)', () => {
     await user.keyboard('{Meta>}c{/Meta}')
     expect(await navigator.clipboard.readText()).toBe('untouched')
     await user.keyboard('{Meta>}{Shift>}C{/Shift}{/Meta}')
-    await waitFor(async () => expect(await navigator.clipboard.readText()).toBe(promptFor('node')))
+    await waitFor(async () => expect(await navigator.clipboard.readText()).toBe(INSTALL_COMMAND))
   })
 
-  it('G H opens the guide and G L opens Check my logs', async () => {
+  it('G H opens the guide and G L opens Verify', async () => {
     const user = userEvent.setup()
     const { router } = renderAt('/sources')
     await screen.findByRole('link', { name: 'Guide' })
     await user.keyboard('gh')
     await waitFor(() => expect(router.state.location.pathname).toBe('/guide'))
     await user.keyboard('gl')
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: 'check' }))
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: 'verify' }))
     expect(await screen.findByRole('heading', { name: 'Verify your logs' })).toBeInTheDocument()
   })
 
-  it('setup: app details, a custom goal, language; review shows them in the prompt', async () => {
-    const user = userEvent.setup()
-    renderAt('/guide?tab=agent')
-    expect(await screen.findByRole('heading', { name: 'Set up your logging prompt' })).toBeInTheDocument()
-    await user.type(screen.getByLabelText('App / environment'), 'legivent-api / production')
-    await user.click(screen.getByRole('button', { name: 'Add goal' }))
-    await user.type(screen.getByLabelText('Goal name'), 'Orders finish quickly')
-    await user.type(screen.getByLabelText('Applies to'), 'Order requests')
-    await user.click(screen.getByRole('button', { name: 'Done' }))
-    expect(screen.getByText('Order requests · 99.9% under 500 ms · last 30 days')).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Routine logs'), '10')
-    await user.click(screen.getAllByRole('radio', { name: 'TypeScript · Elysia' })[0])
-    expect(localStorage.getItem('quiet.guide.stack')).toBe('bun')
-
-    await user.click(screen.getByRole('button', { name: /Review prompt/ }))
-    expect(await screen.findByRole('heading', { name: 'Review your logging prompt' })).toBeInTheDocument()
-    const prompt = screen.getByTestId('prompt-text')
-    expect(prompt).toHaveTextContent('Goal 1 — orders-finish-quickly — Orders finish quickly')
-    expect(prompt).toHaveTextContent('Service/environment: legivent-api / production')
-    expect(prompt).toHaveTextContent('## Stack notes (TypeScript · Elysia)')
-    const index = screen.getByRole('region', { name: 'In this prompt' })
-    expect(within(index).getByRole('link', { name: /Sampling · your SLOs/ })).toBeInTheDocument()
-    expect(within(index).queryByRole('link', { name: /Reviewed inputs/ })).toBeNull()
-    expect(screen.getByRole('region', { name: 'Your goals' })).toHaveTextContent('1 included')
-
-    await user.click(screen.getByRole('button', { name: 'Copy' }))
-    expect(await navigator.clipboard.readText()).toBe(promptFor('bun'))
-    expect(await screen.findByText('TypeScript · Elysia notes and your SLOs included')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Apply in your repo/ })).toHaveAttribute('aria-current', 'step')
-  })
-
-  it('the agent step lives in the URL: a link opens it, moving updates it (11.x)', async () => {
-    const user = userEvent.setup()
+  it('old tab links land on the new tabs', async () => {
     const { router } = renderAt('/guide?tab=agent&step=review')
-    expect(await screen.findByRole('heading', { name: 'Review your logging prompt' })).toBeInTheDocument()
-    await user.click(within(screen.getByRole('list', { name: 'Steps' })).getAllByRole('button')[0])
-    expect(await screen.findByRole('heading', { name: 'Set up your logging prompt' })).toBeInTheDocument()
-    expect(router.state.location.search).toMatchObject({ tab: 'agent', step: 'setup' })
+    expect(await screen.findByRole('heading', { name: 'Set up logging' })).toBeInTheDocument()
+    expect(router.state.location.search).toMatchObject({ tab: 'setup' })
   })
 
-  it('templates: search, empty state, add a pack with Undo; no project blocks adding', async () => {
-    const user = userEvent.setup()
-    renderAt('/guide?tab=agent')
-    await user.click((await screen.findAllByRole('button', { name: 'Browse templates' }))[0])
-    const drawer = await screen.findByRole('dialog')
-    expect(within(drawer).getByText('1–3 of 20 products')).toBeInTheDocument()
-    await user.type(within(drawer).getByLabelText('Search products'), 'weather')
-    expect(within(drawer).getByText('No product templates match “weather”')).toBeInTheDocument()
-    await user.click(within(drawer).getByRole('button', { name: 'Clear search' }))
-    await user.selectOptions(within(drawer).getByLabelText('Product type'), 'Event ticketing')
-    expect(within(drawer).getByRole('tab', { name: /Recommended 1/ })).toBeInTheDocument()
-    await user.click(within(drawer).getByRole('button', { name: 'View goals: Event ticketing' }))
-    expect(within(drawer).getByText('Choose a project first')).toBeInTheDocument()
-    expect(within(drawer).getByRole('button', { name: 'Add 3 goals' })).toBeDisabled()
-    await user.selectOptions(within(drawer).getByLabelText('Project'), 'legivent-api')
-    await user.click(within(drawer).getByRole('checkbox', { name: /Check-in stays fast/ }))
-    expect(within(drawer).getByText('2 selected')).toBeInTheDocument()
-    await user.click(within(drawer).getByRole('button', { name: 'Add 2 goals' }))
-
-    const banner = await screen.findByRole('status')
-    expect(banner).toHaveTextContent('2 Event ticketing goals were added')
-    expect(screen.getByText(/Checkout feels fast/)).toBeInTheDocument()
-    await user.click(within(banner).getByRole('button', { name: 'Undo' }))
-    expect(screen.queryByText(/Checkout feels fast/)).toBeNull()
+  it('Set up logging: the steps, and the phases the source shows', async () => {
+    renderAt('/guide?tab=setup')
+    expect(await screen.findByRole('heading', { name: 'Set up logging' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Install the skill' })).toHaveTextContent(INSTALL_COMMAND)
+    expect(screen.getByRole('region', { name: 'Ask your agent to run it' })).toHaveTextContent('run quiet-logging')
+    const progress = screen.getByRole('region', { name: 'Your progress' })
+    await waitFor(() => expect(progress).toHaveTextContent('9 of 16phases seen'))
+    expect(progress).toHaveTextContent('Next is Tail sampling')
+    expect(progress).toHaveTextContent('legivent-api')
+    const phases = screen.getByRole('region', { name: 'The phases' })
+    expect(phases).toHaveTextContent("seen in legivent-api's lines")
+    const rows = within(phases).getAllByRole('listitem')
+    expect(rows).toHaveLength(16)
+    expect(rows[8]).toHaveTextContent('Redactionpasswords, tokens, cookies → [REDACTED]seen')
+    expect(rows[9]).toHaveAttribute('aria-current', 'step')
+    expect(rows[9]).toHaveTextContent('Tail samplingsample_reason · failures always keptnext')
+    expect(rows[10]).toHaveTextContent('not seen')
+    expect(rows[14]).toHaveTextContent('in your repo')
+    expect(rows[15]).toHaveTextContent('not yet')
+    expect(screen.getByRole('region', { name: 'Frameworks' })).toHaveTextContent('Gin Gonext')
   })
 
-  it('Check my logs (Verify your logs): table, badges, fix prompt and source select', async () => {
+  it('The line: the request line, levels and sample_reason', async () => {
+    renderAt('/guide?tab=line')
+    expect(await screen.findByRole('heading', { name: 'The line' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'A request line' })).toHaveTextContent('"sample_reason": "error"')
+    expect(screen.getByRole('region', { name: 'sample_reason' })).toHaveTextContent('vital_operation_sampled')
+    expect(screen.getByRole('region', { name: 'level' })).toHaveTextContent('Any 4xx or 5xx')
+  })
+
+  it('Verify: the script before rollout, quiet checks after, each naming a phase', async () => {
     const user = userEvent.setup()
     renderAt('/guide?tab=check')
     expect(await screen.findByRole('heading', { name: 'Verify your logs' })).toBeInTheDocument()
-    await screen.findByText('5 checks')
+    expect(screen.getByRole('region', { name: 'Before rollout' })).toHaveTextContent(
+      'bun verify-logging.ts logging-probes.json',
+    )
+    const checks = await screen.findByRole('list', { name: 'Checks' })
     expect(lintCalls).toContain('legivent-api')
-    const checks = screen.getByRole('region', { name: 'Checks' })
-    // n/a rows are left out.
-    expect(within(checks).getAllByRole('row')).toHaveLength(6)
-    expect(checks).toHaveTextContent('12 of 60 requests · 31 with more than one')
-    expect(checks).toHaveTextContent('→ Emit one completion event per request')
-    expect(checks).toHaveTextContent('→ Preserve typed error reason and details')
-    expect(checks).not.toHaveTextContent('n/a')
-    expect(screen.getAllByText('12%').length).toBeGreaterThan(0)
-    expect(screen.getByText('214 of 1782 typed')).toBeInTheDocument()
-    const fix = screen.getByTestId('fix-prompt')
-    expect(fix).toHaveTextContent('Review legivent-api using the existing logger.')
-    expect(fix).toHaveTextContent('2. Normalize error strings to message')
-    await user.click(screen.getByRole('button', { name: 'Copy fix prompt' }))
-    expect(await navigator.clipboard.readText()).toContain('Review legivent-api')
-
-    // 11.6 Failing fields · excerpt: the server's sanitized records.
-    const failing = screen.getByRole('region', { name: 'Failing fields' })
-    expect(failing).toHaveTextContent('error is a string')
-    expect(failing).toHaveTextContent('line 7')
-    expect(failing).toHaveTextContent('"authorization":"[REDACTED]"')
+    const row = (name: string) => within(checks).getByRole('listitem', { name })
+    expect(row('One line per request')).toHaveTextContent('Request event')
+    expect(row('One line per request')).toHaveTextContent('→ run Request event again')
+    expect(row('flow on matched routes')).toHaveTextContent('review')
+    expect(row('flow on matched routes')).toHaveTextContent('212 lines on GET /tickets/:id have no flow')
+    // The next phase isn't a failure yet.
+    expect(row('sample_reason on every line')).toHaveTextContent("nextnot set up yet: it's the next phase")
+    // No job lines: one n/a row stands in for them.
+    expect(row('job_id on job lines')).toHaveTextContent('n/ano job records from this source yet')
+    expect(within(checks).getAllByRole('listitem')).toHaveLength(8)
+    expect(screen.getByText('· last 420 lines')).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Source to check'), 'order-worker')
     await waitFor(() => expect(lintCalls).toContain('order-worker'))
-    expect(await screen.findByText(/newest records · order-worker/)).toBeInTheDocument()
   })
 
-  it('event examples and ids & flows follow the v0.1.1 contract', async () => {
-    const user = userEvent.setup()
-    renderAt('/guide?tab=canonical')
-    expect(await screen.findByRole('heading', { name: 'Event examples' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'How each case is logged' })).toHaveTextContent(
-      'Queue cancellation / timeout',
-    )
-    expect(screen.getByRole('region', { name: "Don't" })).toHaveTextContent('error.message holding stringified JSON')
-    await user.click(screen.getByRole('link', { name: 'Ids & flows' }))
+  it('ids & flows keep the v0.1.1 contract', async () => {
+    renderAt('/guide?tab=ids')
     expect(await screen.findByRole('region', { name: 'Preserve native ids and their scope' })).toBeInTheDocument()
     expect(screen.queryByText(/globally unique/)).toBeNull()
     expect(screen.getAllByText('payout-88-1300').length).toBeGreaterThan(0)
@@ -423,7 +413,7 @@ describe('Guide (11.x)', () => {
     const user = userEvent.setup()
     const { router } = renderAt('/sources')
     await user.click(await screen.findByRole('button', { name: /Jump to/ }))
-    await user.click(await screen.findByRole('option', { name: /Open guide · The canonical line/ }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/guide'))
+    await user.click(await screen.findByRole('option', { name: /Open guide · The line/ }))
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: 'line' }))
   })
 })

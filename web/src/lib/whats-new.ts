@@ -3,6 +3,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { z } from 'zod'
 import type { WhatsNew, WhatsNewUpdate } from '@/gen'
 import { fetchJson } from '@/lib/api'
+import type { GuideTab } from '@/lib/search-params'
 
 /**
  * What's new (v0.1.1-00.1 … 00.4): one list of changes per release feeds the
@@ -45,7 +46,7 @@ export interface Change {
   /** One plain sentence under the title (logs only). */
   summary?: string
   /** Where the row opens (quiet changes): label and path. */
-  open?: { label: string; to: '/' | '/guide'; tab?: 'agent' | 'check' | 'canonical' }
+  open?: { label: string; to: '/' | '/guide'; tab?: GuideTab }
 }
 
 export const RELEASE = '0.1.1'
@@ -98,7 +99,7 @@ export const CHANGES: Change[] = [
     target: 'guide.agent',
     area: 'app',
     title: 'Prompt setup: language, goals and privacy in one place',
-    open: { label: 'Guide', to: '/guide', tab: 'agent' },
+    open: { label: 'Guide', to: '/guide', tab: 'setup' },
   },
   {
     id: 'templates',
@@ -106,7 +107,7 @@ export const CHANGES: Change[] = [
     target: 'guide.agent.templates',
     area: 'app',
     title: '20 product templates for SLO goals',
-    open: { label: 'Guide', to: '/guide', tab: 'agent' },
+    open: { label: 'Guide', to: '/guide', tab: 'setup' },
   },
   {
     id: 'examples',
@@ -114,7 +115,7 @@ export const CHANGES: Change[] = [
     target: 'guide.agent.examples',
     area: 'app',
     title: 'Examples for TypeScript, Python, Go and Rust',
-    open: { label: 'Guide', to: '/guide', tab: 'agent' },
+    open: { label: 'Guide', to: '/guide', tab: 'setup' },
   },
   {
     id: 'check-logs',
@@ -122,7 +123,7 @@ export const CHANGES: Change[] = [
     target: 'guide.check',
     area: 'app',
     title: 'Check my logs: 12 checks for the new format',
-    open: { label: 'Guide', to: '/guide', tab: 'check' },
+    open: { label: 'Guide', to: '/guide', tab: 'verify' },
   },
   {
     id: 'field-card',

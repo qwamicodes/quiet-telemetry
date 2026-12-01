@@ -40,7 +40,7 @@ export function WhatsNewBanner({ className }: { className?: string }) {
         onClick={() =>
           old.length > 0
             ? navigate({ to: '/sources/$name/upgrade', params: { name: old[0].name } })
-            : navigate({ to: '/guide', search: { tab: 'check' } })
+            : navigate({ to: '/guide', search: { tab: 'verify' } })
         }
       >
         Check my sources
