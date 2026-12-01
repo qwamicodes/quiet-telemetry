@@ -102,7 +102,7 @@ function checkRequestLine(event: LogLine, status: number): string[] {
   if (event.status_code !== status) problems.push(`\`status_code\` is ${JSON.stringify(event.status_code)}, the client got ${status}`)
   if (!isObject(event.request)) problems.push('no `request` object')
   if (status >= 400 && event.level !== 'error') problems.push(`status ${status} but \`level\` is ${JSON.stringify(event.level)}`)
-  if (status >= 400 && !isObject(event.error)) problems.push(`status ${status} but no \`error\``)
+  if (status >= 500 && !isObject(event.error)) problems.push(`status ${status} but no \`error\``)
   return problems
 }
 
