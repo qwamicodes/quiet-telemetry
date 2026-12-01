@@ -135,7 +135,10 @@ type RequestLog = ReturnType<typeof createLog>
 export type Log = Pick<RequestLog, 'add' | 'capture'>
 
 /** The request's log, if `derive` ran for it. */
-const logOf = (ctx: object): RequestLog | undefined => ('log' in ctx ? (ctx.log as RequestLog) : undefined)
+function logOf(ctx: object): RequestLog | undefined {
+  if (!('log' in ctx)) return undefined
+  return ctx.log as RequestLog
+}
 
 /** What `writeUnroutedLine` needs from Elysia's error context. */
 type UnroutedContext = {

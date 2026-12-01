@@ -44,9 +44,10 @@ import { Elysia } from 'elysia'
 import { REQUEST_ID_HEADER, REQUEST_ID_PATTERN } from '<constants path>'
 
 /** The client's id, if it sent a valid one. Options 2 and 3 only. */
-export const clientRequestId = (request: Request) => {
+export function clientRequestId(request: Request): string | undefined {
   const id = request.headers.get(REQUEST_ID_HEADER)
-  return id && REQUEST_ID_PATTERN.test(id) ? id : undefined
+  if (!id || !REQUEST_ID_PATTERN.test(id)) return undefined
+  return id
 }
 
 export const requestId = new Elysia({ name: 'request-id' })

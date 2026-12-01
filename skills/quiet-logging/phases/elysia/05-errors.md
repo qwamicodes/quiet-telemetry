@@ -70,7 +70,10 @@ export type ErrorFields = {
   stack?: string
 }
 
-const nameOf = (error: Error) => (error.name === 'Error' ? error.constructor.name : error.name)
+function nameOf(error: Error): string {
+  if (error.name !== 'Error') return error.name
+  return error.constructor.name
+}
 
 /**
  * How this app's own errors map onto quiet's fields. Edit this to read the app's error
@@ -78,7 +81,8 @@ const nameOf = (error: Error) => (error.name === 'Error' ? error.constructor.nam
  */
 function fromAppError(error: Error): Pick<ErrorFields, 'code' | 'details'> {
   const { code, details } = error as Error & { code?: unknown; details?: unknown }
-  return { code: typeof code === 'string' ? code : undefined, details }
+  if (typeof code !== 'string') return { details }
+  return { code, details }
 }
 
 /** Elysia's validation error: what failed, never what was sent (`error.value` is the client's data). */
