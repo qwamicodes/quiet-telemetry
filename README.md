@@ -1,7 +1,9 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/logo-lockup-dark.png" />
-  <img alt="quiet" src="docs/assets/brand/logo-lockup-light.png" width="320" />
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/logo-lockup-dark.png" />
+    <img alt="quiet" src="docs/assets/brand/logo-lockup-light.png" width="560" />
+  </picture>
+</p>
 
 # quiet
 
@@ -19,7 +21,7 @@ quiet is one Rust binary with the web UI built in. It runs on a single host, rea
 - **Flows.** Every event that shares a `request_id`, `job_id` or trace id, stitched across sources. A flow opens as an activity list (requests, jobs, attempts, retries) with the field card beside it; **Timing** shows the timeline and graph, and OTLP spans form a span tree.
 - **Search and export.** Free text plus `key:value` filters over the local window (24h by default, up to 7 days) and, when connected, retained history, grouped by flow. Export NDJSON, JSON or CSV, gzip it, or copy a curl command.
 - **Sources and Connect.** Docker containers appear on their own, grouped by Compose project or Swarm stack. Connect a source walks you through Vector, Fluent Bit, OpenTelemetry or a file, with an ingest token filled in.
-- **Guide and Check my logs.** A copyable prompt for your coding agent that instruments your app for good flows, and a scorecard that checks a source's recent events against it.
+- **Guide and Verify.** Set up logging with the quiet-logging skill, one reviewed phase at a time, and see which phases a source's lines already show. Verify checks a source's recent lines and names the phase to run again for each miss.
 - **Redaction before storage.** Passwords, tokens, auth headers, cookies, JWTs and private keys become `[REDACTED]` before anything is stored, searched or exported. Add your own keys per source.
 - **Retained history (optional).** Local SQLite keeps the recent window, as before. Connect Garage (runs next to quiet), Cloudflare R2, Amazon S3 or any S3-compatible bucket, and each hour that leaves the local window is archived there instead of deleted, kept for 30 days by default, and searchable again from Search and Flow.
 - **Muted lines.** Hide health checks and other noise per source or everywhere, without deleting anything.
@@ -78,7 +80,7 @@ Endpoints, limits and shipper configs: [docs/reference/ingest.md](docs/reference
 quiet works with any JSON (or plain text), but flows are best when each request, job attempt or run writes **one canonical completion event**: `flow`, `status_code`, `duration_ms`, a `request_id` on every request, and jobs that keep the queue's own `job_id` with `queue`, `attempt` and the parent `request_id`. Credentials are redacted before the line is written.
 
 - The contract: [docs/logging-guide.md](docs/logging-guide.md)
-- In the app: **Guide → Instrument with an agent** builds a prompt for your coding agent; **Check my logs** scores what arrives.
+- In the app: **Guide → Set up logging** walks through installing the skill and shows which of the 16 phases a source's lines already have; **Guide → Verify** checks what arrives and names the phase to run again. ⌘⇧C copies the install command from anywhere.
 - As an agent skill: [skills/quiet-logging](skills/quiet-logging/SKILL.md) sets the logging up one reviewed phase at a time (layout, logger, request id, request event, flows…), asking you at every choice. Install it with `npx skills add qwamicodes/quiet-telemetry --skill quiet-logging`, or copy the folder into `.claude/skills/`. Bindings so far: Elysia.
 - Examples in four languages: [examples/logging/](examples/logging/)
 
