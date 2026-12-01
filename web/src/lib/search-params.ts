@@ -123,9 +123,14 @@ export const sourceSearch = z.object({
   edit: z.enum(['general', 'ids', 'muted']).optional().catch(undefined),
 })
 
-/** `/guide?tab=&source=` (boards v0.1-11.x). */
-export const guideTab = z.enum(['overview', 'agent', 'canonical', 'ids', 'check'])
-export type GuideTab = z.infer<typeof guideTab>
+/** `/guide?tab=&source=` (boards v0.1.2-11.x). */
+export const GUIDE_TABS = ['overview', 'setup', 'line', 'ids', 'verify'] as const
+export type GuideTab = (typeof GUIDE_TABS)[number]
+/** v0.1.1 tab names, so old links and bookmarks still land on the right tab. */
+const LEGACY_TAB = { agent: 'setup', canonical: 'line', check: 'verify' } as const satisfies Record<string, GuideTab>
+export const guideTab = z
+  .enum([...GUIDE_TABS, 'agent', 'canonical', 'check'])
+  .transform((t): GuideTab => (t in LEGACY_TAB ? LEGACY_TAB[t as keyof typeof LEGACY_TAB] : (t as GuideTab)))
 /** Settings → Storage (v1.1-01…29): the tab, and a sub-view inside it. */
 export const storageTab = z.enum(['overview', 'connectors', 'policy'])
 export const storageScreen = z.enum(['local', 'add', 'connect', 'details', 'edit'])
@@ -141,8 +146,6 @@ export type StorageSearch = z.infer<typeof storageSearch>
 
 export const guideSearch = z.object({
   tab: guideTab.optional().catch(undefined),
-  /** Instrument with an agent: the step shown (`setup`, `review`, `examples`), so a link or Back lands on it. */
-  step: z.enum(['setup', 'review', 'examples']).optional().catch(undefined),
   source: z.string().max(300).optional().catch(undefined),
 })
 export type GuideSearch = z.infer<typeof guideSearch>

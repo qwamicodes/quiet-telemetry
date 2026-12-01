@@ -13,4 +13,13 @@ sampled: number,
  * Checks that pass, out of those that pass, warn or fail (`review`,
  * `optional` and `na` are not scored).
  */
-passed: number, applicable: number, checks: Array<LintCheck>, };
+passed: number, applicable: number, checks: Array<LintCheck>, 
+/**
+ * quiet-logging phases whose fields show up in the sample (Guide → Set
+ * up logging, v0.1.2-11.2), by id: `layout`, `request_id`,
+ * `request_event`, `flow`, `breadcrumbs`, `errors`, `levels`,
+ * `headers`, `redaction`, `tail_sampling`, `job_event`,
+ * `queue_workers`, `scheduled_runs`, `bodies`. Verification runs in the
+ * app's repo and is never seen here.
+ */
+phases_seen: Array<string>, };

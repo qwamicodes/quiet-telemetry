@@ -153,10 +153,10 @@ describe('connect a source', () => {
     expect(screen.getAllByText('traefik is connected').length).toBeGreaterThan(0)
     expect(screen.getByText('Token created')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Open stream/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Copy agent prompt/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Check my logs' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /Copy install command/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verify my logs' })).toHaveAttribute(
       'href',
-      '/guide?tab=check&source=traefik',
+      '/guide?tab=verify&source=traefik',
     )
   })
 

@@ -115,7 +115,7 @@ export function LoggingSetup({ name, saved }: { name: string; saved: SourceSetti
           aside={
             <Link
               to="/guide"
-              search={{ tab: 'agent', step: 'setup', source: name }}
+              search={{ tab: 'setup', source: name }}
               className="flex h-6 shrink-0 items-center px-2 font-medium text-muted-foreground text-xs hover:text-foreground"
             >
               {goal ? 'Edit goals' : 'Browse templates'}

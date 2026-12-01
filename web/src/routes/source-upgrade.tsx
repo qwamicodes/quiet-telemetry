@@ -83,12 +83,8 @@ function AgentCard({ label, r }: { label: string; r: FormatReport }) {
         <Button size="sm" onClick={copy}>
           Copy upgrade prompt
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => navigate({ to: '/guide', search: { tab: 'agent', step: 'review' } })}
-        >
-          Full prompt
+        <Button variant="outline" size="sm" onClick={() => navigate({ to: '/guide', search: { tab: 'setup' } })}>
+          Set up logging
         </Button>
       </div>
     </section>
@@ -174,7 +170,7 @@ export function SourceUpgradePage() {
               </Button>
             </div>
           </header>
-          <GuideTabs active="check" search={{ source: name }} />
+          <GuideTabs active="verify" search={{ source: name }} />
         </div>
 
         {q.isError && <p className="text-sm text-status-err">Couldn't read this source's records.</p>}
