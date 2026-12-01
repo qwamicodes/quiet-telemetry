@@ -11,7 +11,7 @@ How to run quiet from source, work on it and ship a change. For contributing rul
 | Bun 1.4+ | the web UI and the sample generator (only for `make dev` / `make check` / `make sample`) | `curl -fsSL https://bun.sh/install \| bash` | `bun -v` |
 | Rust stable | the server (only for `make dev` / `make check`) | `curl https://sh.rustup.rs -sSf \| sh` | `cargo -V` |
 | make | the shortcuts below | macOS: `xcode-select --install` | `make -v` |
-| cargo-watch (optional) | restarts the server when you save | `cargo install cargo-watch` | |
+| watchexec (optional) | restarts the server when you save (`cargo-watch` also works) | `brew install watchexec` or `cargo install watchexec-cli` | |
 
 Only want to try it? Docker + Git + make is enough (path A).
 
@@ -59,7 +59,7 @@ Open http://127.0.0.1:5173 (Vite proxies `/api`, `/ingest` and `/v1` to the serv
 
 - `make dev` runs with `QUIET_INGEST_AUTH=open` so `make sample` needs no token; `QUIET_INGEST_AUTH=token make dev` tries the token flow.
 - Working on something unrelated to accounts? `QUIET_AUTH=off make dev` skips sign-in entirely (loopback only; see [Accounts](reference/accounts.md)).
-- Edit `web/src/**` and the page updates; edit `server/src/**` and the server restarts (with cargo-watch) or re-run `make dev`.
+- Edit `web/src/**` and the page updates; edit `server/src/**` and the server restarts (with watchexec or cargo-watch installed; otherwise re-run `make dev`).
 - The server also reads your local Docker socket here, so your running containers show up too. Turn that off with `QUIET_DOCKER=off make dev`.
 - Working on retained history? `make dev-history` is `make dev` with sign-in off plus Garage: only Garage runs in Docker (ports on `127.0.0.1:3900` / `:3903`), quiet sets it up and connects it as `garage-local` on first start, and nothing is built into an image, so web and server edits reload as usual. The UI is on http://127.0.0.1:7070 (Vite) and the server moves to :7071 behind it; `make sample` still posts to :7070. Data stays in `server/data` and the `garage-data` volume; `make down` stops Garage. It needs ports 7070 and 7071 free, so stop the compose stack (`make down`) first if it is running.
 - The server on :7070 serves the UI embedded at build time. After a web change, `cd web && bun run build` (or use :5173).

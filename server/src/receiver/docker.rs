@@ -1,4 +1,8 @@
-//! Docker receiver: follow every running container on the local socket.
+//! Docker receiver: follow running containers on the local socket.
+//!
+//! Which ones (decision d-docker-opt-in): by default only containers labelled
+//! `quiet.enable=true` ([`DockerFollow::Labeled`]); `--docker-follow all`
+//! follows every container except those labelled `quiet.ignore=true`.
 //!
 //! Source identity (decision d-docker-identity, 2026-10-23; replaces
 //! d-sources): every container is its own source, keyed by what stays the
@@ -40,9 +44,31 @@ const SWARM_TASK: &str = "com.docker.swarm.task.name";
 use crate::grouping::{COMPOSE_PROJECT, SWARM_STACK};
 const COMPOSE_SERVICE: &str = "com.docker.compose.service";
 const COMPOSE_NUMBER: &str = "com.docker.compose.container-number";
-/// Opt a container out: `quiet.ignore=true`. Rename: `quiet.source=name`.
+/// Opt a container in (`labeled` mode): `quiet.enable=true`.
+const QUIET_ENABLE: &str = "quiet.enable";
+/// Opt a container out (`all` mode): `quiet.ignore=true`.
 const QUIET_IGNORE: &str = "quiet.ignore";
+/// Rename: `quiet.source=name`. Doesn't opt a container in.
 const QUIET_SOURCE: &str = "quiet.source";
+
+/// Which containers the receiver follows (`--docker-follow`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum DockerFollow {
+    /// Only containers labelled `quiet.enable=true`.
+    #[default]
+    Labeled,
+    /// Every container except those labelled `quiet.ignore=true`.
+    All,
+}
+
+/// Whether quiet follows a container with these labels.
+pub fn followed(labels: &HashMap<String, String>, mode: DockerFollow) -> bool {
+    match mode {
+        DockerFollow::Labeled => label(labels, QUIET_ENABLE) == Some("true"),
+        DockerFollow::All => label(labels, QUIET_IGNORE) != Some("true"),
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Naming {
@@ -71,10 +97,9 @@ fn swarm_slot(service: &str, task: Option<&str>) -> Option<u32> {
     rest.split('.').next()?.parse().ok()
 }
 
+/// The source a container's lines go to. Doesn't decide whether it is
+/// followed: see [`followed`].
 pub fn name_for(container_name: &str, labels: &HashMap<String, String>) -> Option<Naming> {
-    if label(labels, QUIET_IGNORE) == Some("true") {
-        return None;
-    }
     let container = container_name.trim_start_matches('/').to_string();
     if let Some(s) = label(labels, QUIET_SOURCE) {
         return Some(Naming {
@@ -218,6 +243,10 @@ pub enum DockerStatus {
         #[serde(default)]
         #[ts(type = "string | null")]
         engine: Option<String>,
+        /// Which containers quiet follows (`--docker-follow`).
+        #[serde(default)]
+        #[ts(optional)]
+        follow: Option<DockerFollow>,
     },
     Unavailable {
         error: String,
@@ -236,6 +265,7 @@ pub const RECONNECT_SECS: u64 = 5;
 
 pub struct DockerReceiver {
     pipeline: Arc<Pipeline>,
+    mode: DockerFollow,
     pub status: Arc<Mutex<DockerStatus>>,
     following: Arc<Mutex<HashSet<String>>>,
     /// Endpoint and engine version of the current session.
@@ -372,9 +402,10 @@ fn context_socket() -> Option<String> {
 }
 
 impl DockerReceiver {
-    pub fn new(pipeline: Arc<Pipeline>) -> Self {
+    pub fn new(pipeline: Arc<Pipeline>, mode: DockerFollow) -> Self {
         DockerReceiver {
             pipeline,
+            mode,
             status: Arc::new(Mutex::new(DockerStatus::Connecting)),
             following: Arc::new(Mutex::new(HashSet::new())),
             engine: Arc::new(Mutex::new((String::new(), None))),
@@ -452,6 +483,7 @@ impl DockerReceiver {
             containers: n,
             endpoint,
             engine,
+            follow: Some(self.mode),
         };
     }
 
@@ -468,6 +500,7 @@ impl DockerReceiver {
         }
         let namings: Vec<Naming> = running
             .iter()
+            .filter(|(_, _, labels)| followed(labels, self.mode))
             .filter_map(|(_, name, labels)| name_for(name, labels))
             .collect();
         let hub = self.pipeline.hub();
@@ -504,6 +537,9 @@ impl DockerReceiver {
         opts: LogsOptions<String>,
         shutdown: &CancellationToken,
     ) {
+        if !followed(&labels, self.mode) {
+            return;
+        }
         let Some(naming) = name_for(&container_name, &labels) else {
             return;
         };
@@ -733,7 +769,6 @@ mod tests {
         let n = name_for("/x", &labels(&[(QUIET_SOURCE, "payments")])).unwrap();
         assert_eq!(n.source, "payments");
         assert!(n.explicit);
-        assert!(name_for("/x", &labels(&[(QUIET_IGNORE, "true")])).is_none());
         // Compose without a project label (old engines): the service.
         assert_eq!(
             name_for("/w", &labels(&[(COMPOSE_SERVICE, "worker")]))
@@ -741,6 +776,26 @@ mod tests {
                 .source,
             "worker"
         );
+    }
+
+    #[test]
+    fn follow_modes() {
+        use DockerFollow::*;
+        let none = labels(&[]);
+        let on = labels(&[(QUIET_ENABLE, "true")]);
+        let off = labels(&[(QUIET_IGNORE, "true")]);
+        let named = labels(&[(QUIET_SOURCE, "payments")]);
+        // Opt-in: only `quiet.enable=true`; naming one doesn't opt it in.
+        assert!(followed(&on, Labeled));
+        assert!(!followed(&none, Labeled));
+        assert!(!followed(&named, Labeled));
+        assert!(!followed(&labels(&[(QUIET_ENABLE, "false")]), Labeled));
+        assert!(followed(&labels(&[(QUIET_ENABLE, " true ")]), Labeled));
+        // All: everything but `quiet.ignore=true`.
+        assert!(followed(&none, All));
+        assert!(followed(&named, All));
+        assert!(!followed(&off, All));
+        assert_eq!(DockerFollow::default(), Labeled);
     }
 
     /// Parnion: Results Checker Hub prod + staging, two Voltx envs and

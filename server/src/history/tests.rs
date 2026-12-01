@@ -395,6 +395,7 @@ async fn the_retention_job_holds_old_hours_while_the_destination_is_down() {
     let shutdown = tokio_util::sync::CancellationToken::new();
     let job = tokio::spawn(crate::retention::run(
         s.clone(),
+        crate::hub::Hub::new(),
         settings.clone(),
         system.clone(),
         Arc::new(AtomicUsize::new(0)),

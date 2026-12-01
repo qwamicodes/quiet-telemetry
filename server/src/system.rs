@@ -6,6 +6,7 @@
 //! [`SystemState`] holds the counters the receivers, pipeline and retention
 //! job update; [`status`] turns them plus live readings into [`SystemStatus`].
 
+use crate::receiver::docker::DockerFollow;
 use crate::receiver::DockerStatus;
 use crate::store::StoreHealth;
 use serde::Serialize;
@@ -347,6 +348,9 @@ pub struct StoreStatus {
 #[serde(rename_all = "snake_case")]
 pub enum IssueKind {
     DockerUnavailable,
+    /// Docker is connected in `labeled` mode but no container has
+    /// `quiet.enable=true` (decision d-docker-opt-in).
+    DockerNoneEnabled,
     DiskNearCap,
     DiskAtCap,
     DiskLow,
@@ -517,6 +521,22 @@ pub fn status(sys: &SystemState, r: Readings) -> SystemStatus {
             ),
         });
     }
+    if let DockerStatus::Connected {
+        containers: 0,
+        follow: Some(DockerFollow::Labeled),
+        ..
+    } = &r.docker
+    {
+        issues.push(Issue {
+            kind: IssueKind::DockerNoneEnabled,
+            severity: Severity::Warn,
+            title: "No containers are opted in".into(),
+            detail: "quiet follows only containers labelled quiet.enable=true. Add the label to \
+                     the services you want, or set QUIET_DOCKER_FOLLOW=all to follow every \
+                     container."
+                .into(),
+        });
+    }
     // `5 GB`, `2.5 GB`: a cap reads as it was set (v0.1-07.5).
     let gb = |b: u64| {
         let v = format!("{:.2}", b as f64 / 1e9);
@@ -630,6 +650,7 @@ mod tests {
                 containers: 2,
                 endpoint: "/var/run/docker.sock".into(),
                 engine: Some("27.3.1".into()),
+                follow: Some(DockerFollow::Labeled),
             },
             store_kind: "sqlite".into(),
             store_health: StoreHealth::default(),
@@ -702,6 +723,29 @@ mod tests {
             vec![IssueKind::DockerUnavailable, IssueKind::DiskLow]
         );
         assert!(!st.ok);
+    }
+
+    #[test]
+    fn docker_none_enabled_only_in_labeled_mode() {
+        let none = |follow| {
+            let mut r = readings(1_000, 10_000);
+            r.docker = DockerStatus::Connected {
+                containers: 0,
+                endpoint: String::new(),
+                engine: None,
+                follow,
+            };
+            status(&SystemState::default(), r)
+                .issues
+                .iter()
+                .any(|i| i.kind == IssueKind::DockerNoneEnabled)
+        };
+        assert!(none(Some(DockerFollow::Labeled)));
+        assert!(!none(Some(DockerFollow::All)));
+        assert!(!none(None));
+        // Following something: no banner.
+        let st = status(&SystemState::default(), readings(1_000, 10_000));
+        assert!(st.ok);
     }
 
     #[test]
