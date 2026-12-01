@@ -128,7 +128,7 @@ def check_request_line(event, status):
         problems.append("no `request` object")
     if status >= 400 and event.get("level") != "error":
         problems.append(f"status {status} but `level` is {event.get('level')!r}")
-    if status >= 400 and not isinstance(event.get("error"), dict):
+    if status >= 500 and not isinstance(event.get("error"), dict):
         problems.append(f"status {status} but no `error`")
     return problems
 

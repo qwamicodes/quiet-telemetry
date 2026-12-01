@@ -78,7 +78,7 @@ means both Error shape and Levels are done. A "Jobs and cron" line with only its
 | Language | Framework | Folder | Status |
 |---|---|---|---|
 | TypeScript / JavaScript | Elysia (Bun) | `phases/elysia/` | in progress; tested on Elysia 1.4.32, Bun 1.4, pino 10 |
-| TypeScript / JavaScript | Hono (Bun, Node, Deno, Cloudflare Workers) | `phases/hono/` | in progress: phase 0 written |
+| TypeScript / JavaScript | Hono (Bun, Node, Deno, Cloudflare Workers) | `phases/hono/` | all phases; tested on Hono 4.13 with Bun 1.4, Node 22 and Workers (wrangler 4) |
 | TypeScript / JavaScript | Express, Fastify, NestJS | — | planned |
 | Python | Django, FastAPI, Flask | — | planned |
 | Go | net/http (and chi), Gin, Echo, Fiber | — | planned |

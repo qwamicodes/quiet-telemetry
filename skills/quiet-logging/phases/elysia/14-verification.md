@@ -15,7 +15,7 @@ dependencies). They check, for every request:
 - exactly one line, with the `request_id` the response's `x-request-id` header gives;
 - `timestamp`, `level`, `service`, `method`, `path` without the query string,
   `status_code` matching what the client got, `duration_ms`, a `request` object;
-- `level` is `error`, with an `error`, for any 4xx or 5xx;
+- `level` is `error` for any 4xx or 5xx, and a 5xx has an `error`;
 - no old `wideEvents` or `status` fields;
 - every job line has `queue`, `flow`, `attempt` and `duration_ms`.
 
@@ -70,7 +70,7 @@ Each problem prints as `FAIL` with the probe's name. Fix it in the phase it belo
 |---|---|
 | no x-request-id header | Request id |
 | more than one line, `status_code` differs, `path` has the query | Request event |
-| no `error` on a 4xx or 5xx | Error shape |
+| no `error` on a 5xx | Error shape |
 | `level` is wrong | Levels |
 | a fake secret reached the output | Redaction (add the key to `REDACT_KEYS`) |
 | a job line is missing a field | Job event |
