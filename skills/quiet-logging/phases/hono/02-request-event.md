@@ -92,8 +92,9 @@ type Fields = Record<string, unknown>
 type Matched = ReturnType<typeof matchedRoute>
 
 /** A basic error for the line. The error shape phase replaces this with `errorFields`. */
-function errorSummary(error: Error) {
-  return { name: error.name, message: error.message }
+function errorSummary(error: unknown) {
+  if (error instanceof Error) return { name: error.name, message: error.message }
+  return { message: String(error) }
 }
 
 function createLog(id: string, client: Client) {
@@ -103,7 +104,7 @@ function createLog(id: string, client: Client) {
 
   return {
     /** Middleware only: record the error the request failed with. */
-    fail(error: Error) {
+    fail(error: unknown) {
       fields.error = errorSummary(error)
     },
     /** Middleware only: write the line, once. */
@@ -130,7 +131,14 @@ export type LoggingEnv = RequestIdEnv & RequestContextEnv & { Variables: { log: 
 export const requestEvent = createMiddleware<LoggingEnv>(async (c, next) => {
   const log = createLog(c.get('requestId'), c.get('client'))
   c.set('log', log)
-  await next()
+  try {
+    await next()
+  } catch (error) {
+    // Only a thrown non-Error gets here: Hono answers every Error itself. The runtime answers 500.
+    log.fail(error)
+    log.write(500, matchedRoute(c))
+    throw error
+  }
   if (c.error) log.fail(c.error)
   log.write(c.res.status, matchedRoute(c))
 })
@@ -213,7 +221,8 @@ the line.
 
 ## Done when
 - The test passes.
-- A 200, a redirect, a thrown error, an `HTTPException` and an unknown route each print
+- A 200, a redirect, a thrown error, an `HTTPException`, a thrown non-Error (`throw 'x'`)
+  and an unknown route each print
   exactly one line with `request_id` and the status the client got (302 for the
   redirect), and the response's `x-request-id` header matches it.
 - `path` has no query string; the query is under `request.query`, and route params
