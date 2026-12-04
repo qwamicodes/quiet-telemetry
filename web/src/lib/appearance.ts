@@ -23,15 +23,15 @@ export const APPEARANCE_DEFAULTS: Appearance = {
   accent: 'periwinkle',
 }
 
-/** Row height per density, in px. */
-export const DENSITY_ROW: Record<Density, number> = { comfortable: 32, default: 28, compact: 24 }
+/** Row height per density, in px. Soft rows are 38; density moves them to 44 or 34. */
+export const DENSITY_ROW: Record<Density, number> = { comfortable: 44, default: 38, compact: 34 }
 
-/** Accent swatches: [dark, light] brand colour. Periwinkle is the default `--brand`. */
+/** Accent swatches: [dark, light] brand colour from the soft palette. Periwinkle is the default `--brand`. */
 export const ACCENTS: Record<Accent, { label: string; dark: string; light: string }> = {
   periwinkle: { label: 'Periwinkle', dark: '#8087FF', light: '#4F55E0' },
   green: { label: 'Green', dark: '#3FCF8E', light: '#1F9D63' },
-  amber: { label: 'Amber', dark: '#E8B04A', light: '#A86F05' },
-  neutral: { label: 'Neutral', dark: '#E8E9EC', light: '#111215' },
+  amber: { label: 'Amber', dark: '#E8B04A', light: '#C98A12' },
+  neutral: { label: 'Neutral', dark: '#EDEEF0', light: '#111214' },
 }
 
 export function readAppearance(): Appearance {
@@ -48,7 +48,7 @@ export function readAppearance(): Appearance {
   }
 }
 
-const currentTheme = (): 'dark' | 'light' => (document.documentElement.classList.contains('light') ? 'light' : 'dark')
+const currentTheme = (): 'dark' | 'light' => (document.documentElement.classList.contains('dark') ? 'dark' : 'light')
 
 /** Set the accent and error-row variables on <html> for the given theme. */
 export function applyAppearance(theme: 'dark' | 'light' = currentTheme(), a: Appearance = readAppearance()) {

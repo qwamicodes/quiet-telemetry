@@ -1,5 +1,6 @@
-/* quiet · Lyra (shadcn base-lyra on Base UI). Tokens from the Paper design system v0.1.0.
-   Dark first; `.light` on <html> switches. Square corners, hairline borders. */
+/* quiet · soft. Tokens from Paper "design system · v0.1.0" → soft · 01 foundations,
+   role mapping from "portal · soft · v0.1". Light first; `.dark` on <html> switches.
+   Grey canvas, white sheets, depth from tone not lines. Everything is rounded. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -45,7 +46,7 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* quiet extras */
+  /* quiet roles */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-code: var(--code);
@@ -69,130 +70,195 @@
   --color-syntax-number: var(--syntax-number);
   --color-syntax-literal: var(--syntax-literal);
 
-  /* Lyra is square everywhere; dots are the only round thing. */
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
-  --radius-4xl: 0px;
+  /* soft palette, for parts the roles above don't name (01 foundations) */
+  --color-canvas: var(--soft-canvas);
+  --color-surface: var(--soft-surface);
+  --color-hover: var(--soft-hover);
+  --color-sunken: var(--soft-sunken);
+  --color-track: var(--soft-track);
+  --color-line: var(--soft-line);
+  --color-ink: var(--soft-ink);
+  --color-ink-2: var(--soft-ink-2);
+  --color-faint: var(--soft-faint);
+  --color-brand-tint: var(--soft-brand-tint);
+  --color-ok: var(--soft-ok);
+  --color-ok-bg: var(--soft-ok-bg);
+  --color-ok-ink: var(--soft-ok-ink);
+  --color-ok-tint: var(--soft-ok-tint);
+  --color-warn: var(--soft-warn);
+  --color-warn-bg: var(--soft-warn-bg);
+  --color-warn-ink: var(--soft-warn-ink);
+  --color-warn-tint: var(--soft-warn-tint);
+  --color-err: var(--soft-err);
+  --color-err-bg: var(--soft-err-bg);
+  --color-err-ink: var(--soft-err-ink);
+  --color-info-bar: var(--soft-info-bar);
+
+  /* Radius grows with the size of the thing; nested corners shrink by the padding. */
+  --radius-xs: 6px; /* kbd chip */
+  --radius-sm: 6px; /* kbd chip */
+  --radius-md: 9px; /* nav, chip, jump-to */
+  --radius-row: 10px; /* table row */
+  --radius-lg: 11px; /* input, toolbar, icon button */
+  --radius-xl: 16px; /* sheet, lens, card */
+  --radius-2xl: 16px;
+  --radius-3xl: 16px;
+  --radius-4xl: 16px;
+
+  /* Type scale: seven steps, 13 is the workhorse, 22 the only big size inside the app. */
+  --text-display: 56px;
+  --text-display--line-height: 60px;
+  --text-display--letter-spacing: -0.035em;
+  --text-display--font-weight: 600;
+  --text-title: 22px;
+  --text-title--line-height: 28px;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 600;
+  --text-heading: 15px;
+  --text-heading--line-height: 18px;
+  --text-heading--letter-spacing: -0.025em;
+  --text-heading--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 18px;
+  --text-ui: 13px;
+  --text-ui--line-height: 16px;
+  --text-small: 12px;
+  --text-small--line-height: 16px;
+
+  /* Controls & density: pill 24, top-bar button 28, level chip 30, nav item 34, input/row/icon button 38. */
+  --spacing-control-xs: 24px;
+  --spacing-control-sm: 28px;
+  --spacing-chip: 30px;
+  --spacing-control: 34px;
+  --spacing-control-lg: 38px;
+  --spacing-row: var(--row-h);
+
+  /* Elevation: tone first, one shadow only for things that float. */
+  --shadow-float: 0 6px 20px rgb(0 0 0 / 8%);
+  --shadow-focus: 0 0 0 2px color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
 :root,
 .light {
-  --radius: 0rem;
-  --background: #ffffff;
-  --foreground: #0b0c0e;
-  --card: #ffffff;
-  --card-foreground: #0b0c0e;
-  --popover: #ffffff;
-  --popover-foreground: #0b0c0e;
-  --primary: #111215;
-  --primary-foreground: #fafafa;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #111215;
-  --muted: #f4f4f5;
-  --muted-foreground: #6b7079;
-  --accent: #f1f1f3;
-  --accent-foreground: #111215;
-  --destructive: #d93036;
-  --border: #e6e7ea;
-  --input: #dcdde1;
-  --ring: #4f55e0;
-  --chart-1: #4f55e0;
-  --chart-2: #d93036;
-  --chart-3: #c98a12;
-  --chart-4: #1f9d63;
-  --chart-5: #c4c6cc;
-  --sidebar: #fafafb;
-  --sidebar-foreground: #3a3d44;
-  --sidebar-primary: #4f55e0;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f0f0f2;
-  --sidebar-accent-foreground: #111215;
-  --sidebar-border: #ecedef;
-  --sidebar-ring: #4f55e0;
+  --radius: 0.6875rem;
 
-  --brand: #4f55e0;
-  --brand-foreground: #ffffff;
-  --code: #f7f7f8;
-  --level-info: #4f55e0;
-  --level-info-muted: rgb(79 85 224 / 10%);
-  --level-warn: #a86f05;
-  --level-warn-muted: rgb(201 138 18 / 12%);
-  --level-error: #d93036;
-  --level-error-muted: rgb(217 48 54 / 10%);
-  --level-debug: #6b7079;
-  --level-debug-muted: rgb(107 112 121 / 10%);
-  --status-ok: #1f9d63;
-  --status-warn: #c98a12;
-  --status-err: #d93036;
-  --status-idle: #a1a5ad;
-  --row-hover: rgb(0 0 0 / 2.5%);
-  --row-selected: rgb(79 85 224 / 7%);
-  --row-error: rgb(217 48 54 / 5%);
-  --syntax-key: #4f55e0;
-  --syntax-string: #111215;
-  --syntax-number: #a86f05;
-  --syntax-literal: #1f9d63;
+  /* soft · light */
+  --soft-canvas: #f1f1f2;
+  --soft-surface: #ffffff;
+  --soft-hover: #f6f6f7;
+  --soft-sunken: #e6e6e8;
+  --soft-track: #e9e9eb;
+  --soft-line: #e9e9eb;
+  --soft-ink: #111214;
+  --soft-ink-2: #4a4c52;
+  --soft-muted: #6f7177;
+  --soft-faint: #a9abb1;
+  --soft-brand: #4f55e0;
+  --soft-brand-tint: rgb(79 85 224 / 10%);
+  --soft-ok: #1f9d63;
+  --soft-ok-bg: #dcf1e6;
+  --soft-ok-ink: #12714a;
+  --soft-ok-tint: #edf8f2;
+  --soft-warn: #c98a12;
+  --soft-warn-bg: #fbecc8;
+  --soft-warn-ink: #855600;
+  --soft-warn-tint: #fdf6e4;
+  --soft-err: #d93036;
+  --soft-err-bg: #f6cfd1;
+  --soft-err-ink: #9c2227;
+  --soft-row-error: #fdeeee;
+  --soft-row-selected: rgb(79 85 224 / 7%);
+  --soft-info-bar: #a7aaf0;
+  --soft-on-brand: #ffffff;
 }
 
 .dark {
-  --background: #0b0c0e;
-  --foreground: #e8e9ec;
-  --card: #111215;
-  --card-foreground: #e8e9ec;
-  --popover: #15161a;
-  --popover-foreground: #e8e9ec;
-  --primary: #e8e9ec;
-  --primary-foreground: #0b0c0e;
-  --secondary: #1a1b1f;
-  --secondary-foreground: #e8e9ec;
-  --muted: #16171b;
-  --muted-foreground: #8a8f98;
-  --accent: #1c1d22;
-  --accent-foreground: #e8e9ec;
-  --destructive: #f2555a;
-  --border: rgb(255 255 255 / 8%);
-  --input: rgb(255 255 255 / 12%);
-  --ring: #6a70f0;
-  --chart-1: #5b62c8;
-  --chart-2: #f26d6d;
-  --chart-3: #e8b04a;
-  --chart-4: #3fcf8e;
-  --chart-5: #3a3d44;
-  --sidebar: #0e0f12;
-  --sidebar-foreground: #c9ccd2;
-  --sidebar-primary: #8087ff;
-  --sidebar-primary-foreground: #0b0c0e;
-  --sidebar-accent: #18191d;
-  --sidebar-accent-foreground: #f1f2f4;
-  --sidebar-border: rgb(255 255 255 / 6%);
-  --sidebar-ring: #6a70f0;
+  /* soft · dark: the same stack turned over, sheets a step lighter than the canvas */
+  --soft-canvas: #0e0f11;
+  --soft-surface: #17181b;
+  --soft-hover: #1d1e22;
+  --soft-sunken: #222327;
+  --soft-track: #2a2b30;
+  --soft-line: rgb(255 255 255 / 7%);
+  --soft-ink: #edeef0;
+  --soft-ink-2: #b4b6bc;
+  --soft-muted: #8c8f96;
+  --soft-faint: #5a5d64;
+  --soft-brand: #8087ff;
+  --soft-brand-tint: rgb(128 135 255 / 14%);
+  --soft-ok: #3fcf8e;
+  --soft-ok-bg: rgb(63 207 142 / 14%);
+  --soft-ok-ink: #6ee0ac;
+  --soft-ok-tint: rgb(63 207 142 / 8%); /* no Paper twin; ok-bg at half strength */
+  --soft-warn: #e8b04a;
+  --soft-warn-bg: rgb(232 176 74 / 16%);
+  --soft-warn-ink: #f0c677;
+  --soft-warn-tint: rgb(232 176 74 / 8%); /* no Paper twin; warn-bg at half strength */
+  --soft-err: #f26d6d;
+  --soft-err-bg: rgb(242 109 109 / 18%);
+  --soft-err-ink: #ff9a9a;
+  --soft-row-error: rgb(242 85 90 / 9%);
+  --soft-row-selected: rgb(128 135 255 / 10%);
+  --soft-info-bar: rgb(128 135 255 / 55%); /* no Paper twin */
+  --soft-on-brand: #0e0f11;
+}
 
-  --brand: #8087ff;
-  --brand-foreground: #0b0c0e;
-  --code: #08090b;
-  --level-info: #9aa0ff;
-  --level-info-muted: rgb(128 135 255 / 14%);
-  --level-warn: #e8b04a;
-  --level-warn-muted: rgb(232 176 74 / 14%);
-  --level-error: #f27272;
-  --level-error-muted: rgb(242 85 90 / 15%);
-  --level-debug: #8a8f98;
-  --level-debug-muted: rgb(138 143 152 / 14%);
-  --status-ok: #3fcf8e;
-  --status-warn: #e8b04a;
-  --status-err: #f26d6d;
-  --status-idle: #5c616b;
-  --row-hover: rgb(255 255 255 / 3%);
-  --row-selected: rgb(128 135 255 / 10%);
-  --row-error: rgb(242 85 90 / 7%);
-  --syntax-key: #9aa0ff;
-  --syntax-string: #e8e9ec;
-  --syntax-number: #e8b04a;
-  --syntax-literal: #3fcf8e;
+/* Roles → soft palette, one mapping for both themes (portal · soft · v0.1 tokens). */
+:root {
+  --background: var(--soft-canvas);
+  --foreground: var(--soft-ink);
+  --card: var(--soft-surface);
+  --card-foreground: var(--soft-ink);
+  --popover: var(--soft-surface);
+  --popover-foreground: var(--soft-ink);
+  --primary: var(--soft-ink);
+  --primary-foreground: var(--soft-on-brand);
+  --secondary: var(--soft-canvas);
+  --secondary-foreground: var(--soft-ink);
+  --muted: var(--soft-canvas);
+  --muted-foreground: var(--soft-muted);
+  --accent: var(--soft-hover);
+  --accent-foreground: var(--soft-ink);
+  --destructive: var(--soft-err);
+  --border: var(--soft-line);
+  --input: var(--soft-line);
+  --ring: var(--soft-brand);
+  --chart-1: var(--soft-brand);
+  --chart-2: var(--soft-err);
+  --chart-3: var(--soft-warn);
+  --chart-4: var(--soft-ok);
+  --chart-5: var(--soft-faint);
+  --sidebar: var(--soft-canvas);
+  --sidebar-foreground: var(--soft-ink-2);
+  --sidebar-primary: var(--soft-brand);
+  --sidebar-primary-foreground: var(--soft-on-brand);
+  --sidebar-accent: var(--soft-surface);
+  --sidebar-accent-foreground: var(--soft-ink);
+  --sidebar-border: var(--soft-line);
+  --sidebar-ring: var(--soft-brand);
+
+  --brand: var(--soft-brand);
+  --brand-foreground: var(--soft-on-brand);
+  --code: var(--soft-hover);
+  --level-info: var(--soft-brand);
+  --level-info-muted: var(--soft-brand-tint);
+  --level-warn: var(--soft-warn-ink);
+  --level-warn-muted: var(--soft-warn-bg);
+  --level-error: var(--soft-err-ink);
+  --level-error-muted: var(--soft-err-bg);
+  --level-debug: var(--soft-muted);
+  --level-debug-muted: var(--soft-track);
+  --status-ok: var(--soft-ok);
+  --status-warn: var(--soft-warn);
+  --status-err: var(--soft-err);
+  --status-idle: var(--soft-faint);
+  --row-hover: var(--soft-hover);
+  --row-selected: var(--soft-row-selected);
+  --row-error: var(--soft-row-error);
+  --syntax-key: var(--soft-brand);
+  --syntax-string: var(--soft-ink);
+  --syntax-number: var(--soft-warn-ink);
+  --syntax-literal: var(--soft-ok-ink);
 }
 
 @layer base {
@@ -237,15 +303,15 @@ html[data-sidebar-resizing] main {
   opacity: 0;
 }
 
-/* Stream row height from Settings → Appearance → Row density (07.9). */
+/* Row height: 38 by design; Settings → Appearance → Row density moves it to 44 or 34. */
 :root {
-  --row-h: 28px;
+  --row-h: 38px;
 }
 :root[data-density="comfortable"] {
-  --row-h: 32px;
+  --row-h: 44px;
 }
 :root[data-density="compact"] {
-  --row-h: 24px;
+  --row-h: 34px;
 }
 
 /* Connecting pill progress (08.4): a bar sliding across the pill's bottom edge. */

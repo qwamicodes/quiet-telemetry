@@ -1,10 +1,23 @@
 <!doctype html>
-<html lang="en" class="dark" style="color-scheme: dark">
+<html lang="en" class="light" style="color-scheme: light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#0b0c0e" />
+    <meta name="theme-color" content="#f1f1f2" />
+    <script>
+      // Same choice as `ThemeProvider`, before first paint: light unless this browser saved dark or system.
+      ;(() => {
+        var p = 'light'
+        try { p = localStorage.getItem('quiet.theme') || 'light' } catch {}
+        var dark = p === 'dark' || (p === 'system' && !matchMedia('(prefers-color-scheme: light)').matches)
+        var t = dark ? 'dark' : 'light'
+        var r = document.documentElement
+        r.className = t
+        r.style.colorScheme = t
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#0e0f11' : '#f1f1f2'
+      })()
+    </script>
     <meta name="description" content="A calm, self-hosted log viewer for canonical events." />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -16,7 +29,10 @@
     <!-- Boot splash: React replaces it. Fades in late so fast loads never see it. -->
     <style>
       .boot { position: fixed; inset: 0; display: grid; place-items: center; opacity: 0; animation: boot-in 300ms ease-out 400ms forwards; }
-      .boot svg { color: #8087ff; animation: boot-pulse 1.6s ease-in-out 700ms infinite; }
+      html { background: #f1f1f2; }
+      html.dark { background: #0e0f11; }
+      .boot svg { color: #4f55e0; animation: boot-pulse 1.6s ease-in-out 700ms infinite; }
+      .dark .boot svg { color: #8087ff; }
       @keyframes boot-in { to { opacity: 1; } }
       @keyframes boot-pulse { 50% { opacity: 0.45; } }
       @media (prefers-reduced-motion: reduce) { .boot svg { animation: none; } }
