@@ -580,6 +580,7 @@ export function StreamPage() {
         dim={offline || conn.down}
         selected={jump?.span.from ?? null}
         onJump={source ? jumpTo : undefined}
+        onLive={() => setFollow(true)}
       />
       {spike && (
         <ErrorRateBanner

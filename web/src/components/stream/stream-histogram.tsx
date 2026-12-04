@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import type { Bucket } from '@/gen'
 import { fmtClock } from '@/lib/format'
 import type { Span } from '@/lib/histogram-jump'
@@ -7,6 +8,8 @@ import { cn } from '@/lib/utils'
 /** Every 20th minute gets a tall tick and the time; every 10th a medium one (soft · time ruler). */
 const LABEL_EVERY = 20
 const MID_EVERY = 10
+/** Pointer travel before a press becomes a drag, so a plain click still jumps. */
+const DRAG_SLOP = 4
 
 /**
  * soft · time ruler (03.1; DS "Time ruler · states and interactions", states 1–8).
@@ -15,8 +18,11 @@ const MID_EVERY = 10
  * minute the table was taken to. Only the levels that are on count, so it shows
  * what the table shows.
  *
- * With `onJump`, each minute with lines is a button (click, or Enter / Space when
- * focused) that takes the table to that minute; hovering shows a pale ghost lens.
+ * With `onJump` it is a scrubber: press the band and drag, and the lens lifts and
+ * follows the pointer; let go and it settles on the minute under it and the table
+ * jumps there (a quiet minute takes the table to the nearest lines). Each minute
+ * with lines is also a button (click, Enter / Space); ← / → step between them,
+ * Home goes to the first, End / Escape back to live.
  */
 export function StreamHistogram({
   buckets,
@@ -26,6 +32,7 @@ export function StreamHistogram({
   dim,
   selected,
   onJump,
+  onLive,
 }: {
   buckets: Bucket[]
   /** Start of the first minute (unix ms); the buckets carry their own starts. */
@@ -37,6 +44,8 @@ export function StreamHistogram({
   /** Start (unix ms) of the minute the table was taken to. */
   selected?: number | null
   onJump?: (span: Span) => void
+  /** End / Escape on the ruler: back to live. */
+  onLive?: () => void
 }) {
   const parts = buckets.map((b) => {
     const info = (isOn(levels, 'info') ? b.info : 0) + (isOn(levels, 'debug') ? b.debug : 0)
@@ -47,22 +56,122 @@ export function StreamHistogram({
     return { start: b.start, info: info + other, warn, error, total: info + other + warn + error }
   })
   const n = parts.length
-  // The lens: on the minute jumped to, else on now (the last minute).
-  const lensAt = selected != null ? parts.findIndex((p) => p.start === selected) : -1
-  const lens = lensAt >= 0 ? lensAt : n - 1
-  const atNow = lensAt < 0
+  const track = useRef<HTMLDivElement>(null)
+  const buttons = useRef(new Map<number, HTMLButtonElement>())
+  const press = useRef<{ x: number; moved: boolean } | null>(null)
+  const swallowClick = useRef(false)
+  /** While dragging: where the pointer is along the band, 0–1. */
+  const [drag, setDrag] = useState<number | null>(null)
+  /** Dropped on a quiet minute: the lens stays there while the table shows `for`. */
+  const [rest, setRest] = useState<{ i: number; for: number } | null>(null)
+  /** Moved by the keyboard: the lens jumps, no motion (it fires too often to animate). */
+  const [instant, setInstant] = useState(false)
+
+  const snap = (f: number) => Math.min(n - 1, Math.max(0, Math.floor(f * n)))
+  const selIdx = selected != null ? parts.findIndex((p) => p.start === selected) : -1
+  const resting = rest && selected === rest.for ? rest.i : null
+  const lens = drag != null ? snap(drag) : (resting ?? (selIdx >= 0 ? selIdx : n - 1))
+  const atNow = drag == null && resting == null && selIdx < 0
+  const lensAt = drag ?? (lens + 0.5) / Math.max(1, n)
+  const lensPart = parts[lens]
+
+  const spanOf = (i: number): Span => ({ from: parts[i].start, to: parts[i].start + width })
+  const fracOf = (clientX: number) => {
+    const r = track.current?.getBoundingClientRect()
+    return r && r.width > 0 ? Math.min(1, Math.max(0, (clientX - r.left) / r.width)) : 0
+  }
+  /** Settle on minute `i`; a quiet one sends the table to the nearest minute with lines (state 5). */
+  const land = (i: number) => {
+    if (!onJump || !parts[i]) return
+    if (parts[i].total > 0) {
+      setRest(null)
+      onJump(spanOf(i))
+      return
+    }
+    for (let d = 1; d < n; d++) {
+      const j = [i + d, i - d].find((k) => k >= 0 && k < n && parts[k].total > 0)
+      if (j != null) {
+        setRest({ i, for: parts[j].start })
+        onJump(spanOf(j))
+        return
+      }
+    }
+  }
+  const step = (dir: 1 | -1) => {
+    const from = selIdx >= 0 ? selIdx : n
+    for (let k = from + dir; k >= 0 && k < n; k += dir) {
+      if (parts[k].total > 0) return k
+    }
+    return null
+  }
+
   return (
     <figure
       aria-label="Lines over the last hour"
       className={cn('m-0 flex shrink-0 pt-3.5 pr-11 pb-[18px] pl-6', dim && 'pointer-events-none opacity-60')}
     >
-      <div className="relative flex h-[72px] w-full">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer scrubbing; each minute is its own button */}
+      <div
+        ref={track}
+        className={cn(
+          'relative flex h-[72px] w-full touch-none select-none rounded-xl has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/35',
+          onJump && (drag != null ? 'cursor-grabbing' : 'cursor-grab'),
+        )}
+        onPointerDown={(e) => {
+          if (!onJump || e.button !== 0) return
+          press.current = { x: e.clientX, moved: false }
+          setInstant(false)
+        }}
+        onPointerMove={(e) => {
+          const p = press.current
+          if (!p) return
+          if (!p.moved) {
+            if (Math.abs(e.clientX - p.x) < DRAG_SLOP) return
+            p.moved = true
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }
+          setDrag(fracOf(e.clientX))
+        }}
+        onPointerUp={(e) => {
+          const p = press.current
+          press.current = null
+          if (!p?.moved) return
+          // The press was a drag: the button under the pointer must not also jump.
+          swallowClick.current = true
+          setDrag(null)
+          land(snap(fracOf(e.clientX)))
+        }}
+        onPointerCancel={() => {
+          press.current = null
+          setDrag(null)
+        }}
+        onKeyDown={(e) => {
+          if (!onJump) return
+          let k: number | null = null
+          if (e.key === 'ArrowLeft') k = step(-1)
+          else if (e.key === 'ArrowRight') k = step(1)
+          else if (e.key === 'Home') k = parts.findIndex((p) => p.total > 0)
+          else if (e.key === 'End' || e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            setInstant(true)
+            setRest(null)
+            onLive?.()
+            return
+          } else return
+          e.preventDefault()
+          e.stopPropagation()
+          if (k == null || k < 0) return
+          setInstant(true)
+          land(k)
+          buttons.current.get(k)?.focus()
+        }}
+      >
         {parts.map((p, i) => {
           // Counted from the left edge, so the first label sits under the fade (03.1).
           const tall = i % LABEL_EVERY === 0 && i !== n - 1
           const mid = !tall && i % MID_EVERY === 0
           const tone = p.error ? 'err' : p.warn ? 'warn' : null
-          const isLens = i === lens
           const label = `${fmtClock(p.start)} · ${p.total.toLocaleString()} lines${p.error ? ` · ${p.error} errors` : ''}${p.warn ? ` · ${p.warn} warnings` : ''}`
           const tick = (
             <span
@@ -71,15 +180,12 @@ export function StreamHistogram({
                 'absolute left-1/2 z-[1] w-[3px] -translate-x-1/2 rounded-full',
                 loading
                   ? 'top-8 h-2 animate-pulse bg-track'
-                  : isLens
-                    ? 'top-[22px] z-[3] h-7 bg-brand'
-                    : tone || tall || mid
-                      ? tall && !tone
-                        ? 'top-[26px] h-5'
-                        : 'top-[29.5px] h-[13px]'
-                      : 'top-8 h-2',
+                  : tone || tall || mid
+                    ? tall && !tone
+                      ? 'top-[26px] h-5'
+                      : 'top-[29.5px] h-[13px]'
+                    : 'top-8 h-2',
                 !loading &&
-                  !isLens &&
                   (tone === 'err'
                     ? 'bg-err/70'
                     : tone === 'warn'
@@ -102,25 +208,11 @@ export function StreamHistogram({
               {fmtClock(p.start)}
             </span>
           )
-          // The lens: a white card behind the brand tick; "now" + the minute's lines, or the time it landed on.
-          const lensCard = isLens && !loading && (
-            <span
-              aria-hidden
-              data-testid="ruler-lens"
-              className="absolute -top-1.5 left-1/2 z-[2] flex h-[84px] w-[68px] -translate-x-1/2 flex-col items-center justify-between rounded-xl bg-surface pt-1.5 pb-1 shadow-float"
-            >
-              <span className="font-semibold text-brand text-small">{atNow ? 'now' : fmtClock(p.start)}</span>
-              <span className="font-semibold text-foreground text-small tabular-nums">
-                {p.total ? `${p.total.toLocaleString()} lines` : 'quiet'}
-              </span>
-            </span>
-          )
           if (!onJump || !p.total)
             return (
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position minutes
               <span key={i} title={label} className="relative h-full flex-1">
                 {caption}
-                {lensCard}
                 {tick}
               </span>
             )
@@ -129,12 +221,24 @@ export function StreamHistogram({
             <button
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position minutes
               key={i}
+              ref={(el) => {
+                if (el) buttons.current.set(i, el)
+                else buttons.current.delete(i)
+              }}
               type="button"
               title={`${label} · click to jump`}
               aria-label={`${label}. Jump to ${fmtClock(p.start)}`}
               aria-pressed={isSelected}
               data-selected={isSelected || undefined}
-              onClick={() => onJump({ from: p.start, to: p.start + width })}
+              tabIndex={isSelected || (selIdx < 0 && i === n - 1) ? 0 : -1}
+              onClick={() => {
+                if (swallowClick.current) {
+                  swallowClick.current = false
+                  return
+                }
+                setRest(null)
+                onJump({ from: p.start, to: p.start + width })
+              }}
               // The page's own Enter / Space shortcuts must not swallow the button's.
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
@@ -142,12 +246,11 @@ export function StreamHistogram({
               className="group/tick relative h-full flex-1 cursor-pointer outline-none"
             >
               {caption}
-              {lensCard}
-              {/* Hover or focus: a pale ghost lens with the clock time under the pointer. */}
-              {!isLens && (
+              {/* Hover: a pale ghost lens with the clock time under the pointer (state 2). */}
+              {drag == null && i !== lens && (
                 <span
                   aria-hidden
-                  className="absolute -top-1.5 left-1/2 z-[2] hidden h-[84px] w-[68px] -translate-x-1/2 justify-center rounded-xl bg-surface/70 pt-1.5 font-semibold text-muted-foreground text-small group-hover/tick:flex group-focus-visible/tick:flex group-focus-visible/tick:ring-2 group-focus-visible/tick:ring-ring/35"
+                  className="absolute -top-1.5 left-1/2 z-[2] hidden h-[84px] w-[68px] -translate-x-1/2 justify-center rounded-xl bg-surface/70 pt-1.5 font-semibold text-muted-foreground text-small [@media(hover:hover)_and_(pointer:fine)]:group-hover/tick:flex"
                 >
                   {fmtClock(p.start)}
                 </span>
@@ -156,6 +259,43 @@ export function StreamHistogram({
             </button>
           )
         })}
+        {/*
+          The lens. A full-width layer moved with translateX(%), so the percentage is
+          of the band: no measuring, and only transform animates. It follows the
+          pointer 1:1 while dragging, then settles on the minute with a strong
+          ease-out; keyboard moves are instant.
+        */}
+        <span
+          aria-hidden
+          data-testid="ruler-lens"
+          className={cn(
+            'pointer-events-none absolute inset-0 z-[3] transition-transform duration-[220ms] ease-out motion-reduce:transition-none',
+            (drag != null || instant) && 'transition-none',
+          )}
+          style={{ transform: `translateX(${lensAt * 100}%)` }}
+        >
+          <span
+            className={cn(
+              'absolute -top-1.5 left-0 flex h-[84px] w-[68px] -translate-x-1/2 flex-col items-center justify-between rounded-xl bg-surface pt-1.5 pb-1 shadow-float',
+              // Held (state 3): the lens lifts.
+              'transition-[scale,box-shadow] duration-150 ease-out motion-reduce:transition-none',
+              drag != null && 'scale-105 shadow-[0_12px_32px_rgb(17_18_20/16%)] motion-reduce:scale-100',
+            )}
+          >
+            <span className="font-semibold text-brand text-small tabular-nums">
+              {atNow ? 'now' : lensPart ? fmtClock(lensPart.start) : ''}
+            </span>
+            <span className="absolute top-7 h-7 w-[3px] rounded-full bg-brand" />
+            <span
+              className={cn(
+                'font-semibold text-foreground text-small tabular-nums',
+                (loading || drag != null) && 'invisible',
+              )}
+            >
+              {lensPart?.total ? `${lensPart.total.toLocaleString()} lines` : 'quiet'}
+            </span>
+          </span>
+        </span>
         {/* The far left fades out: there is more past. */}
         <span
           aria-hidden

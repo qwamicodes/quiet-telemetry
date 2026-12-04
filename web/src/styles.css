@@ -133,6 +133,10 @@
   --spacing-control-lg: 38px;
   --spacing-row: var(--row-h);
 
+  /* Motion: strong curves; Tailwind's built-in ease-out / ease-in-out are too weak for UI. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
   /* Elevation: tone first, one shadow only for things that float. */
   --shadow-float: var(--soft-shadow-float);
   --shadow-focus: 0 0 0 2px color-mix(in srgb, var(--brand) 35%, transparent);
