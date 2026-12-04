@@ -3,12 +3,13 @@ import { CopyButton } from '@/components/copy-button'
 /** A config snippet: file name, Copy (the real text), and the text as shown (token masked). */
 export function CodeBlock({ file, shown, copy }: { file: string; shown: string; copy: string }) {
   return (
-    <figure className="border bg-code">
-      <figcaption className="flex h-9 items-center justify-between border-b pr-1.5 pl-3 font-mono text-[11px] text-muted-foreground">
+    // soft · key-value list & code block: a pale well at radius 11; the label and Copy sit inside it.
+    <figure className="rounded-lg bg-code p-1.5">
+      <figcaption className="flex h-control-sm items-center justify-between pr-0.5 pl-2.5 text-muted-foreground text-small">
         {file}
-        <CopyButton text={copy} what="Config" variant="ghost" />
+        <CopyButton text={copy} what="Config" />
       </figcaption>
-      <pre className="overflow-x-auto px-3 py-3 font-mono text-[12.5px] leading-5" data-testid="snippet">
+      <pre className="overflow-x-auto px-2.5 pt-1.5 pb-2.5 font-mono text-small leading-5" data-testid="snippet">
         {shown}
       </pre>
     </figure>
