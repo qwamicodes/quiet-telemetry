@@ -1,8 +1,12 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
 afterEach(() => cleanup())
+
+// CI runners render the virtualized stream slower than a laptop; give every
+// findBy / waitFor 5s instead of 1s so slow renders don't fail the run.
+configure({ asyncUtilTimeout: 5000 })
 
 // jsdom gaps that Base UI, cmdk and the virtualizer touch.
 class ResizeObserverStub {

@@ -1405,7 +1405,7 @@ describe('stream row hover → Mute (03.15–03.23)', () => {
     backlog = [httpLine(1, '/api/v1/health')]
     const user = userEvent.setup()
     renderAt('/?source=legivent-api', member)
-    const btn = await screen.findByRole('button', { name: /Only owners can edit muted lines/ }, { timeout: 5000 })
+    const btn = await screen.findByRole('button', { name: /Only owners can edit muted lines/ })
     expect(btn).toHaveAttribute('aria-disabled', 'true')
     await user.click(btn)
     await user.keyboard('j')

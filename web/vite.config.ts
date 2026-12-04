@@ -36,5 +36,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // room for the 5s findBy wait in src/test/setup.ts on slow CI runners
+    testTimeout: 15_000,
   },
 })
