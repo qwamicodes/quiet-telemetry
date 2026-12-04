@@ -2,6 +2,7 @@ import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { useNavigate } from '@tanstack/react-router'
 import {
   BoxIcon,
+  CheckIcon,
   ChevronDownIcon,
   CopyIcon,
   ExternalLinkIcon,
@@ -144,8 +145,9 @@ export function RowToolbar({
     e.stopPropagation()
     f()
   }
+  // log table · current, row actions (03.15): a white 30px bar at radius 10 on a soft shadow.
   const btn =
-    'flex h-6 items-center gap-1 border bg-popover px-1.5 font-sans text-foreground text-xs outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3.5'
+    'flex h-6 items-center gap-1 rounded-sm px-2 font-medium font-sans text-foreground text-small outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35 [&_svg]:size-3.5'
   return (
     <span
       className={cn(
@@ -158,12 +160,16 @@ export function RowToolbar({
           aria-hidden
           data-testid="row-key-hint"
           // 03.18: a light tooltip, sans, bold keys, shown 600ms after focus lands.
-          className="absolute -top-6 right-0 hidden animate-in whitespace-nowrap bg-foreground px-2 py-0.5 font-sans text-[11px] text-background shadow-sm fade-in-0 [animation-delay:600ms] [animation-fill-mode:both] md:block"
+          className="absolute -top-7 right-0 hidden animate-in whitespace-nowrap rounded-md bg-foreground px-2.5 py-1 font-sans text-[11px] text-background shadow-float fade-in-0 [animation-delay:600ms] [animation-fill-mode:both] md:block"
         >
           <b>M</b> mute · <b>⇧M</b> options · <b>C</b> copy · <b>↵</b> open flow
         </span>
       )}
-      <span role="toolbar" aria-label="Row actions" className="pointer-events-auto flex gap-1">
+      <span
+        role="toolbar"
+        aria-label="Row actions"
+        className="pointer-events-auto flex h-chip items-center gap-0.5 rounded-row bg-popover p-[3px] shadow-[0_4px_14px_rgb(17_18_20/10%)]"
+      >
         {ctx && (
           <span className="flex">
             {/* 03.15: a styled tooltip, the rule in bold, its scope muted, then M. */}
@@ -242,7 +248,7 @@ export function MutedTag({ rule }: { rule: MuteRule }) {
   return (
     <span
       data-testid="muted-tag"
-      className="ml-1 inline-flex min-w-0 shrink items-center gap-1 truncate border border-dashed px-1 font-mono text-[10px] text-muted-foreground"
+      className="ml-1 inline-flex min-w-0 shrink items-center gap-1 truncate rounded-full bg-canvas px-1.5 font-mono text-[10px] text-muted-foreground dark:bg-sunken"
     >
       <EyeOffIcon className="size-2.5 shrink-0" aria-hidden />
       muted
@@ -491,7 +497,7 @@ function ScopeMenu({ line, api, onClose }: { line: LogLine; api: RowMuteApi; onC
     // biome-ignore lint/a11y/noStaticElementInteractions: the menu's own keys (↑↓ 1 2 3 tab ↵)
     <div onKeyDown={onKey} className="flex flex-col outline-none" data-testid="mute-menu">
       <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5 font-mono text-[11px] text-muted-foreground">
-        <span className="uppercase tracking-[0.06em]">Mute</span>
+        <span className="font-medium font-sans text-xs">Mute</span>
         <span>{api.canGlobal ? 'Tab switches scope' : 'adds a muted-lines rule'}</span>
       </div>
       <div className="px-2 pb-2">
@@ -516,7 +522,7 @@ function ScopeMenu({ line, api, onClose }: { line: LogLine; api: RowMuteApi; onC
       <div
         role="menu"
         aria-label={`Mute on ${scope === 'global' ? 'all sources' : line.source}`}
-        className="flex flex-col border-b px-1 pb-1"
+        className="flex flex-col gap-0.5 px-1 pb-1"
       >
         {options.map((o, i) => (
           <OptionRow
@@ -532,9 +538,13 @@ function ScopeMenu({ line, api, onClose }: { line: LogLine; api: RowMuteApi; onC
           />
         ))}
       </div>
-      <section aria-label="Will hide" aria-live="polite" className="flex flex-col gap-1.5 border-b px-3 py-2.5">
+      <section
+        aria-label="Will hide"
+        aria-live="polite"
+        className="mx-2 mb-2 flex flex-col gap-1.5 rounded-lg bg-canvas px-3 py-2.5 dark:bg-sunken"
+      >
         <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
-          <span className="uppercase tracking-[0.06em]">Will hide</span>
+          <span className="font-medium font-sans text-xs">Will hide</span>
           <span>live preview</span>
         </div>
         {chosen.disabled ? (
@@ -581,16 +591,15 @@ function ScopeMenu({ line, api, onClose }: { line: LogLine; api: RowMuteApi; onC
         )}
       </section>
       <div className="flex items-center gap-2 px-3 py-2">
-        <span className="flex min-w-0 items-center gap-1 overflow-hidden font-mono text-[11px] text-muted-foreground">
+        {/* 03.20: ↑ ↓ choose · tab scope; Esc still closes, it just isn't spelled out. */}
+        <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-[11px] text-muted-foreground">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd> choose
           {api.canGlobal && (
             <>
-              {' '}
-              <Kbd>tab</Kbd> scope
+              <Kbd className="ml-1.5">tab</Kbd> scope
             </>
-          )}{' '}
-          <Kbd>esc</Kbd> close
+          )}
         </span>
         <span className="flex-1" />
         <Button size="sm" variant="ghost" className="shrink-0" onClick={onClose}>
@@ -640,13 +649,18 @@ function OptionRow({
       }}
       title={option.disabled}
       className={cn(
-        'grid grid-cols-[16px_minmax(0,1fr)_auto_18px] items-start gap-2.5 px-2 py-2 text-left outline-none hover:bg-muted/60 focus-visible:bg-muted',
-        on && 'bg-muted',
+        'grid grid-cols-[16px_minmax(0,1fr)_auto_18px] items-start gap-2.5 rounded-md px-2 py-2 text-left outline-none hover:bg-hover focus-visible:bg-hover',
+        on && 'bg-hover',
         option.disabled && 'cursor-not-allowed opacity-45',
       )}
     >
-      <span className={cn('mt-0.5 flex size-3.5 items-center justify-center border', on && 'border-foreground')}>
-        {on && <span className="size-2 bg-foreground" />}
+      <span
+        className={cn(
+          'mt-0.5 flex size-3.5 items-center justify-center rounded-[4px]',
+          on ? 'bg-foreground text-background' : 'bg-track',
+        )}
+      >
+        {on && <CheckIcon className="size-2.5" strokeWidth={3} />}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm">{option.label}</span>
@@ -750,23 +764,13 @@ export function useRowMute(): RowMuteApi {
             : ''
         toast.success(`Muted ${ruleTarget(res.rule)} ${global ? 'everywhere' : `on ${l.source}`}`, {
           icon: <EyeOffIcon />,
-          description: (
-            <span className="flex flex-col gap-1">
-              <span className="font-mono text-[11px]">
-                {count}
-                {global ? 'global rule' : 'rule'} {ruleText(res.rule)}
-              </span>
-              <button
-                type="button"
-                className="inline-flex w-fit items-center gap-1 underline"
-                onClick={() => (global ? openGlobal() : openSource(l.source))}
-              >
-                {global ? 'Global rules' : 'Edit rules'} <ExternalLinkIcon className="size-3" />
-              </button>
-            </span>
-          ),
+          description: `${count}${global ? 'global rule' : 'rule'} ${ruleText(res.rule)}`,
           duration: UNDO_MS,
           button: { title: 'Undo ⌘Z', onClick: undo },
+          link: {
+            title: global ? 'Global rules' : 'Edit rules',
+            onClick: () => (global ? openGlobal() : openSource(l.source)),
+          },
         })
         offer(undo)
       } catch (e) {

@@ -132,7 +132,8 @@ export function TopBar({
   onExport?: () => void
 }) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b px-6">
+    // soft · stream header: no rule under the top bar; the title sits on the canvas.
+    <header className="flex h-[57px] shrink-0 items-center gap-3 px-6 pt-5 pb-1">
       <SidebarToggle />
       <SourcePicker
         source={source}
@@ -141,10 +142,12 @@ export function TopBar({
         onOpenChange={onPickerOpen}
       />
       {source && (
-        <span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{source.kind}</span>
+        <span className="flex h-5 items-center rounded-full bg-track px-[7px] font-medium font-mono text-muted-foreground text-small">
+          {source.kind}
+        </span>
       )}
       {stitchedBy !== undefined && (
-        <span className="font-mono text-muted-foreground text-xs">
+        <span className="text-muted-foreground text-ui">
           · {stitchedBy ? `correlated by ${stitchedBy}` : 'no flow id found'}
         </span>
       )}

@@ -15,7 +15,7 @@ export function CopyButton({
   label?: string
   /** For the toast: `Token copied`. */
   what?: string
-  variant?: 'outline' | 'ghost' | 'default'
+  variant?: 'outline' | 'secondary' | 'ghost' | 'default'
   /** Just the icon; the label stays as the accessible name. */
   iconOnly?: boolean
 }) {

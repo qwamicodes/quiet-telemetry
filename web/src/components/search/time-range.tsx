@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { CheckIcon, ChevronDownIcon, ClockIcon } from 'lucide-react'
 import { useState } from 'react'
+import { Skeleton } from 'skullet/react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Bucket, HistoryTimeline } from '@/gen'
@@ -82,6 +83,35 @@ export function WindowBrush({
         <span>now</span>
       </figcaption>
     </figure>
+  )
+}
+
+/** Sample bar heights (%) for the brush's skeleton: a quiet night, a busy afternoon. */
+const SAMPLE_BARS = Array.from({ length: BARS }, (_, i) => 20 + Math.round(60 * Math.sin((i / BARS) * Math.PI) ** 2))
+
+/**
+ * While the window's histogram loads (P4.3): the brush's own layout from sample
+ * bars, measured into skeleton bars (divs: skullet reads an empty span as a line of
+ * text). No handlers or test ids: nothing to pick yet.
+ */
+function BrushSkeleton() {
+  return (
+    <Skeleton loading>
+      <figure className="flex flex-col gap-1">
+        <div className="flex h-9 items-end gap-px">
+          {SAMPLE_BARS.map((h, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position buckets
+            <div key={i} className="flex h-full flex-1 items-end">
+              <div className="w-full" style={{ height: `${h}%` }} />
+            </div>
+          ))}
+        </div>
+        <figcaption className="flex justify-between font-mono text-[11px]">
+          <span>yesterday 12:00</span>
+          <span>now</span>
+        </figcaption>
+      </figure>
+    </Skeleton>
   )
 }
 
@@ -303,7 +333,7 @@ export function TimeRange({
               }}
             />
           ) : (
-            <div className="h-[52px] animate-pulse bg-muted/40" />
+            <BrushSkeleton />
           )}
         </div>
         <div className="border-t p-3">

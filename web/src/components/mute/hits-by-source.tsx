@@ -28,7 +28,7 @@ export function HitsBySource({ hits, off }: { hits: Record<string, number>; off:
   return (
     <>
       <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-        <span className="uppercase tracking-[0.06em]">Hits by source · 24h</span>
+        <span>Hits by source · 24h</span>
         <span>{names.length} sources</span>
       </div>
       <ul className="flex flex-col divide-y border-y" aria-label="Hits by source">

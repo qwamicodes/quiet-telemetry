@@ -58,25 +58,23 @@ export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         <DialogHeader className="flex-row items-center justify-between pr-8">
           <DialogTitle className="text-base">Keyboard shortcuts</DialogTitle>
           <DialogDescription className="flex items-center gap-1.5 text-xs">
-            press <Kbd className="border bg-transparent font-mono">?</Kbd> anytime
+            press <Kbd className="font-mono">?</Kbd> anytime
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-3 gap-6">
           {GROUPS.map((g) => (
             <section key={g.title} aria-label={g.title}>
-              <h3 className="pb-2 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-                {g.title}
-              </h3>
+              <h3 className="pb-2 font-medium text-muted-foreground text-xs">{g.title}</h3>
               <ul>
                 {g.rows.map(([label, keys]) => (
                   <li
                     key={label}
-                    className="flex min-h-8 items-center justify-between gap-3 border-border/60 border-b py-1 text-[13px] leading-tight"
+                    className="flex min-h-8 items-center justify-between gap-3 py-1 text-[13px] leading-tight"
                   >
                     <span className="min-w-0 text-muted-foreground">{label}</span>
                     <span className="flex shrink-0 gap-1">
                       {keys.map((k) => (
-                        <Kbd key={k} className="border bg-transparent font-mono">
+                        <Kbd key={k} className="font-mono">
                           {k}
                         </Kbd>
                       ))}

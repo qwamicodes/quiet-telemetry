@@ -208,10 +208,9 @@ export function SidebarResizeHandle() {
         />
         <span
           aria-hidden
-          className="absolute top-[calc(50%-16px)] -left-px flex h-8 w-2 items-center justify-center gap-0.5 border border-brand bg-sidebar opacity-0 transition-opacity duration-75 group-hover/handle:opacity-100 group-hover/handle:delay-150 group-focus-visible/handle:opacity-100 group-focus-visible/handle:shadow-[0_0_0_2px_color-mix(in_oklab,var(--ring)_35%,transparent)] group-data-dragging/handle:opacity-100 group-data-dragging/handle:delay-0"
+          className="absolute top-[calc(50%-14px)] -left-px flex h-7 w-2 items-center justify-center rounded-full bg-brand opacity-0 transition-opacity duration-75 group-hover/handle:opacity-100 group-hover/handle:delay-150 group-focus-visible/handle:opacity-100 group-focus-visible/handle:shadow-[0_0_0_2px_color-mix(in_oklab,var(--ring)_35%,transparent)] group-data-dragging/handle:opacity-100 group-data-dragging/handle:delay-0"
         >
-          <span className="h-3.5 w-px bg-brand" />
-          <span className="h-3.5 w-px bg-brand" />
+          <span className="h-3 w-px rounded-full bg-brand-foreground/70" />
         </span>
       </div>
       {typeof document !== 'undefined' &&
@@ -221,7 +220,7 @@ export function SidebarResizeHandle() {
               ref={tipRef}
               hidden
               data-testid="sidebar-resize-tip"
-              className="pointer-events-none fixed top-0 left-0 z-[60] flex h-[26px] items-center gap-2 bg-foreground px-2 font-mono text-background shadow-[0_8px_24px_rgba(0,0,0,0.45)] [&[hidden]]:hidden"
+              className="pointer-events-none fixed top-0 left-0 z-[60] flex h-[26px] items-center gap-2 rounded-md bg-foreground px-2.5 font-mono text-background shadow-float [&[hidden]]:hidden"
             >
               <span className="font-semibold text-xs" />
               <span className="text-[11px] opacity-70" />
@@ -238,7 +237,7 @@ export function SidebarResizeHandle() {
               />
               <div className="absolute inset-y-0 left-0 w-[3px] bg-brand" />
               <div className="absolute inset-y-0 w-px border-foreground border-l border-dashed opacity-60" />
-              <div className="absolute left-3 flex w-44 flex-col gap-1.5 border border-brand bg-popover p-2.5 text-popover-foreground">
+              <div className="absolute left-3 flex w-44 flex-col gap-1.5 rounded-xl bg-popover p-3 text-popover-foreground shadow-float">
                 <span className="flex items-center gap-1.5 font-semibold text-xs">
                   <PanelLeftIcon className="size-3.5 text-brand" />
                   Release to hide
@@ -278,7 +277,7 @@ export function SidebarToggle({ floating = false, className }: { floating?: bool
             aria-controls={SIDEBAR_ID}
             onClick={() => setHidden(false)}
             className={cn(
-              'hidden size-7 shrink-0 items-center justify-center border border-border bg-background text-foreground outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 md:flex [&_svg]:size-3.5',
+              'hidden size-7 shrink-0 items-center justify-center rounded-lg bg-surface text-foreground outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35 md:flex dark:bg-sunken dark:hover:bg-track [&_svg]:size-3.5',
               className,
             )}
           />

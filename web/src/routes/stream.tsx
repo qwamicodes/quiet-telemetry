@@ -24,6 +24,7 @@ import { chipOf, isOn, type LevelChip, levelsFromParam, levelsToParam, toggleChi
 import { ruleText, useMuted } from '@/lib/mute'
 import { joinQuery, splitQuery } from '@/lib/query'
 import { rowParts } from '@/lib/row'
+import { type RulerWant, useRulerHistory } from '@/lib/ruler-api'
 import { useSessionLost } from '@/lib/session'
 import { useSettings } from '@/lib/settings-api'
 import { useStreamStats } from '@/lib/stream-api'
@@ -280,8 +281,8 @@ export function StreamPage() {
     onCopy: (l) =>
       copyText(
         l.fields ? JSON.stringify(l.fields, null, 2) : JSON.stringify({ raw: l.raw }),
-        'Copied line as JSON',
-        `${l.display_id?.value ?? `line ${l.id}`} · ${new TextEncoder().encode(l.raw).length} bytes`,
+        'Line copied as JSON',
+        `${l.fields ? `${Object.keys(l.fields).length} fields · ` : ''}1 line`,
       ),
     onFilter: addChip,
   }
@@ -327,6 +328,15 @@ export function StreamPage() {
     () => (snap ? withLive(snap.histogram, snap.hist_since, snap.hist_width, snap.until, liveAfter) : []),
     [snap, liveAfter],
   )
+  // The ruler past the last hour: the searchable window, fetched as it's zoomed or panned there.
+  const [rulerWant, setRulerWant] = useState<RulerWant | null>(null)
+  const rulerHistory = useRulerHistory({
+    source,
+    q: search.q,
+    reach: snap?.since ?? 0,
+    edge: snap ? snap.hist_since + snap.histogram.length * snap.hist_width : 0,
+    want: snap ? rulerWant : null,
+  })
 
   // 01.5: the session ended; the stream holds what it has until sign-in.
   const expired = useSessionLost()
@@ -376,11 +386,17 @@ export function StreamPage() {
         setExpandedId(null)
       }
     },
+    // Esc closes an open row and leaves focus on it; a second Esc clears the selection (03.5).
     escape: () => {
-      setSelectedId(null)
-      setExpandedId(null)
+      if (expandedId != null) setExpandedId(null)
+      else setSelectedId(null)
     },
-    enter: () => selected && openFlow(selected),
+    // Enter opens the row under the cursor; Enter again opens its flow (03.5).
+    enter: () => {
+      if (!selected) return
+      if (expandedId !== selected.id) setExpandedId(selected.id)
+      else openFlow(selected)
+    },
     // M mute (default option, this source) · ⇧M the menu · C copy (03.19).
     m: (e) => {
       if (!selected) return
@@ -444,9 +460,13 @@ export function StreamPage() {
   // jump: history rows, the marked bar and the tint.
   useEffect(() => {
     if (!follow) return
+    // A jump still loading must not land after this.
+    jumpSeq.current++
+    jumpAbort.current?.abort()
     setHistory(null)
     setJump(null)
     setFlash(null)
+    setViewMin(null)
   }, [follow])
   // Filters changed: history fetched for the old ones no longer applies.
   const [jumpFilters, setJumpFilters] = useState(filterKey)
@@ -455,6 +475,21 @@ export function StreamPage() {
     setJump(null)
     setFlash(null)
   }
+  // Ruler ↔ table: dragging the lens scrolls the table; scrolling the paused table moves the lens.
+  const [scrub, setScrub] = useState<Span | null>(null)
+  const [viewMin, setViewMin] = useState<number | null>(null)
+  const onScrub = (span: Span | null) => {
+    if (span) setFollow(false)
+    // The lens is driven by the drag now; the table reports again once it lands.
+    setViewMin(null)
+    setScrub(span)
+  }
+  const onViewTs = (ts: number) => {
+    const since = snap?.hist_since
+    const w = snap?.hist_width ?? 60_000
+    const m = since != null ? since + Math.floor((ts - since) / w) * w : Math.floor(ts / w) * w
+    setViewMin((prev) => (prev === m ? prev : m))
+  }
   const jumpSeq = useRef(0)
   const jumpAbort = useRef<AbortController | null>(null)
   useEffect(() => () => jumpAbort.current?.abort(), [])
@@ -462,6 +497,8 @@ export function StreamPage() {
   const jumpTo = (span: Span) => {
     if (!source) return
     const n = ++jumpSeq.current
+    // A new jump owns the lens until the table is scrolled again.
+    setViewMin(null)
     setFollow(false)
     setSelectedId(null)
     setExpandedId(null)
@@ -578,25 +615,18 @@ export function StreamPage() {
         levels={levels}
         loading={!snap}
         dim={offline || conn.down}
+        lastLine={newest}
         selected={jump?.span.from ?? null}
         onJump={source ? jumpTo : undefined}
+        onLive={() => setFollow(true)}
+        onScrub={source ? onScrub : undefined}
+        viewing={follow ? null : viewMin}
+        reach={snap?.since}
+        history={source ? rulerHistory : undefined}
+        onWant={setRulerWant}
       />
-      {spike && (
-        <ErrorRateBanner
-          share={spike.share}
-          usual={spike.usual}
-          top={spike.top}
-          onErrorsOnly={() => setLevels(['error'])}
-          onGroup={() =>
-            go({
-              to: '/search',
-              search: { q: 'level:error', source: source ?? undefined, range: '15m', view: 'flows' },
-            })
-          }
-        />
-      )}
       <MuteMenu api={rowMute} />
-      <div className="flex min-h-0 flex-1 gap-3 px-5 pb-5">
+      <div className="flex min-h-0 flex-1 gap-3 px-3">
         <MuteContext.Provider value={muteCtx}>
           <LogTable
             lines={shown}
@@ -610,14 +640,18 @@ export function StreamPage() {
             wrap={wrap}
             loading={live === 'connecting' || pending}
             refreshing={stale}
-            dim={offline || conn.down}
+            // 03.7: a lost source keeps its rows readable; only an unreachable server dims them.
+            dim={conn.down}
             actions={actions}
             onUnseen={onUnseen}
             jump={readyJump}
+            scrub={scrub}
+            onViewTs={onViewTs}
             flash={flash}
             banner={
               filtered && countsFresh && matched != null && matched > 0 ? (
-                <div className="flex h-8 shrink-0 items-center gap-2 border-b px-3 font-mono text-muted-foreground text-xs">
+                // log table · current, filtered state (03.3): a brand-tint bar at radius 10 above the rows.
+                <div className="mb-0.5 flex h-9 shrink-0 items-center gap-2 rounded-row bg-brand-tint px-3.5 text-muted-foreground text-small">
                   <span className="flex-1 truncate">
                     <span className="text-foreground">{matched.toLocaleString()}</span> of {total.toLocaleString()}{' '}
                     lines match · still streaming, matches appear live
@@ -627,6 +661,20 @@ export function StreamPage() {
                     Clear filters
                   </Button>
                 </div>
+              ) : spike ? (
+                // 03.4: the error spike sits inside the sheet, under the column titles.
+                <ErrorRateBanner
+                  share={spike.share}
+                  usual={spike.usual}
+                  top={spike.top}
+                  onErrorsOnly={() => setLevels(['error'])}
+                  onGroup={() =>
+                    go({
+                      to: '/search',
+                      search: { q: 'level:error', source: source ?? undefined, range: '15m', view: 'flows' },
+                    })
+                  }
+                />
               ) : undefined
             }
             footer={
@@ -719,7 +767,7 @@ export function StreamPage() {
             <>
               <div className="flex min-h-7 items-center gap-3 border-border/60 border-b py-1">
                 <span className="w-24 shrink-0 font-mono text-muted-foreground text-xs">source</span>
-                <span className="border px-1.5 font-mono text-xs">{sourceName}</span>
+                <span className="rounded-sm bg-secondary px-1.5 font-mono text-xs">{sourceName}</span>
                 <span className="font-mono text-muted-foreground text-xs">{info?.kind}</span>
               </div>
               <div className="flex min-h-7 flex-wrap items-center gap-1.5 border-border/60 border-b py-1">
@@ -769,11 +817,11 @@ function NoMatches({
     .join(' and ')
   return (
     <div className="flex w-full max-w-lg flex-col items-center gap-4">
-      <div className="flex w-full flex-col items-center gap-3 border border-dashed p-8 text-center">
-        <span className="border p-1.5">
+      <div className="flex w-full flex-col items-center gap-3 p-8 text-center">
+        <span className="flex size-9 items-center justify-center rounded-lg bg-canvas dark:bg-sunken">
           <FilterIcon className="size-4 text-muted-foreground" />
         </span>
-        <h2 className="font-medium">No lines match</h2>
+        <h2 className="font-semibold">No lines match</h2>
         <p className="text-muted-foreground">
           Nothing in {source} has {what || 'these filters'} in the last {window}. New matches will appear here live.
         </p>
@@ -786,7 +834,7 @@ function NoMatches({
         <p className="flex flex-wrap items-center justify-center gap-1.5 font-mono text-muted-foreground text-xs">
           Try:
           {chips.map((c) => (
-            <span key={c} className="flex items-center bg-secondary">
+            <span key={c} className="flex items-center">
               <FilterChip chip={c} onRemove={() => onRemove(c)} />
             </span>
           ))}
@@ -819,11 +867,11 @@ function QuietState({
   onShow: () => void
 }) {
   return (
-    <div className="flex w-full max-w-lg flex-col items-center gap-3 border border-dashed p-8 text-center">
-      <span className="border p-1.5">
+    <div className="flex w-full max-w-lg flex-col items-center gap-3 p-8 text-center">
+      <span className="flex size-9 items-center justify-center rounded-lg bg-canvas dark:bg-sunken">
         <ClockIcon className="size-4 text-muted-foreground" />
       </span>
-      <h2 className="font-medium">{name} is quiet</h2>
+      <h2 className="font-semibold">{name} is quiet</h2>
       <p className="text-muted-foreground">
         No lines in the last 5 min. The connection is healthy, so new lines will stream in the moment they are written.
       </p>

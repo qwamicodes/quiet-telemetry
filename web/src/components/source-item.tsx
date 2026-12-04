@@ -57,7 +57,7 @@ export function SourceItem({
             className={cn(
               // soft · source list item: on the grey canvas, radius 9; the selected source lifts onto a
               // white pill (500). No rail, no border. Nested under a group: one line, 28px, indented 28.
-              nested ? 'h-control-sm pr-3 pl-7' : 'h-9 px-3',
+              nested ? 'h-control-sm pr-3 pl-7' : 'h-control-sm px-3',
               'group relative flex items-center gap-2.5 rounded-md text-ink-2 text-left outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring/35',
               active && 'bg-surface font-medium text-foreground hover:bg-surface',
             )}
@@ -65,7 +65,7 @@ export function SourceItem({
         }
       >
         <StatusDot status={status} />
-        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
           <span className="flex min-w-0 items-baseline gap-1">
             <span ref={nameRef} className="truncate text-body">
               {label}
@@ -80,7 +80,7 @@ export function SourceItem({
             )}
           </span>
           {!nested && (
-            <span className="truncate font-mono font-normal text-[11px] text-muted-foreground">
+            <span className="shrink-0 truncate font-mono font-normal text-[11px] text-faint">
               {kindLabel(source.kind)}
             </span>
           )}

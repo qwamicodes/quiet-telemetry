@@ -17,6 +17,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { Fragment, type ReactNode, useRef, useState } from 'react'
+import { Skeleton, SkeletonBox } from 'skullet/react'
 import { SourceGroupHeader } from '@/components/source-group-header'
 import {
   CustomGroupMenu,
@@ -45,7 +46,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import type { CustomGroup, Rejection, SourceInfo, StreamStats } from '@/gen'
 import { useHealth, useSources } from '@/lib/api'
 import { isOwner, useMe } from '@/lib/auth-api'
@@ -137,14 +137,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: string
 
 type Filter = 'all' | 'live' | 'idle' | 'erroring'
 
-function SourceRow({
-  s,
-  rate,
-  nested = false,
-  hidden = false,
-  rejected = false,
-  menu,
-}: {
+type SourceRowProps = {
   s: SourceInfo
   rate: number | undefined
   /** Ingest requests for it were refused in the last 15 minutes. */
@@ -154,8 +147,26 @@ function SourceRow({
   hidden?: boolean
   /** The row's ⋯ menu (06.11). */
   menu: ReactNode
-}) {
-  const { stats, errors, highErrors, erroring, idKey, stopped } = useSourceStats(s.name, rejected)
+}
+
+function SourceRow(props: SourceRowProps) {
+  return <SourceRowView {...props} {...useSourceStats(props.s.name, props.rejected ?? false)} />
+}
+
+/** One source's row, from its stats (the skeleton draws it from sample ones). */
+function SourceRowView({
+  s,
+  rate,
+  nested = false,
+  hidden = false,
+  menu,
+  stats,
+  errors,
+  highErrors,
+  erroring,
+  idKey,
+  stopped,
+}: SourceRowProps & ReturnType<typeof useSourceStats>) {
   const live = isRecent(s.last_ts)
   return (
     <tr
@@ -184,7 +195,7 @@ function SourceRow({
       </td>
       <td className="max-md:hidden">
         <span className="flex items-center gap-2 font-mono text-xs tabular-nums">
-          {stats ? <Sparkline buckets={stats.histogram} /> : <span className="h-4 w-24 animate-pulse bg-muted/40" />}
+          {stats ? <Sparkline buckets={stats.histogram} /> : <SkeletonBox width={96} height={16} />}
           <span className={cn(stopped && 'text-status-err', !live && !stopped && 'text-muted-foreground')}>
             {live || stopped ? fmtRate(rate) : 'off'}
           </span>
@@ -212,6 +223,68 @@ function SourceRow({
 }
 
 const fmtPct = (v: number) => (v === 0 ? '0%' : v < 0.1 ? `${(v * 100).toFixed(1)}%` : `${Math.round(v * 100)}%`)
+
+/** The sources table's column titles. */
+function SourcesHead({ retentionMs }: { retentionMs: number | undefined }) {
+  return (
+    <thead className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+      <tr className="h-9 border-b">
+        <th className="px-4 font-normal">Source</th>
+        <th className="font-normal max-md:hidden">Type</th>
+        <th className="font-normal max-md:hidden">Rate · 1h</th>
+        <th className="font-normal">Last line</th>
+        <th className="font-normal max-md:hidden">Lines {fmtWindow(retentionMs ?? 86_400_000)}</th>
+        <th className="font-normal max-md:hidden">Correlation</th>
+        <th className="font-normal">Log errors</th>
+        <th className="w-10 font-normal">
+          <span className="sr-only">Actions</span>
+        </th>
+      </tr>
+    </thead>
+  )
+}
+
+const SAMPLE_SOURCES: SourceInfo[] = ['sample-api', 'sample-worker-queue', 'sample-web'].map((name, i) => ({
+  name,
+  kind: i === 1 ? 'docker' : 'http',
+  display_name: null,
+  hidden: false,
+  paused: false,
+  containers: [],
+  group: null,
+  group_kind: null,
+  lines: 12_400,
+  last_ts: null,
+}))
+
+/** While the sources load (P4.3): the table itself, from sample sources, measured into bars. */
+function SourcesSkeleton({ retentionMs }: { retentionMs: number | undefined }) {
+  return (
+    <div data-testid="sources-loading">
+      <Skeleton loading>
+        <table className="w-full border text-left">
+          <SourcesHead retentionMs={retentionMs} />
+          <tbody>
+            {SAMPLE_SOURCES.map((s) => (
+              <SourceRowView
+                key={s.name}
+                s={s}
+                rate={1.2}
+                menu={<span className="inline-block size-7" />}
+                stats={undefined}
+                errors={0.012}
+                highErrors={false}
+                erroring={false}
+                stopped={false}
+                idKey="request_id"
+              />
+            ))}
+          </tbody>
+        </table>
+      </Skeleton>
+    </div>
+  )
+}
 
 /** `/sources` — everything that sends lines: receiver kind, rate, last line. */
 export function SourcesPage() {
@@ -477,11 +550,7 @@ export function SourcesPage() {
       {failing && <IngestFailureBanner source={failing} why={failingWhy} />}
 
       {sourcesQ.isPending ? (
-        <div className="flex flex-col gap-2" data-testid="sources-loading">
-          <Skeleton className="h-9" />
-          <Skeleton className="h-11" />
-          <Skeleton className="h-11" />
-        </div>
+        <SourcesSkeleton retentionMs={health?.retention_ms} />
       ) : all.length === 0 ? (
         <div className="flex flex-col items-start gap-3 border border-dashed p-6">
           <p className="font-medium">Nothing connected yet</p>
@@ -492,20 +561,7 @@ export function SourcesPage() {
         </div>
       ) : (
         <table className="w-full border text-left">
-          <thead className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-            <tr className="h-9 border-b">
-              <th className="px-4 font-normal">Source</th>
-              <th className="font-normal max-md:hidden">Type</th>
-              <th className="font-normal max-md:hidden">Rate · 1h</th>
-              <th className="font-normal">Last line</th>
-              <th className="font-normal max-md:hidden">Lines {fmtWindow(health?.retention_ms ?? 86_400_000)}</th>
-              <th className="font-normal max-md:hidden">Correlation</th>
-              <th className="font-normal">Log errors</th>
-              <th className="w-10 font-normal">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
+          <SourcesHead retentionMs={health?.retention_ms} />
           <tbody>
             {groups.map((g) => {
               const collapsed = g.stack ? isCollapsed(g.key) : false

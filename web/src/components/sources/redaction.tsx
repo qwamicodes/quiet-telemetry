@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { LockIcon, PlusIcon, XIcon } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { Skeleton } from 'skullet/react'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import type { PiiKind, RedactionPreview, SourceSettings } from '@/gen'
 import { fetchJson } from '@/lib/api'
+import { SAMPLE_EVENT } from '@/lib/samples'
 import { piiKind } from '@/lib/settings-api'
 import { cn } from '@/lib/utils'
 
@@ -276,6 +277,9 @@ export function useRedactionPreview(name: string, policy: Policy, enabled = true
 const preservedLine = (kinds: PiiKind[]) =>
   kinds.length === 2 ? 'email and phone preserved' : kinds.length === 1 ? `${kinds[0]} preserved` : 'nothing preserved'
 
+/** Stands in for the preview while the policy first runs: the skeleton takes its shape. */
+const SAMPLE_PREVIEW: RedactionPreview = { event: SAMPLE_EVENT, removed: 4, preserved: [] }
+
 /** 06.5 left: the sanitized sample event. */
 export function SanitizedSample({ preview }: { preview?: RedactionPreview }) {
   return (
@@ -291,16 +295,16 @@ export function SanitizedSample({ preview }: { preview?: RedactionPreview }) {
           'Running the policy over the sample…'
         )}
       </p>
-      {preview ? (
-        <pre
-          data-testid="sanitized-sample"
-          className="overflow-x-auto border bg-code px-3 py-3 font-mono text-xs leading-5 whitespace-pre-wrap"
-        >
-          {compactJson(preview.event)}
-        </pre>
-      ) : (
-        <Skeleton className="h-96" />
-      )}
+      <Skeleton data={preview} sample={SAMPLE_PREVIEW}>
+        {(p) => (
+          <pre
+            data-testid="sanitized-sample"
+            className="overflow-x-auto border bg-code px-3 py-3 font-mono text-xs leading-5 whitespace-pre-wrap"
+          >
+            {compactJson(p.event)}
+          </pre>
+        )}
+      </Skeleton>
     </Card>
   )
 }
