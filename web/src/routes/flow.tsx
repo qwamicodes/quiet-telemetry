@@ -11,6 +11,7 @@ import {
   SearchIcon,
 } from 'lucide-react'
 import { type CSSProperties, useMemo, useState } from 'react'
+import { Skeleton } from 'skullet/react'
 import { DiagramIcon } from '@/components/diagram/diagram-icon'
 import { ExportDialog } from '@/components/export-dialog'
 import { type DiagramMode, FieldCard, plainRead } from '@/components/field-card'
@@ -25,7 +26,6 @@ import { INSPECTOR, INSPECTOR_SINGLE, PanelResize, usePanelWidth } from '@/compo
 import { fmtD, fmtDYT } from '@/components/settings/storage/ui'
 import { SidebarToggle } from '@/components/sidebar-resize'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import type { Flow, FlowHistory, FlowNotFound, LogLine, RetainedFlow } from '@/gen'
 import { activityCounts, buildActivity, JOB_EVIDENCE, type JobRow, jobBadge } from '@/lib/activity'
 import { fetchJson, useHealth, useSources } from '@/lib/api'
@@ -34,6 +34,7 @@ import { flowTone, fmtDuration, statusLabel } from '@/lib/flow'
 import { type FlowTarget, useFlow } from '@/lib/flow-api'
 import { fmtBytes, fmtClock, fmtTime, fmtWindow } from '@/lib/format'
 import { fmtDays, useHistorySearch } from '@/lib/history-search'
+import { SAMPLE_FLOW_LINES } from '@/lib/samples'
 import { searchResponse } from '@/lib/schemas'
 import { searchBounds, searchSearch } from '@/lib/search-params'
 import { toast } from '@/lib/toast'
@@ -116,6 +117,52 @@ function Crumbs({
   )
 }
 
+const SAMPLE_OPENED = SAMPLE_FLOW_LINES[0].display_id
+
+/**
+ * While the flow loads (P4.3): the flow page itself (title, activity list and
+ * inspector card) from a sample flow, measured into bars by skullet.
+ */
+function FlowSkeleton({ label, back }: { label: string; back?: string }) {
+  const [cardW] = usePanelWidth(INSPECTOR)
+  const mobile = useIsMobile()
+  const none = () => {}
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 pb-4">
+      <Crumbs value={label} back={back} />
+      <Skeleton loading>
+        <div className="flex items-center gap-3">
+          <h1 className="truncate font-mono font-semibold text-2xl tracking-tight">POST /api/v1/items</h1>
+          <span className="shrink-0 border px-1.5 py-0.5 font-mono text-[11px]">201</span>
+        </div>
+        <p className="mt-1 mb-4 font-mono text-xs">4 events · 2 sources · 240ms · 12:00:16</p>
+        <div className="flex gap-1" style={{ '--card-w': `${cardW}px` } as CSSProperties}>
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <ActivityList
+              lines={SAMPLE_FLOW_LINES}
+              opened={SAMPLE_OPENED}
+              selected={SAMPLE_FLOW_LINES[0].id}
+              onSelect={none}
+              timing={false}
+              onTiming={none}
+            />
+          </div>
+          {!mobile && (
+            <FieldCard
+              line={SAMPLE_FLOW_LINES[0]}
+              position={{ index: 0, total: SAMPLE_FLOW_LINES.length }}
+              onPrev={none}
+              onNext={none}
+              onClose={none}
+              className="w-[var(--card-w)]"
+            />
+          )}
+        </div>
+      </Skeleton>
+    </div>
+  )
+}
+
 function FlowScreen({
   target,
   selectedLine,
@@ -129,15 +176,7 @@ function FlowScreen({
 }) {
   const res = useFlow(target)
   const label = 'id' in target ? target.id : `line ${target.line}`
-  if (res.isPending)
-    return (
-      <div className="flex flex-1 flex-col gap-3 px-6 pb-4">
-        <Crumbs value={label} back={back} />
-        <Skeleton className="h-8 w-80" />
-        <Skeleton className="h-28" />
-        <Skeleton className="flex-1" />
-      </div>
-    )
+  if (res.isPending) return <FlowSkeleton label={label} back={back} />
   if (res.isError)
     return (
       <div className="flex flex-1 flex-col px-6">

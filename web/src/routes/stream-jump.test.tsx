@@ -1,5 +1,5 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StreamHistogram } from '@/components/stream/stream-histogram'
@@ -184,6 +184,35 @@ describe('StreamHistogram', () => {
     // Only the levels that are on count: with errors only, the info-only bars have nothing to jump to.
     rerender(<StreamHistogram buckets={stats.histogram} since={SINCE} width={M} levels={['error']} onJump={onJump} />)
     expect(screen.getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('zoomed past the hour: quarter-hour ticks from history, asked for and landed on as quarter hours', () => {
+    const Q = 15 * M
+    const reach = SINCE - 23 * 60 * M
+    // A quarter hour two hours back with errors, from search.
+    const old = Math.floor((SINCE - 2 * 60 * M) / Q) * Q
+    const history = {
+      get: (w: number, s: number) =>
+        w === Q && s === old ? { start: s, count: 5, debug: 0, info: 2, warn: 0, error: 3 } : undefined,
+      first: reach,
+      pending: false,
+    }
+    const onJump = vi.fn()
+    const onWant = vi.fn()
+    const props = { buckets: stats.histogram, since: SINCE, width: M, levels: [], onJump, onWant, reach, history }
+    render(<StreamHistogram {...props} />)
+    // The hour: nothing to fetch.
+    expect(onWant).toHaveBeenLastCalledWith(null)
+    const track = screen.getByTestId('ruler-lens').parentElement?.parentElement as HTMLElement
+    // Pinch out to about half a day.
+    act(() => {
+      track.dispatchEvent(new WheelEvent('wheel', { deltaY: 250, ctrlKey: true, bubbles: true, cancelable: true }))
+    })
+    expect(onWant).toHaveBeenLastCalledWith(expect.objectContaining({ w: Q }))
+    const q = screen.getByRole('button', { name: new RegExp(`Jump to \\w+ ${fmtClock(old)}$`) })
+    expect(q).toHaveAccessibleName(expect.stringContaining('3 errors'))
+    fireEvent.click(q)
+    expect(onJump).toHaveBeenLastCalledWith({ from: old, to: old + Q })
   })
 
   it('without onJump the bars stay plain', () => {

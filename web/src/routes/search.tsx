@@ -6,12 +6,11 @@ import { MutedNote } from '@/components/muted-note'
 import { Histogram } from '@/components/search/histogram'
 import { CoverageFootnote, CoverageStatus, HistoryPanel, OutsideHistory } from '@/components/search/history-panel'
 import { QueryInput } from '@/components/search/query-input'
-import { SearchResults } from '@/components/search/results'
+import { ResultsSkeleton, SearchResults } from '@/components/search/results'
 import { SharePill } from '@/components/search/share-pill'
 import { TimeRange } from '@/components/search/time-range'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { MutedMode, SearchParams } from '@/gen'
@@ -385,10 +384,8 @@ export function SearchPage() {
       )}
 
       {loading ? (
-        <div className="flex flex-col gap-2" data-testid="search-loading">
-          <Skeleton className="h-10" />
-          <Skeleton className="h-7" />
-          <Skeleton className="h-7" />
+        <div className="min-h-0 flex-1 overflow-hidden" data-testid="search-loading">
+          <ResultsSkeleton view={search.view} />
         </div>
       ) : res.isError ? (
         <p role="alert" className="border border-status-err/30 bg-status-err/10 p-3 text-status-err">

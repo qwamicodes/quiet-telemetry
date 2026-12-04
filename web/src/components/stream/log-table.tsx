@@ -1,13 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  CopyIcon,
-  CornerDownLeftIcon,
-  FilterIcon,
-  GitForkIcon,
-  LoaderCircleIcon,
-} from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, LoaderCircleIcon } from 'lucide-react'
 import {
   type CSSProperties,
   memo,
@@ -19,24 +11,20 @@ import {
   useRef,
   useState,
 } from 'react'
-import { DiagramIcon } from '@/components/diagram/diagram-icon'
+import { Skeleton } from 'skullet/react'
 import { LevelBadge } from '@/components/level-badge'
 import { MutedTag, previewHits, RowToolbar, useMuteCtx } from '@/components/stream/row-mute'
-import { Button } from '@/components/ui/button'
+import { RowStory } from '@/components/stream/row-story'
 import { Kbd } from '@/components/ui/kbd'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import type { FlowSummary, LogLine } from '@/gen'
+import type { LogLine } from '@/gen'
 import { DENSITY_ROW, readAppearance } from '@/lib/appearance'
-import { STRUCTURED_ONLY } from '@/lib/diagram-stats'
 import { fmtDuration } from '@/lib/flow'
-import { useFlowSummaries } from '@/lib/flow-api'
 import { fmtRowTime } from '@/lib/format'
 import { inSpan, jumpIndex, nearestIndex, type Span } from '@/lib/histogram-jump'
-import { parseJsonString } from '@/lib/json-string'
 import { matchesMute } from '@/lib/mute'
-import { chip, lineDuration, previewFields, type RowParts, redactedCount, rowParts } from '@/lib/row'
-import { useDebounced } from '@/lib/use-debounced'
+import { chip, lineDuration, type RowParts, rowParts } from '@/lib/row'
+import { sampleLines } from '@/lib/samples'
+import { repeatKey } from '@/lib/story'
 import { cn } from '@/lib/utils'
 
 export { lineDuration }
@@ -119,6 +107,7 @@ const LogRow = memo(function LogRow({
   actions,
   wrap,
   flash = false,
+  repeats = 1,
 }: {
   line: LogLine
   selected: boolean
@@ -127,6 +116,8 @@ const LogRow = memo(function LogRow({
   wrap: boolean
   /** In the histogram minute just jumped to: briefly tinted. */
   flash?: boolean
+  /** Identical lines folded into this row (DS expanded row · keyboard & behaviour). */
+  repeats?: number
 }) {
   const bad = line.level === 'error' || line.level === 'fatal'
   const dur = lineDuration(line)
@@ -160,13 +151,23 @@ const LogRow = memo(function LogRow({
         bad && 'bg-row-error hover:bg-row-error',
         selected && 'bg-row-selected hover:bg-row-selected',
         flash && !selected && 'bg-brand-tint',
-        expanded && 'rounded-b-none bg-hover hover:bg-hover',
+        expanded && !bad && !selected && 'bg-hover hover:bg-hover',
         mutedBy && 'text-muted-foreground [&>*:not(:last-child)]:opacity-50',
         hiding && 'opacity-35 transition-opacity duration-150',
         previewed && 'bg-warn-tint',
       )}
     >
-      <span className="text-muted-foreground tabular-nums">{fmtRowTime(line.ts)}</span>
+      <span className="flex items-center gap-1.5 text-muted-foreground tabular-nums">
+        {fmtRowTime(line.ts)}
+        {repeats > 1 && (
+          <span
+            title={`${repeats} identical lines in a row`}
+            className="rounded-full bg-track px-1.5 font-mono text-[11px] text-ink-2 leading-4"
+          >
+            +{repeats - 1}
+          </span>
+        )}
+      </span>
       <span>
         {/* The pill hangs 9px left so its dot lines up with the column (03.1). */}
         <LevelBadge level={line.level} className="-ml-[9px]" />
@@ -257,129 +258,6 @@ const LogRow = memo(function LogRow({
     </div>
   )
 })
-
-/** `request.headers` in the preview: how many were removed, else how many there are. */
-function HeadersSummary({ headers }: { headers: Record<string, unknown> }) {
-  const n = Object.keys(headers).length
-  const redacted = redactedCount(headers)
-  if (redacted > 0) return <span className="text-foreground">{redacted} redacted</span>
-  return <span className="text-muted-foreground">{n === 0 ? 'none' : `${n} ${n === 1 ? 'header' : 'headers'}`}</span>
-}
-
-/** The inline preview under a row: a 3-column field grid and the line's actions (design 03.5). */
-export function RowPreview({
-  line,
-  summary,
-  actions,
-}: {
-  line: LogLine
-  summary: FlowSummary | null | undefined
-  actions: RowActions
-}) {
-  const fields = previewFields(line)
-  const id = line.display_id
-  return (
-    <div
-      data-testid="row-preview"
-      // soft · expanded row: the open row and its preview share one pale well; the grid starts at the
-      // Request lane, with no rules between fields.
-      className="rounded-b-lg bg-hover pt-1 pr-3.5 pb-3 pl-[190px]"
-    >
-      {fields.length > 0 ? (
-        <dl
-          className="grid grid-flow-col grid-cols-3 gap-x-6 font-mono text-small"
-          style={{ gridTemplateRows: `repeat(${Math.ceil(fields.length / 3)}, auto)` }}
-        >
-          {fields.map(([k, sent]) => {
-            // A string holding JSON previews as the structure it holds.
-            const json = typeof sent === 'string' ? parseJsonString(sent) : undefined
-            const v = json ?? sent
-            return (
-              <div
-                key={k}
-                className="flex h-7 min-w-0 items-center gap-2"
-                title={json ? `${k}: JSON sent as a string` : undefined}
-              >
-                <dt className="w-44 shrink-0 truncate text-syntax-key">
-                  {k}
-                  {json && <span className="text-muted-foreground"> json</span>}
-                  {Array.isArray(v) || (v && typeof v === 'object') ? (
-                    <span className="text-muted-foreground">
-                      {' '}
-                      [{Array.isArray(v) ? v.length : Object.keys(v).length}]
-                    </span>
-                  ) : null}
-                </dt>
-                <dd className="min-w-0 truncate">
-                  {v === null ? (
-                    <span className="text-syntax-literal">null</span>
-                  ) : typeof v === 'number' ? (
-                    <span className="text-syntax-number">{v}</span>
-                  ) : typeof v === 'boolean' ? (
-                    <span className="text-syntax-literal">{String(v)}</span>
-                  ) : typeof v === 'string' ? (
-                    <span className="text-syntax-string">{v}</span>
-                  ) : k.endsWith('.headers') && v && typeof v === 'object' ? (
-                    <HeadersSummary headers={v as Record<string, unknown>} />
-                  ) : (
-                    <span className="text-muted-foreground">{Array.isArray(v) ? `${v.length} items` : '{…}'}</span>
-                  )}
-                </dd>
-              </div>
-            )
-          })}
-        </dl>
-      ) : (
-        <pre className="whitespace-pre-wrap break-all font-mono text-small">{line.raw}</pre>
-      )}
-      <div className="mt-3 flex items-center gap-2">
-        <Button size="xs" onClick={() => actions.onOpenFlow(line)}>
-          <GitForkIcon />
-          Open flow
-          <CornerDownLeftIcon className="opacity-60" />
-        </Button>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <span className="inline-flex">
-                <Button size="xs" variant="outline" disabled={!line.fields} onClick={() => actions.onOpenDiagram(line)}>
-                  <DiagramIcon />
-                  Diagram
-                  <Kbd className="h-4 min-w-4 text-[10px]">D</Kbd>
-                </Button>
-              </span>
-            }
-          />
-          <TooltipContent>
-            {line.fields ? (
-              <>
-                Open this line as a diagram, wide <Kbd>D</Kbd>
-              </>
-            ) : (
-              STRUCTURED_ONLY
-            )}
-          </TooltipContent>
-        </Tooltip>
-        <Button size="xs" variant="outline" onClick={() => actions.onCopy(line)}>
-          <CopyIcon />
-          Copy JSON
-        </Button>
-        {id && (
-          <Button size="xs" variant="outline" onClick={() => actions.onFilter(chip(id.key, id.value))}>
-            <FilterIcon />
-            Filter {id.key}
-          </Button>
-        )}
-        <span className="ml-2 font-mono text-[11px] text-muted-foreground">
-          {summary
-            ? `${summary.line_count} ${summary.line_count === 1 ? 'event' : 'events'}${summary.sources.length > 1 ? ` across ${summary.sources.join(', ')}` : ''} · `
-            : ''}
-          press space to collapse
-        </span>
-      </div>
-    </div>
-  )
-}
 
 const clampCol = (w: number) => Math.round(Math.min(REQUEST_COL.max, Math.max(REQUEST_COL.min, w)))
 
@@ -484,7 +362,7 @@ function ColumnResize({
       <span
         role="tooltip"
         className={cn(
-          'pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 whitespace-nowrap border bg-popover px-2 py-1 font-mono text-[11px] text-foreground normal-case tracking-normal shadow-sm',
+          'pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2.5 py-1 font-mono text-[11px] text-background normal-case tracking-normal shadow-float',
           'group-hover/resize:block group-focus-visible/resize:block',
           drag && 'block',
         )}
@@ -509,22 +387,30 @@ function Refreshing() {
   )
 }
 
-/** Skeleton rows while the first backlog loads (design 08.4). */
-function SkeletonRows() {
+const SAMPLE_ROWS = sampleLines(40)
+const NO_ACTIONS: RowActions = {
+  onSelect: () => {},
+  onOpenFlow: () => {},
+  onOpenDiagram: () => {},
+  onCopy: () => {},
+  onFilter: () => {},
+}
+
+/**
+ * Skeleton rows while the first backlog loads (design 08.4): real rows from
+ * sample lines, in the same lanes, measured into bars by skullet. Not
+ * virtualised; enough to fill a tall table, the scroller clips the rest.
+ */
+function SkeletonRows({ wrap }: { wrap: boolean }) {
   return (
-    // 08.4: placeholders fill the table whatever its height (the scroller clips them).
-    <div aria-hidden data-testid="skeleton-rows" className="flex h-full flex-col overflow-hidden">
-      {Array.from({ length: 60 }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
-        <div key={i} className={cn(COLS, 'mb-0.5 h-(--row-h) shrink-0')}>
-          <Skeleton className="h-3 w-20" />
-          <Skeleton className="h-3 w-9" />
-          <Skeleton className="h-3" style={{ width: `${50 + ((i * 29) % 45)}%` }} />
-          <Skeleton className="h-3" style={{ width: `${30 + ((i * 17) % 50)}%` }} />
-          <Skeleton className="h-3 w-20" />
-          <Skeleton className="ml-auto h-3 w-10" />
-        </div>
-      ))}
+    <div data-testid="skeleton-rows" className="h-full overflow-hidden">
+      <Skeleton loading>
+        {SAMPLE_ROWS.map((l) => (
+          <div key={l.id} className="pb-0.5">
+            <LogRow line={l} selected={false} expanded={false} actions={NO_ACTIONS} wrap={wrap} />
+          </div>
+        ))}
+      </Skeleton>
     </div>
   )
 }
@@ -600,7 +486,22 @@ export function LogTable({
   const ref = useRef<HTMLDivElement>(null)
   const lastSeen = useRef(0)
   const top = direction === 'top'
-  const rows = useMemo(() => (top ? [...lines].reverse() : lines), [lines, top])
+  // Identical repeats in a row fold into the first with a count (DS expanded row · keyboard & behaviour).
+  const { rows, repeats } = useMemo(() => {
+    const out: LogLine[] = []
+    const counts = new Map<number, number>()
+    let lastKey = ''
+    for (const l of top ? [...lines].reverse() : lines) {
+      const k = repeatKey(l)
+      const head = out[out.length - 1]
+      if (head && k === lastKey) counts.set(head.id, (counts.get(head.id) ?? 1) + 1)
+      else {
+        out.push(l)
+        lastKey = k
+      }
+    }
+    return { rows: out, repeats: counts }
+  }, [lines, top])
   const [colWidth, setColWidth] = useColumnWidth()
   // A worker source reads JOB: most recent rows have a job name and no HTTP request.
   const jobs = useMemo(() => {
@@ -623,7 +524,7 @@ export function LogTable({
     count: rows.length,
     getScrollElement: () => ref.current,
     // +2: rows sit 2px apart.
-    estimateSize: (i) => (rows[i]?.id === expandedId ? rowH + 122 : rowH + 2),
+    estimateSize: (i) => (rows[i]?.id === expandedId ? rowH + 420 : rowH + 2),
     overscan: 20,
     getItemKey: (i) => rows[i].id,
   })
@@ -651,27 +552,39 @@ export function LogTable({
   }, [jump, rows, follow, v])
 
   // Ruler drag: follow the lens minute by minute. Instant, it's direct manipulation.
+  // Only when the lens moves: new lines arriving must not pull the table back to its minute.
+  const scrubbed = useRef<Span | null>(null)
   useLayoutEffect(() => {
-    if (!scrub) return
+    if (!scrub) {
+      scrubbed.current = null
+      return
+    }
+    if (scrubbed.current && scrubbed.current.from === scrub.from && scrubbed.current.to === scrub.to) return
     let i = jumpIndex(rows, scrub)
     if (i < 0) i = nearestIndex(rows, scrub)
     if (i < 0) return
+    scrubbed.current = scrub
     quietUntil.current = Date.now() + 400
     v.scrollToIndex(i, { align: 'start' })
   }, [scrub, rows, v])
 
-  // Keep the keyboard selection on screen.
+  // Keep the keyboard selection on screen, once per move. Not on every new line: an open row
+  // with all its fields is taller than the table, never fully in view, and would pull the
+  // scroll back to itself each time a line arrives.
+  const scrolledTo = useRef<number | null>(null)
   useEffect(() => {
-    if (selectedId == null) return
+    if (selectedId == null || follow) {
+      scrolledTo.current = null
+      return
+    }
+    if (scrolledTo.current === selectedId) return
     const i = rows.findIndex((l) => l.id === selectedId)
-    if (i >= 0 && !follow) v.scrollToIndex(i, { align: 'auto' })
+    if (i < 0) return
+    scrolledTo.current = selectedId
+    v.scrollToIndex(i, { align: 'auto' })
   }, [selectedId, rows, follow, v])
 
-  // The open preview says how many events its flow has.
   const items = v.getVirtualItems()
-  const expandedFlow = rows.find((l) => l.id === expandedId)?.display_id?.value
-  const settled = useDebounced(expandedFlow ?? '', 150)
-  const summaries = useFlowSummaries(useMemo(() => (settled ? [settled] : []), [settled]))
 
   const unseen = useMemo(() => (follow ? 0 : lines.filter((l) => l.id > lastSeen.current).length), [lines, follow])
   const scrolledUp = useMemo(() => {
@@ -779,7 +692,7 @@ export function LogTable({
           )}
         >
           {(loading || refreshing) && lines.length === 0 ? (
-            <SkeletonRows />
+            <SkeletonRows wrap={wrap} />
           ) : lines.length === 0 ? (
             <div className="flex h-full items-center justify-center p-6">{empty}</div>
           ) : null}
@@ -787,7 +700,6 @@ export function LogTable({
           <div role="rowgroup" style={{ height: v.getTotalSize(), position: 'relative' }}>
             {items.map((item) => {
               const l = rows[item.index]
-              const summary = l.display_id ? summaries.get(l.display_id.value) : undefined
               return (
                 <div
                   key={l.id}
@@ -796,15 +708,19 @@ export function LogTable({
                   className="absolute inset-x-0 top-0 pb-0.5"
                   style={{ transform: `translateY(${item.start}px)` }}
                 >
-                  <LogRow
-                    line={l}
-                    selected={l.id === selectedId}
-                    expanded={l.id === expandedId}
-                    actions={actions}
-                    wrap={wrap}
-                    flash={flash != null && inSpan(l.ts, flash)}
-                  />
-                  {l.id === expandedId && <RowPreview line={l} summary={summary} actions={actions} />}
+                  {/* 03.5: the open row and its story share one pale well at radius 11. */}
+                  <div className={cn(l.id === expandedId && 'rounded-lg bg-hover')}>
+                    <LogRow
+                      line={l}
+                      selected={l.id === selectedId}
+                      expanded={l.id === expandedId}
+                      actions={actions}
+                      wrap={wrap}
+                      flash={flash != null && inSpan(l.ts, flash)}
+                      repeats={repeats.get(l.id)}
+                    />
+                    {l.id === expandedId && <RowStory line={l} actions={actions} />}
+                  </div>
                 </div>
               )
             })}

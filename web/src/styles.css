@@ -175,6 +175,10 @@
   --soft-info-bar: #a7aaf0;
   --soft-on-brand: #ffffff;
   --soft-shadow-float: 0 6px 20px rgb(17 18 20 / 8%);
+
+  /* skeletons (skullet): bars a step under the white sheet, the pulse fades them toward it */
+  --skullet-base: var(--soft-sunken);
+  --skullet-highlight: var(--soft-hover);
 }
 
 .dark {
@@ -207,6 +211,9 @@
   --soft-info-bar: rgb(128 135 255 / 55%); /* no Paper twin */
   --soft-on-brand: #0e0f11;
   --soft-shadow-float: 0 6px 20px rgb(0 0 0 / 40%); /* dialog · sheet board: the shadow deepens in dark */
+
+  --skullet-base: var(--soft-sunken);
+  --skullet-highlight: var(--soft-track);
 }
 
 /* Roles → soft palette, one mapping for both themes (portal · soft · v0.1 tokens). */
