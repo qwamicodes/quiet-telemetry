@@ -113,8 +113,8 @@ export function SourcePicker({
       <PopoverTrigger
         aria-label="Pick a source"
         className={cn(
-          'flex h-8 min-w-0 items-center gap-2 border border-transparent px-2 outline-none hover:border-border focus-visible:border-ring',
-          open && 'border-brand/60',
+          'flex h-8 min-w-0 items-center gap-2 rounded-md px-2 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35',
+          open && 'bg-hover',
         )}
       >
         {status && <StatusDot status={status} />}

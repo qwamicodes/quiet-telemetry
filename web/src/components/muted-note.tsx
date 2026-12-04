@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { EyeOffIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
 
 /**
  * "N muted · show" (06.3): lines hidden by the source's muted-lines rules.
@@ -39,7 +40,7 @@ export function MutedNote({
     return (
       <div
         data-testid="muted-note"
-        className="flex items-center gap-2 border border-brand/40 bg-brand/5 px-3 py-2 font-mono text-muted-foreground text-xs"
+        className="flex items-center gap-2 rounded-lg bg-brand-tint px-3 py-2 font-mono text-muted-foreground text-xs"
       >
         <EyeOffIcon className="size-3.5 text-brand" />
         <span className="min-w-0 truncate">
@@ -103,8 +104,8 @@ export function MutedNote({
       )}
       {undo && (
         <span className="ml-auto flex items-center gap-1">
-          <kbd className="border px-1 text-[10px]">⌘</kbd>
-          <kbd className="border px-1 text-[10px]">Z</kbd> undo mute
+          <Kbd>⌘</Kbd>
+          <Kbd>Z</Kbd> undo mute
         </span>
       )}
     </div>
