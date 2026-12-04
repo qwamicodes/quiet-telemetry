@@ -32,13 +32,15 @@ export const fmtDay = (ms: number | null | undefined) =>
 
 export function ShapeChip({ shape }: { shape: MuteShape }) {
   return (
-    <span className="shrink-0 border px-1.5 py-px font-mono text-[11px] text-foreground/80">{SHAPE_LABEL[shape]}</span>
+    <span className="shrink-0 rounded-xs bg-canvas px-1.5 py-px font-mono text-[11px] text-foreground/80 dark:bg-sunken">
+      {SHAPE_LABEL[shape]}
+    </span>
   )
 }
 
 export function GlobalTag() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 bg-brand/15 px-1.5 py-px font-mono text-[11px] text-brand">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-tint px-1.5 py-px font-mono text-[11px] text-brand">
       <GlobeIcon className="size-3" aria-hidden />
       global
     </span>
@@ -137,7 +139,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKey}
-      className={cn('flex gap-px bg-secondary p-0.5', pack ? 'w-fit' : 'w-full', className)}
+      className={cn('flex gap-px rounded-full bg-canvas p-0.5 dark:bg-sunken', pack ? 'w-fit' : 'w-full', className)}
     >
       {options.map((o) => {
         const on = o.value === value
@@ -153,10 +155,10 @@ export function Segmented<T extends string>({
             tabIndex={on ? 0 : -1}
             onClick={() => !o.disabled && onChange(o.value)}
             className={cn(
-              'flex items-center justify-center gap-1.5 whitespace-nowrap px-3 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3.5',
+              'flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 [&_svg]:size-3.5',
               size === 'sm' ? 'h-7 text-xs' : 'h-8 text-sm',
               !pack && 'flex-1',
-              on && 'bg-background text-foreground shadow-[inset_0_0_0_1px_var(--border)]',
+              on && 'bg-surface text-foreground shadow-[0_1px_2px_rgb(17_18_20/8%)] dark:bg-track',
               o.disabled && 'cursor-not-allowed opacity-50 hover:text-muted-foreground',
             )}
           >

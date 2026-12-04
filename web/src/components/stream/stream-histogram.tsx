@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Bucket } from '@/gen'
-import { clockOf, fmtClock, fmtWeekday } from '@/lib/format'
+import { clockOf, fmtClock, fmtTime, fmtWeekday } from '@/lib/format'
 import type { Span } from '@/lib/histogram-jump'
 import { isOn, type LevelChip } from '@/lib/levels'
 import type { RulerHistory, RulerWant } from '@/lib/ruler-api'
@@ -63,6 +63,7 @@ export function StreamHistogram({
   levels,
   loading,
   dim,
+  lastLine,
   selected,
   onJump,
   onLive,
@@ -79,6 +80,8 @@ export function StreamHistogram({
   levels: LevelChip[]
   loading?: boolean
   dim?: boolean
+  /** The newest line's time: the lens shows it while offline (03.7). */
+  lastLine?: number | null
   /** Start (unix ms) of the bucket the table was taken to. */
   selected?: number | null
   onJump?: (span: Span) => void
@@ -382,7 +385,8 @@ export function StreamHistogram({
       // the lens card still fits inside the side padding, and nothing is clipped top or bottom.
       className={cn(
         'm-0 flex shrink-0 overflow-x-clip pt-3.5 pr-11 pb-[18px] pl-6',
-        dim && 'pointer-events-none opacity-60',
+        // 03.7: offline keeps the ticks as they were; the lens says so instead.
+        dim && 'pointer-events-none',
       )}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer scrubbing; each bucket is its own button */}
@@ -631,8 +635,13 @@ export function StreamHistogram({
                 drag != null && 'scale-105 shadow-[0_12px_32px_rgb(17_18_20/16%)] motion-reduce:scale-100',
               )}
             >
-              <span className="font-semibold text-brand text-small tabular-nums">
-                {atNow ? 'now' : n ? fmtClock(lens) : ''}
+              <span
+                className={cn(
+                  'font-semibold text-small tabular-nums',
+                  dim && atNow ? 'text-muted-foreground' : 'text-brand',
+                )}
+              >
+                {dim && atNow ? 'offline' : atNow ? 'now' : n ? fmtClock(lens) : ''}
               </span>
               <span className="absolute top-7 h-7 w-[3px] rounded-full bg-brand" />
               <span
@@ -641,7 +650,11 @@ export function StreamHistogram({
                   (loading || drag != null || !lensPart) && 'invisible',
                 )}
               >
-                {lensPart?.total ? `${lensPart.total.toLocaleString()} lines` : 'quiet'}
+                {dim && atNow && lastLine != null
+                  ? fmtTime(lastLine).slice(0, 8)
+                  : lensPart?.total
+                    ? `${lensPart.total.toLocaleString()} lines`
+                    : 'quiet'}
               </span>
             </span>
           </span>
