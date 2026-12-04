@@ -29,15 +29,16 @@ export function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Account menu for ${user.name}`}
-        className="flex h-11 w-full items-center gap-2.5 border-sidebar-border border-t pr-12 pl-4 text-left outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent data-popup-open:bg-sidebar-accent"
+        // soft · sidebar: the account row, 44 tall, no rule above it.
+        className="flex h-11 w-full items-center gap-2 pr-12 pl-3 text-left outline-none hover:bg-sunken focus-visible:bg-sunken data-popup-open:bg-sunken"
       >
         <span
           aria-hidden
-          className="flex size-6 items-center justify-center border border-sidebar-border font-mono text-[11px]"
+          className="flex size-5 items-center justify-center font-mono text-[11px] text-muted-foreground"
         >
           {first[0]?.toUpperCase()}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{first.toLowerCase()}</span>
+        <span className="min-w-0 flex-1 truncate text-foreground text-ui">{first.toLowerCase()}</span>
         <span className="font-mono text-[11px] text-muted-foreground">{off ? 'auth off' : user.role}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-56">

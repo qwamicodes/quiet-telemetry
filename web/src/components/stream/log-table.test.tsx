@@ -52,7 +52,7 @@ describe('LogTable columns (v0.1.1-03.x)', () => {
   it('reads REQUEST · FLOW · RESULT for an HTTP source and JOB for a worker', () => {
     const { unmount } = renderTable(api)
     expect(screen.getByText('Request')).toBeInTheDocument()
-    expect(screen.getByText('Flow · Result')).toBeInTheDocument()
+    expect(screen.getByText('Flow · result')).toBeInTheDocument()
     unmount()
     renderTable(worker)
     expect(screen.getByText('Job')).toBeInTheDocument()

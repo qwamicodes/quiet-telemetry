@@ -144,8 +144,9 @@ export function RowToolbar({
     e.stopPropagation()
     f()
   }
+  // log table · current, row actions (03.15): a white 30px bar at radius 10 on a soft shadow.
   const btn =
-    'flex h-6 items-center gap-1 border bg-popover px-1.5 font-sans text-foreground text-xs outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3.5'
+    'flex h-6 items-center gap-1 rounded-sm px-2 font-medium font-sans text-foreground text-small outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35 [&_svg]:size-3.5'
   return (
     <span
       className={cn(
@@ -158,12 +159,16 @@ export function RowToolbar({
           aria-hidden
           data-testid="row-key-hint"
           // 03.18: a light tooltip, sans, bold keys, shown 600ms after focus lands.
-          className="absolute -top-6 right-0 hidden animate-in whitespace-nowrap bg-foreground px-2 py-0.5 font-sans text-[11px] text-background shadow-sm fade-in-0 [animation-delay:600ms] [animation-fill-mode:both] md:block"
+          className="absolute -top-7 right-0 hidden animate-in whitespace-nowrap rounded-md bg-foreground px-2.5 py-1 font-sans text-[11px] text-background shadow-float fade-in-0 [animation-delay:600ms] [animation-fill-mode:both] md:block"
         >
           <b>M</b> mute · <b>⇧M</b> options · <b>C</b> copy · <b>↵</b> open flow
         </span>
       )}
-      <span role="toolbar" aria-label="Row actions" className="pointer-events-auto flex gap-1">
+      <span
+        role="toolbar"
+        aria-label="Row actions"
+        className="pointer-events-auto flex h-chip items-center gap-0.5 rounded-row bg-popover p-[3px] shadow-[0_4px_14px_rgb(17_18_20/10%)]"
+      >
         {ctx && (
           <span className="flex">
             {/* 03.15: a styled tooltip, the rule in bold, its scope muted, then M. */}

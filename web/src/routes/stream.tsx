@@ -596,7 +596,7 @@ export function StreamPage() {
         />
       )}
       <MuteMenu api={rowMute} />
-      <div className="flex min-h-0 flex-1 gap-3 px-5 pb-5">
+      <div className="flex min-h-0 flex-1 gap-3 px-3">
         <MuteContext.Provider value={muteCtx}>
           <LogTable
             lines={shown}
@@ -617,7 +617,8 @@ export function StreamPage() {
             flash={flash}
             banner={
               filtered && countsFresh && matched != null && matched > 0 ? (
-                <div className="flex h-8 shrink-0 items-center gap-2 border-b px-3 font-mono text-muted-foreground text-xs">
+                // log table · current, filtered state (03.3): a brand-tint bar at radius 10 above the rows.
+                <div className="mb-0.5 flex h-9 shrink-0 items-center gap-2 rounded-row bg-brand-tint px-3.5 text-muted-foreground text-small">
                   <span className="flex-1 truncate">
                     <span className="text-foreground">{matched.toLocaleString()}</span> of {total.toLocaleString()}{' '}
                     lines match · still streaming, matches appear live

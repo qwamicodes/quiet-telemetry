@@ -41,22 +41,23 @@ import { cn } from '@/lib/utils'
 
 export { lineDuration }
 
-export const ROW = 28
+export const ROW = 38
 /**
- * time 88 · lvl 56 · request (resizable, `--col-request`, default 236) · flow ·
- * result flex · id 204 · duration 64 (v0.1.1-03.x: no STEPS column; the row
- * preview says how many events the flow has).
+ * soft · log table · current (03.1): time 88 · lvl 64 · request (resizable,
+ * `--col-request`, default 260) · flow · result flex · id 112 · duration 112.
  */
 export const COLS =
-  'grid grid-cols-[88px_56px_minmax(0,var(--col-request,236px))_minmax(0,1fr)_204px_64px] items-center gap-3 px-3'
+  'grid grid-cols-[88px_64px_minmax(0,var(--col-request,260px))_minmax(0,1fr)_112px_112px] items-center gap-3 px-3.5'
 /** The REQUEST column's width: default, limits and where it is remembered (resize review board). */
-export const REQUEST_COL = { def: 236, min: 140, max: 560, key: 'quiet.stream.col.request' } as const
+export const REQUEST_COL = { def: 260, min: 140, max: 560, key: 'quiet.stream.col.request' } as const
 const TONE: Record<RowParts['tone'], string> = {
-  ok: 'text-status-ok',
-  warn: 'text-status-warn',
-  err: 'text-status-err',
+  ok: 'text-ok-ink',
+  warn: 'text-warn-ink',
+  err: 'text-err-ink',
   muted: 'text-muted-foreground',
 }
+/** Slow lines draw a duration bar: full at 3 s (03.1). */
+const BAR_FULL_MS = 3000
 
 export interface RowActions {
   onSelect: (l: LogLine) => void
@@ -153,22 +154,24 @@ const LogRow = memo(function LogRow({
       onKeyDown={undefined}
       className={cn(
         COLS,
-        'group/row relative w-full cursor-default border-border/60 border-b font-mono text-[13px] outline-none hover:bg-row-hover',
-        wrap ? 'min-h-(--row-h) py-1' : 'h-(--row-h)',
-        bad && 'bg-row-error shadow-[inset_2px_0_0_var(--status-err)]',
-        selected && 'bg-row-selected shadow-[inset_0_0_0_1px_var(--brand)]',
-        flash && !selected && 'bg-brand/10 shadow-[inset_2px_0_0_var(--brand)]',
-        expanded && 'border-b-0',
-        mutedBy && 'text-muted-foreground [&>*:not(:last-child)]:opacity-55',
+        // Rows are 38px at radius 10, 2px apart, set apart by tone: no rules, no rails.
+        'group/row relative w-full cursor-default rounded-row text-ui outline-none hover:bg-row-hover',
+        wrap ? 'min-h-(--row-h) py-1.5' : 'h-(--row-h)',
+        bad && 'bg-row-error hover:bg-row-error',
+        selected && 'bg-row-selected hover:bg-row-selected',
+        flash && !selected && 'bg-brand-tint',
+        expanded && 'rounded-b-none bg-hover hover:bg-hover',
+        mutedBy && 'text-muted-foreground [&>*:not(:last-child)]:opacity-50',
         hiding && 'opacity-35 transition-opacity duration-150',
-        previewed && 'bg-status-warn/10 shadow-[inset_2px_0_0_var(--status-warn)]',
+        previewed && 'bg-warn-tint',
       )}
     >
       <span className="text-muted-foreground tabular-nums">{fmtRowTime(line.ts)}</span>
       <span>
-        <LevelBadge level={line.level} />
+        {/* The pill hangs 9px left so its dot lines up with the column (03.1). */}
+        <LevelBadge level={line.level} className="-ml-[9px]" />
       </span>
-      <span className={cn('flex min-w-0 gap-2', !wrap && 'truncate')}>
+      <span className={cn('flex min-w-0 gap-1.5 font-mono text-ink-2', !wrap && 'truncate')}>
         {p.path ? (
           <>
             <span className="shrink-0 text-muted-foreground">{p.method}</span>
@@ -184,16 +187,20 @@ const LogRow = memo(function LogRow({
           <span className="text-muted-foreground/50">—</span>
         )}
       </span>
-      <span className={cn('flex min-w-0 items-baseline gap-2', wrap ? 'flex-wrap break-all' : 'truncate')}>
-        <span className={cn(!wrap && 'truncate', !line.fields && 'text-foreground/90')}>{p.event}</span>
+      <span className={cn('flex min-w-0 items-baseline gap-2 font-mono', wrap ? 'flex-wrap break-all' : 'truncate')}>
+        <span
+          className={cn('font-medium text-foreground', !wrap && 'truncate', !line.fields && 'font-normal text-ink-2')}
+        >
+          {p.event}
+        </span>
         {p.outcome != null && (
           <>
-            <span className={cn('shrink-0', TONE[p.tone])}>→</span>
+            <span className="shrink-0 font-sans text-faint">→</span>
             <Pick
               k={p.outcomeKey}
               v={p.outcomeKey ? f[p.outcomeKey] : p.outcome}
               onFilter={actions.onFilter}
-              className={cn('shrink-0', TONE[p.tone])}
+              className={cn('shrink-0 font-medium', TONE[p.tone])}
             >
               {p.outcome}
             </Pick>
@@ -214,17 +221,31 @@ const LogRow = memo(function LogRow({
         k={line.display_id?.key}
         v={line.display_id?.value}
         onFilter={actions.onFilter}
-        className="text-muted-foreground text-xs"
+        className="font-mono text-muted-foreground text-small"
       >
         {line.display_id?.value ?? ''}
       </Pick>
-      <span
-        className={cn(
-          'text-right tabular-nums',
-          bad ? 'text-status-err' : line.level === 'warn' || slow ? 'text-status-warn' : 'text-muted-foreground',
+      <span className="flex items-center justify-end gap-2.5">
+        {slow && dur != null && (
+          <span aria-hidden className="h-1 w-11 shrink-0 rounded-full bg-track">
+            <span
+              className={cn('block h-1 rounded-full', bad ? 'bg-err' : 'bg-warn')}
+              style={{ width: `${Math.min(1, dur / BAR_FULL_MS) * 100}%` }}
+            />
+          </span>
         )}
-      >
-        {dur == null ? '' : fmtDuration(dur)}
+        <span
+          className={cn(
+            'w-13 shrink-0 text-right tabular-nums',
+            bad
+              ? 'font-medium text-err-ink'
+              : line.level === 'warn' || slow
+                ? 'font-medium text-warn-ink'
+                : 'text-muted-foreground',
+          )}
+        >
+          {dur == null ? '' : fmtDuration(dur)}
+        </span>
       </span>
       {/* Hover / focus: Mute · Copy line · Open flow (03.15; replaces 03.5's cluster). */}
       <RowToolbar
@@ -260,11 +281,13 @@ export function RowPreview({
   return (
     <div
       data-testid="row-preview"
-      className="border-border/60 border-b bg-row-selected/60 py-3 pr-3 pl-[192px] shadow-[inset_2px_0_0_var(--brand)]"
+      // soft · expanded row: the open row and its preview share one pale well; the grid starts at the
+      // Request lane, with no rules between fields.
+      className="rounded-b-lg bg-hover pt-1 pr-3.5 pb-3 pl-[190px]"
     >
       {fields.length > 0 ? (
         <dl
-          className="grid grid-flow-col grid-cols-3 gap-x-6 font-mono text-xs"
+          className="grid grid-flow-col grid-cols-3 gap-x-6 font-mono text-small"
           style={{ gridTemplateRows: `repeat(${Math.ceil(fields.length / 3)}, auto)` }}
         >
           {fields.map(([k, sent]) => {
@@ -274,7 +297,7 @@ export function RowPreview({
             return (
               <div
                 key={k}
-                className="flex h-7 min-w-0 items-center gap-2 border-border/60 border-b"
+                className="flex h-7 min-w-0 items-center gap-2"
                 title={json ? `${k}: JSON sent as a string` : undefined}
               >
                 <dt className="w-44 shrink-0 truncate text-syntax-key">
@@ -307,7 +330,7 @@ export function RowPreview({
           })}
         </dl>
       ) : (
-        <pre className="whitespace-pre-wrap break-all font-mono text-xs">{line.raw}</pre>
+        <pre className="whitespace-pre-wrap break-all font-mono text-small">{line.raw}</pre>
       )}
       <div className="mt-3 flex items-center gap-2">
         <Button size="xs" onClick={() => actions.onOpenFlow(line)}>
@@ -478,7 +501,7 @@ function Refreshing() {
     <span
       role="status"
       data-testid="table-refreshing"
-      className="absolute top-10 right-3 z-10 flex items-center gap-1.5 border bg-popover px-2 py-1 font-mono text-[11px] text-muted-foreground shadow-sm"
+      className="absolute top-11 right-3 z-10 flex h-control-xs items-center gap-1.5 rounded-full bg-popover px-2.5 text-muted-foreground text-small shadow-float"
     >
       <LoaderCircleIcon className="size-3 animate-spin" aria-hidden />
       Updating…
@@ -493,7 +516,7 @@ function SkeletonRows() {
     <div aria-hidden data-testid="skeleton-rows" className="flex h-full flex-col overflow-hidden">
       {Array.from({ length: 60 }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
-        <div key={i} className={cn(COLS, 'h-(--row-h) shrink-0 border-border/60 border-b')}>
+        <div key={i} className={cn(COLS, 'mb-0.5 h-(--row-h) shrink-0')}>
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-3 w-9" />
           <Skeleton className="h-3" style={{ width: `${50 + ((i * 29) % 45)}%` }} />
@@ -593,7 +616,8 @@ export function LogTable({
   const v = useVirtualizer({
     count: rows.length,
     getScrollElement: () => ref.current,
-    estimateSize: (i) => (rows[i]?.id === expandedId ? rowH + 120 : rowH),
+    // +2: rows sit 2px apart.
+    estimateSize: (i) => (rows[i]?.id === expandedId ? rowH + 122 : rowH + 2),
     overscan: 20,
     getItemKey: (i) => rows[i].id,
   })
@@ -688,108 +712,104 @@ export function LogTable({
     <section
       aria-label="Log lines"
       aria-busy={loading || refreshing || undefined}
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col border bg-card"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
       style={{ '--col-request': `${colWidth}px` } as CSSProperties}
     >
-      <div
-        className={cn(
-          COLS,
-          'h-7 shrink-0 border-b font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]',
-          // 1×12px dividers between the column titles (03.x).
-          '[&>*:not(:first-child)]:relative [&>*:not(:first-child)]:before:absolute [&>*:not(:first-child)]:before:top-1/2 [&>*:not(:first-child)]:before:-left-1.5 [&>*:not(:first-child)]:before:h-3 [&>*:not(:first-child)]:before:w-px [&>*:not(:first-child)]:before:-translate-y-1/2 [&>*:not(:first-child)]:before:bg-input',
-        )}
-      >
-        <span aria-hidden>Time</span>
-        <span aria-hidden>Lvl</span>
-        <span className="relative" aria-hidden={false}>
-          <span aria-hidden>{jobs ? 'Job' : 'Request'}</span>
-          <ColumnResize
-            label={jobs ? 'Job' : 'Request'}
-            width={colWidth}
-            onWidth={setColWidth}
-            onFit={() => setColWidth(fitWidth(rows))}
-            onDrag={setResizing}
-          />
-        </span>
-        <span aria-hidden>Flow · Result</span>
-        <span aria-hidden>Id</span>
-        <span aria-hidden className="text-right">
-          Duration
-        </span>
-      </div>
-      {/* While dragging, the divider runs the full table height (03 resize review). */}
-      {resizing && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute top-0 bottom-0 z-20 w-0.5 bg-brand"
-          style={{ left: colWidth + 185 }}
-        />
-      )}
-      {banner}
-      {refreshing && lines.length > 0 && <Refreshing />}
-      <div
-        ref={ref}
-        onScroll={onScroll}
-        className={cn(
-          'relative min-h-0 flex-1 overflow-y-auto transition-opacity',
-          (dim || refreshing) && 'opacity-55',
-        )}
-      >
-        {(loading || refreshing) && lines.length === 0 ? (
-          <SkeletonRows />
-        ) : lines.length === 0 ? (
-          <div className="flex h-full items-center justify-center p-6">{empty}</div>
-        ) : null}
-        {/* biome-ignore lint/a11y/useSemanticElements: virtualised div grid, not a <tbody> */}
-        <div role="rowgroup" style={{ height: v.getTotalSize(), position: 'relative' }}>
-          {items.map((item) => {
-            const l = rows[item.index]
-            const summary = l.display_id ? summaries.get(l.display_id.value) : undefined
-            return (
-              <div
-                key={l.id}
-                data-index={item.index}
-                ref={v.measureElement}
-                className="absolute inset-x-0 top-0"
-                style={{ transform: `translateY(${item.start}px)` }}
-              >
-                <LogRow
-                  line={l}
-                  selected={l.id === selectedId}
-                  expanded={l.id === expandedId}
-                  actions={actions}
-                  wrap={wrap}
-                  flash={flash != null && inSpan(l.ts, flash)}
-                />
-                {l.id === expandedId && <RowPreview line={l} summary={summary} actions={actions} />}
-              </div>
-            )
-          })}
+      {/* soft · log table · current: a white sheet at radius 16 with 6px padding; the footer sits under it. */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-card p-1.5">
+        <div className={cn(COLS, 'h-9 shrink-0 text-muted-foreground text-small')}>
+          <span aria-hidden>Time</span>
+          <span aria-hidden>Lvl</span>
+          <span className="relative" aria-hidden={false}>
+            <span aria-hidden>{jobs ? 'Job' : 'Request'}</span>
+            <ColumnResize
+              label={jobs ? 'Job' : 'Request'}
+              width={colWidth}
+              onWidth={setColWidth}
+              onFit={() => setColWidth(fitWidth(rows))}
+              onDrag={setResizing}
+            />
+          </span>
+          <span aria-hidden>Flow · result</span>
+          <span aria-hidden>Id</span>
+          <span aria-hidden className="text-right">
+            Duration
+          </span>
         </div>
-      </div>
-      {!follow && lines.length > 0 && (
-        <>
-          <div
+        {/* While dragging, the divider runs the full table height (03 resize review). */}
+        {resizing && (
+          <span
             aria-hidden
-            className={cn(
-              'pointer-events-none absolute inset-x-px h-16 from-card to-transparent',
-              top ? 'top-7 bg-gradient-to-b' : footer ? 'bottom-8 bg-gradient-to-t' : 'bottom-px bg-gradient-to-t',
-            )}
+            className="pointer-events-none absolute top-0 bottom-0 z-20 w-0.5 bg-brand"
+            style={{ left: colWidth + 206 }}
           />
-          <button
-            type="button"
-            onClick={() => onFollow(true)}
-            className={cn(
-              'absolute left-1/2 flex -translate-x-1/2 items-center gap-2 bg-foreground px-3 py-1.5 font-medium text-background text-xs shadow-lg hover:bg-foreground/90',
-              top ? 'top-10' : footer ? 'bottom-11' : 'bottom-3',
-            )}
-          >
-            {unseen > 0 ? `${unseen.toLocaleString()} new ${unseen === 1 ? 'line' : 'lines'}` : 'Jump to latest'}
-            {top ? <ArrowUpIcon className="size-3.5" /> : <ArrowDownIcon className="size-3.5" />}
-            <Kbd>G</Kbd>
-          </button>
-        </>
-      )}
+        )}
+        {banner}
+        {refreshing && lines.length > 0 && <Refreshing />}
+        <div
+          ref={ref}
+          onScroll={onScroll}
+          className={cn(
+            'relative min-h-0 flex-1 overflow-y-auto transition-opacity',
+            (dim || refreshing) && 'opacity-55',
+          )}
+        >
+          {(loading || refreshing) && lines.length === 0 ? (
+            <SkeletonRows />
+          ) : lines.length === 0 ? (
+            <div className="flex h-full items-center justify-center p-6">{empty}</div>
+          ) : null}
+          {/* biome-ignore lint/a11y/useSemanticElements: virtualised div grid, not a <tbody> */}
+          <div role="rowgroup" style={{ height: v.getTotalSize(), position: 'relative' }}>
+            {items.map((item) => {
+              const l = rows[item.index]
+              const summary = l.display_id ? summaries.get(l.display_id.value) : undefined
+              return (
+                <div
+                  key={l.id}
+                  data-index={item.index}
+                  ref={v.measureElement}
+                  className="absolute inset-x-0 top-0 pb-0.5"
+                  style={{ transform: `translateY(${item.start}px)` }}
+                >
+                  <LogRow
+                    line={l}
+                    selected={l.id === selectedId}
+                    expanded={l.id === expandedId}
+                    actions={actions}
+                    wrap={wrap}
+                    flash={flash != null && inSpan(l.ts, flash)}
+                  />
+                  {l.id === expandedId && <RowPreview line={l} summary={summary} actions={actions} />}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+        {!follow && lines.length > 0 && (
+          <>
+            <div
+              aria-hidden
+              className={cn(
+                'pointer-events-none absolute inset-x-1.5 h-16 from-card to-transparent',
+                top ? 'top-[42px] bg-gradient-to-b' : 'bottom-1.5 bg-gradient-to-t',
+              )}
+            />
+            <button
+              type="button"
+              onClick={() => onFollow(true)}
+              className={cn(
+                'absolute left-1/2 flex h-control-sm -translate-x-1/2 items-center gap-2 rounded-full bg-foreground pr-1 pl-3 font-medium text-background text-small shadow-float hover:bg-foreground/85',
+                top ? 'top-12' : 'bottom-4',
+              )}
+            >
+              {unseen > 0 ? `${unseen.toLocaleString()} new ${unseen === 1 ? 'line' : 'lines'}` : 'Jump to latest'}
+              {top ? <ArrowUpIcon className="size-3.5" /> : <ArrowDownIcon className="size-3.5" />}
+              <Kbd>G</Kbd>
+            </button>
+          </>
+        )}
+      </div>
       {footer}
     </section>
   )

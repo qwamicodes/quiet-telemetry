@@ -4,19 +4,22 @@ import type { Span } from '@/lib/histogram-jump'
 import { isOn, type LevelChip } from '@/lib/levels'
 import { cn } from '@/lib/utils'
 
-const H = 32 // bars; the box is 48px with its padding (03.x)
+/** Every 20th minute gets a tall tick and the time; every 10th a medium one (soft · time ruler). */
+const LABEL_EVERY = 20
+const MID_EVERY = 10
 
 /**
- * Volume over the last hour, one bar a minute, stacked info / warn / error
- * (debug sits with info). Only the levels that are on are drawn, so it shows
- * what the table shows. Empty minutes are gaps.
+ * soft · time ruler (03.1; DS "Time ruler · states and interactions", states 1–8).
+ * The last hour as 60 one-minute ticks on the canvas. A minute with warn or error
+ * lines is a coloured tick; a white lens sits on the right on "now", or on the
+ * minute the table was taken to. Only the levels that are on count, so it shows
+ * what the table shows.
  *
- * With `onJump`, each bar is a button (click, or Enter / Space when focused)
- * that takes the table to that minute; `selected` marks the minute jumped to.
+ * With `onJump`, each minute with lines is a button (click, or Enter / Space when
+ * focused) that takes the table to that minute; hovering shows a pale ghost lens.
  */
 export function StreamHistogram({
   buckets,
-  since,
   width,
   levels,
   loading,
@@ -25,7 +28,8 @@ export function StreamHistogram({
   onJump,
 }: {
   buckets: Bucket[]
-  since: number
+  /** Start of the first minute (unix ms); the buckets carry their own starts. */
+  since?: number
   width: number
   levels: LevelChip[]
   loading?: boolean
@@ -42,73 +46,122 @@ export function StreamHistogram({
     const other = levels.length === 0 ? Math.max(0, b.count - b.info - b.debug - b.warn - b.error) : 0
     return { start: b.start, info: info + other, warn, error, total: info + other + warn + error }
   })
-  const max = Math.max(1, ...parts.map((p) => p.total))
-  const end = since + width * buckets.length
-  const ticks = [0, 1 / 3, 2 / 3].map((f) => since + (end - since) * f)
+  const n = parts.length
+  // The lens: on the minute jumped to, else on now (the last minute).
+  const lensAt = selected != null ? parts.findIndex((p) => p.start === selected) : -1
+  const lens = lensAt >= 0 ? lensAt : n - 1
+  const atNow = lensAt < 0
   return (
     <figure
       aria-label="Lines over the last hour"
-      className={cn('flex shrink-0 flex-col gap-1 px-5 pt-3 pb-3', dim && 'opacity-60')}
+      className={cn('m-0 flex shrink-0 pt-3.5 pr-11 pb-[18px] pl-6', dim && 'pointer-events-none opacity-60')}
     >
-      <div className="flex items-end gap-px border bg-card px-2.5 pt-2 pb-2" style={{ height: H + 16 }}>
-        {loading
-          ? Array.from({ length: 60 }, (_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: placeholder bars
-              <span key={i} className="flex-1 animate-pulse bg-muted" style={{ height: `${20 + ((i * 37) % 60)}%` }} />
-            ))
-          : parts.map((p, i) => {
-              const label = `${fmtClock(p.start)} · ${p.total.toLocaleString()} lines${p.error ? ` · ${p.error} errors` : ''}${p.warn ? ` · ${p.warn} warnings` : ''}`
-              const bar = (
+      <div className="relative flex h-[72px] w-full">
+        {parts.map((p, i) => {
+          // Counted from the left edge, so the first label sits under the fade (03.1).
+          const tall = i % LABEL_EVERY === 0 && i !== n - 1
+          const mid = !tall && i % MID_EVERY === 0
+          const tone = p.error ? 'err' : p.warn ? 'warn' : null
+          const isLens = i === lens
+          const label = `${fmtClock(p.start)} · ${p.total.toLocaleString()} lines${p.error ? ` · ${p.error} errors` : ''}${p.warn ? ` · ${p.warn} warnings` : ''}`
+          const tick = (
+            <span
+              aria-hidden
+              className={cn(
+                'absolute left-1/2 z-[1] w-[3px] -translate-x-1/2 rounded-full',
+                loading
+                  ? 'top-8 h-2 animate-pulse bg-track'
+                  : isLens
+                    ? 'top-[22px] z-[3] h-7 bg-brand'
+                    : tone || tall || mid
+                      ? tall && !tone
+                        ? 'top-[26px] h-5'
+                        : 'top-[29.5px] h-[13px]'
+                      : 'top-8 h-2',
+                !loading &&
+                  !isLens &&
+                  (tone === 'err'
+                    ? 'bg-err/70'
+                    : tone === 'warn'
+                      ? 'bg-warn'
+                      : tall
+                        ? 'bg-faint'
+                        : mid
+                          ? 'bg-faint/75'
+                          : p.total
+                            ? 'bg-sunken dark:bg-track'
+                            : 'bg-sunken/50 dark:bg-track/50'),
+              )}
+            />
+          )
+          const caption = tall && !loading && (
+            <span
+              aria-hidden
+              className="absolute top-0 left-1/2 w-11 -translate-x-1/2 text-center font-medium text-faint text-small tabular-nums"
+            >
+              {fmtClock(p.start)}
+            </span>
+          )
+          // The lens: a white card behind the brand tick; "now" + the minute's lines, or the time it landed on.
+          const lensCard = isLens && !loading && (
+            <span
+              aria-hidden
+              data-testid="ruler-lens"
+              className="absolute -top-1.5 left-1/2 z-[2] flex h-[84px] w-[68px] -translate-x-1/2 flex-col items-center justify-between rounded-xl bg-surface pt-1.5 pb-1 shadow-float"
+            >
+              <span className="font-semibold text-brand text-small">{atNow ? 'now' : fmtClock(p.start)}</span>
+              <span className="font-semibold text-foreground text-small tabular-nums">
+                {p.total ? `${p.total.toLocaleString()} lines` : 'quiet'}
+              </span>
+            </span>
+          )
+          if (!onJump || !p.total)
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position minutes
+              <span key={i} title={label} className="relative h-full flex-1">
+                {caption}
+                {lensCard}
+                {tick}
+              </span>
+            )
+          const isSelected = selected != null && selected === p.start
+          return (
+            <button
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position minutes
+              key={i}
+              type="button"
+              title={`${label} · click to jump`}
+              aria-label={`${label}. Jump to ${fmtClock(p.start)}`}
+              aria-pressed={isSelected}
+              data-selected={isSelected || undefined}
+              onClick={() => onJump({ from: p.start, to: p.start + width })}
+              // The page's own Enter / Space shortcuts must not swallow the button's.
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+              }}
+              className="group/tick relative h-full flex-1 cursor-pointer outline-none"
+            >
+              {caption}
+              {lensCard}
+              {/* Hover or focus: a pale ghost lens with the clock time under the pointer. */}
+              {!isLens && (
                 <span
-                  className="flex w-full flex-col-reverse"
-                  style={{ height: p.total ? `${Math.max(6, (p.total / max) * 100)}%` : 0 }}
+                  aria-hidden
+                  className="absolute -top-1.5 left-1/2 z-[2] hidden h-[84px] w-[68px] -translate-x-1/2 justify-center rounded-xl bg-surface/70 pt-1.5 font-semibold text-muted-foreground text-small group-hover/tick:flex group-focus-visible/tick:flex group-focus-visible/tick:ring-2 group-focus-visible/tick:ring-ring/35"
                 >
-                  <span className="bg-chart-1" style={{ flexGrow: p.info }} />
-                  <span className="bg-chart-3" style={{ flexGrow: p.warn }} />
-                  <span className="bg-chart-2" style={{ flexGrow: p.error }} />
+                  {fmtClock(p.start)}
                 </span>
-              )
-              if (!onJump || !p.total)
-                return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position buckets
-                  <span key={i} title={label} className="flex h-full flex-1 items-end">
-                    {bar}
-                  </span>
-                )
-              const isSelected = selected != null && selected === p.start
-              return (
-                <button
-                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position buckets
-                  key={i}
-                  type="button"
-                  title={`${label} · click to jump`}
-                  aria-label={`${label}. Jump to ${fmtClock(p.start)}`}
-                  aria-pressed={isSelected}
-                  data-selected={isSelected || undefined}
-                  onClick={() => onJump({ from: p.start, to: p.start + width })}
-                  // The page's own Enter / Space shortcuts must not swallow the button's.
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
-                  }}
-                  className={cn(
-                    'group/bar relative flex h-full flex-1 cursor-pointer items-end outline-none',
-                    'hover:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:ring-1 focus-visible:ring-ring',
-                    '[&>span]:transition-opacity hover:[&>span]:opacity-80',
-                    isSelected && 'bg-brand/10 shadow-[inset_0_-2px_0_var(--brand)]',
-                  )}
-                >
-                  {bar}
-                </button>
-              )
-            })}
+              )}
+              {tick}
+            </button>
+          )
+        })}
+        {/* The far left fades out: there is more past. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-5 left-0 z-[4] h-8 w-16 bg-gradient-to-r from-background to-transparent"
+        />
       </div>
-      <figcaption className="flex justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
-        {ticks.map((t, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: three fixed ticks
-          <span key={i}>{fmtClock(t)}</span>
-        ))}
-        <span>now</span>
-      </figcaption>
     </figure>
   )
 }
