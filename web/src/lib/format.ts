@@ -101,6 +101,19 @@ export function bytes(s: string): number {
   return new TextEncoder().encode(s).length
 }
 
+/** Hour, minute and second of `ts` on the display clock (Settings → General). */
+export function clockOf(ts: number, tz = displayZone): [number, number, number] {
+  return hms(ts, tz)
+}
+
+/** `Tue`: the weekday of `ts` on the display clock. */
+export function fmtWeekday(ts: number, tz = displayZone): string {
+  return new Date(ts).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    ...(tz === 'local' ? {} : { timeZone: tz }),
+  })
+}
+
 /** `14:07` in the display timezone. */
 export function fmtClock(ts: number, tz = displayZone): string {
   const [h, m] = hms(ts, tz)

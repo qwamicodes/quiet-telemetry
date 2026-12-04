@@ -24,6 +24,7 @@ import { chipOf, isOn, type LevelChip, levelsFromParam, levelsToParam, toggleChi
 import { ruleText, useMuted } from '@/lib/mute'
 import { joinQuery, splitQuery } from '@/lib/query'
 import { rowParts } from '@/lib/row'
+import { type RulerWant, useRulerHistory } from '@/lib/ruler-api'
 import { useSessionLost } from '@/lib/session'
 import { useSettings } from '@/lib/settings-api'
 import { useStreamStats } from '@/lib/stream-api'
@@ -327,6 +328,15 @@ export function StreamPage() {
     () => (snap ? withLive(snap.histogram, snap.hist_since, snap.hist_width, snap.until, liveAfter) : []),
     [snap, liveAfter],
   )
+  // The ruler past the last hour: the searchable window, fetched as it's zoomed or panned there.
+  const [rulerWant, setRulerWant] = useState<RulerWant | null>(null)
+  const rulerHistory = useRulerHistory({
+    source,
+    q: search.q,
+    reach: snap?.since ?? 0,
+    edge: snap ? snap.hist_since + snap.histogram.length * snap.hist_width : 0,
+    want: snap ? rulerWant : null,
+  })
 
   // 01.5: the session ended; the stream holds what it has until sign-in.
   const expired = useSessionLost()
@@ -444,6 +454,9 @@ export function StreamPage() {
   // jump: history rows, the marked bar and the tint.
   useEffect(() => {
     if (!follow) return
+    // A jump still loading must not land after this.
+    jumpSeq.current++
+    jumpAbort.current?.abort()
     setHistory(null)
     setJump(null)
     setFlash(null)
@@ -601,6 +614,9 @@ export function StreamPage() {
         onLive={() => setFollow(true)}
         onScrub={source ? onScrub : undefined}
         viewing={follow ? null : viewMin}
+        reach={snap?.since}
+        history={source ? rulerHistory : undefined}
+        onWant={setRulerWant}
       />
       {spike && (
         <ErrorRateBanner
