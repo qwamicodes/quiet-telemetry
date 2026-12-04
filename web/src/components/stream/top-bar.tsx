@@ -69,23 +69,34 @@ export function LiveIndicator({
   return (
     <span
       role="status"
+      // soft · 02 atoms → live indicator: a 24px pill, the only status with a border, so it
+      // reads as a control. Status word in deep ink, the detail after it in muted.
       className={cn(
-        'relative inline-flex h-7 items-center gap-2 overflow-hidden border px-2.5 font-mono text-xs',
-        state === 'live' && 'border-status-ok/30 bg-status-ok/10 text-status-ok',
-        (state === 'paused' || state === 'connecting') && 'border-status-warn/30 bg-status-warn/10 text-status-warn',
-        state === 'offline' && 'border-border bg-muted/40 text-muted-foreground',
+        'relative inline-flex h-control-xs items-center gap-2 overflow-hidden rounded-full border px-2.5 text-small',
+        state === 'live' && 'border-ok/30 bg-ok-bg text-ok-ink',
+        state === 'paused' && 'border-warn/30 bg-warn-bg text-warn-ink',
+        state === 'offline' && 'border-sunken bg-canvas text-ink-2 dark:border-border dark:bg-sunken',
+        state === 'connecting' && 'border-sunken bg-canvas text-foreground dark:border-border dark:bg-sunken',
       )}
     >
-      <StatusDot
-        status={state === 'live' ? 'ok' : state === 'offline' ? 'idle' : 'warn'}
-        pulse={state === 'connecting'}
-      />
-      <span className="font-sans font-semibold">{label}</span>
+      {state === 'paused' ? (
+        <svg aria-hidden viewBox="0 0 24 24" className="size-2.5 shrink-0 fill-warn">
+          <rect x="14" y="3" width="5" height="18" rx="1" />
+          <rect x="5" y="3" width="5" height="18" rx="1" />
+        </svg>
+      ) : (
+        <StatusDot
+          status={state === 'live' ? 'ok' : state === 'offline' ? 'idle' : 'brand'}
+          halo={state === 'live'}
+          pulse={state === 'connecting'}
+        />
+      )}
+      <span className="font-medium">{label}</span>
       {detail && <span className="text-muted-foreground">· {detail}</span>}
       {state === 'connecting' && (
         // 08.4: an indeterminate bar along the pill's bottom edge while the backlog loads.
         <span aria-hidden data-testid="connecting-progress" className="absolute inset-x-0 bottom-0 h-0.5">
-          <span className="block h-full w-2/5 animate-[quiet-indeterminate_1.2s_ease-in-out_infinite] bg-status-warn" />
+          <span className="block h-full w-2/5 animate-[quiet-indeterminate_1.2s_ease-in-out_infinite] bg-brand" />
         </span>
       )}
     </span>
