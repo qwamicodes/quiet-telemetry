@@ -551,6 +551,8 @@ export function LogTable({
   actions,
   onUnseen,
   jump = null,
+  scrub = null,
+  onViewTs,
   flash = null,
   banner,
   footer,
@@ -588,6 +590,10 @@ export function LogTable({
    * A new `n` asks again; it waits until a row of the span is here.
    */
   jump?: { span: Span; n: number } | null
+  /** Dragging the time ruler: keep this minute's first row at the top, live (rows already here). */
+  scrub?: Span | null
+  /** Paused and scrolled: the time of the top row in view, for the ruler's lens. */
+  onViewTs?: (ts: number) => void
   /** Rows in this span are tinted (the minute just jumped to). */
   flash?: Span | null
 }) {
@@ -643,6 +649,16 @@ export function LogTable({
     quietUntil.current = Date.now() + 400
     v.scrollToIndex(i, { align: 'start' })
   }, [jump, rows, follow, v])
+
+  // Ruler drag: follow the lens minute by minute. Instant, it's direct manipulation.
+  useLayoutEffect(() => {
+    if (!scrub) return
+    let i = jumpIndex(rows, scrub)
+    if (i < 0) i = nearestIndex(rows, scrub)
+    if (i < 0) return
+    quietUntil.current = Date.now() + 400
+    v.scrollToIndex(i, { align: 'start' })
+  }, [scrub, rows, v])
 
   // Keep the keyboard selection on screen.
   useEffect(() => {
@@ -701,7 +717,15 @@ export function LogTable({
   }, [])
   const onScroll = () => {
     const el = ref.current
-    if (!el || Date.now() < quietUntil.current) return
+    if (!el) return
+    // Paused: tell the ruler which minute the top row is in, so its lens follows the table.
+    if (!follow && onViewTs) {
+      // From the measurements, not the rendered range: that is a frame behind on a long scroll.
+      const it = v.getVirtualItemForOffset(el.scrollTop)
+      const row = it ? rows[it.index] : undefined
+      if (row) onViewTs(row.ts)
+    }
+    if (Date.now() < quietUntil.current) return
     const atEdge = top ? el.scrollTop < ROW * 2 : el.scrollHeight - el.scrollTop - el.clientHeight < ROW * 2
     if (atEdge === follow) return
     if (atEdge && Date.now() - userScrolled.current > 1000) return

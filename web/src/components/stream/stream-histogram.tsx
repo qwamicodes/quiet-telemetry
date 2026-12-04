@@ -33,6 +33,8 @@ export function StreamHistogram({
   selected,
   onJump,
   onLive,
+  onScrub,
+  viewing,
 }: {
   buckets: Bucket[]
   /** Start of the first minute (unix ms); the buckets carry their own starts. */
@@ -46,6 +48,10 @@ export function StreamHistogram({
   onJump?: (span: Span) => void
   /** End / Escape on the ruler: back to live. */
   onLive?: () => void
+  /** While dragging: the minute under the lens, so the table can scroll with it; `null` on release. */
+  onScrub?: (span: Span | null) => void
+  /** Paused and scrolled: the time of the table's top row; the lens sits on its minute. */
+  viewing?: number | null
 }) {
   const parts = buckets.map((b) => {
     const info = (isOn(levels, 'info') ? b.info : 0) + (isOn(levels, 'debug') ? b.debug : 0)
@@ -79,9 +85,14 @@ export function StreamHistogram({
 
   const snap = (f: number) => Math.min(n - 1, Math.max(0, Math.floor(f * n)))
   const selIdx = selected != null ? parts.findIndex((p) => p.start === selected) : -1
-  const resting = rest && selected === rest.for ? rest.i : null
-  const lens = drag != null ? snap(drag) : (resting ?? (selIdx >= 0 ? selIdx : n - 1))
-  const atNow = drag == null && resting == null && selIdx < 0
+  // The minute the table is showing (paused and scrolled), if it is on the ruler.
+  const viewIdx = viewing != null && n ? Math.floor((viewing - parts[0].start) / width) : -1
+  const inView = viewIdx >= 0 && viewIdx < n ? viewIdx : null
+  // A quiet drop keeps the lens on the quiet minute until the table is scrolled elsewhere.
+  const resting = rest && selected === rest.for && (inView == null || parts[inView]?.start === rest.for) ? rest.i : null
+  const lens = drag != null ? snap(drag) : (resting ?? inView ?? (selIdx >= 0 ? selIdx : n - 1))
+  const atNow = drag == null && resting == null && inView == null && selIdx < 0
+  const lastScrub = useRef(-1)
   const lensAt = drag ?? (lens + 0.5) / Math.max(1, n)
   const lensPart = parts[lens]
   const target: number | 'live' = selected ?? 'live'
@@ -112,7 +123,7 @@ export function StreamHistogram({
     }
   }
   const step = (dir: 1 | -1) => {
-    const from = selIdx >= 0 ? selIdx : n
+    const from = atNow ? n : lens
     for (let k = from + dir; k >= 0 && k < n; k += dir) {
       if (parts[k].total > 0) return k
     }
@@ -122,7 +133,12 @@ export function StreamHistogram({
   return (
     <figure
       aria-label="Lines over the last hour"
-      className={cn('m-0 flex shrink-0 pt-3.5 pr-11 pb-[18px] pl-6', dim && 'pointer-events-none opacity-60')}
+      // overflow-x: clip keeps the full-width lens layer (moved with translateX) from widening the page;
+      // the lens card still fits inside the side padding, and nothing is clipped top or bottom.
+      className={cn(
+        'm-0 flex shrink-0 overflow-x-clip pt-3.5 pr-11 pb-[18px] pl-6',
+        dim && 'pointer-events-none opacity-60',
+      )}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: pointer scrubbing; each minute is its own button */}
       <div
@@ -144,7 +160,14 @@ export function StreamHistogram({
             p.moved = true
             e.currentTarget.setPointerCapture(e.pointerId)
           }
-          setDrag(fracOf(e.clientX))
+          const f = fracOf(e.clientX)
+          setDrag(f)
+          // The table scrolls with the lens, once per minute crossed.
+          const i = snap(f)
+          if (i !== lastScrub.current) {
+            lastScrub.current = i
+            onScrub?.(spanOf(i))
+          }
         }}
         onPointerUp={(e) => {
           const p = press.current
@@ -154,11 +177,15 @@ export function StreamHistogram({
           swallowClick.current = true
           setMotion('settle')
           setDrag(null)
+          lastScrub.current = -1
+          onScrub?.(null)
           land(snap(fracOf(e.clientX)))
         }}
         onPointerCancel={() => {
           press.current = null
           setDrag(null)
+          lastScrub.current = -1
+          onScrub?.(null)
         }}
         onKeyDown={(e) => {
           if (!onJump) return
@@ -285,7 +312,10 @@ export function StreamHistogram({
           data-testid="ruler-lens"
           className={cn(
             'pointer-events-none absolute inset-0 z-[3] transition-transform motion-reduce:transition-none',
-            motion === 'settle' ? 'duration-[220ms] ease-out' : 'duration-300 ease-in-out',
+            // Following the table or settling after a drop: short and quick; a trip back to now: ease-in-out.
+            motion === 'settle' || (resting == null && inView != null)
+              ? 'duration-[220ms] ease-out'
+              : 'duration-300 ease-in-out',
             (drag != null || instant) && 'transition-none',
           )}
           style={{ transform: `translateX(${lensAt * 100}%)` }}

@@ -447,6 +447,7 @@ export function StreamPage() {
     setHistory(null)
     setJump(null)
     setFlash(null)
+    setViewMin(null)
   }, [follow])
   // Filters changed: history fetched for the old ones no longer applies.
   const [jumpFilters, setJumpFilters] = useState(filterKey)
@@ -455,6 +456,21 @@ export function StreamPage() {
     setJump(null)
     setFlash(null)
   }
+  // Ruler ↔ table: dragging the lens scrolls the table; scrolling the paused table moves the lens.
+  const [scrub, setScrub] = useState<Span | null>(null)
+  const [viewMin, setViewMin] = useState<number | null>(null)
+  const onScrub = (span: Span | null) => {
+    if (span) setFollow(false)
+    // The lens is driven by the drag now; the table reports again once it lands.
+    setViewMin(null)
+    setScrub(span)
+  }
+  const onViewTs = (ts: number) => {
+    const since = snap?.hist_since
+    const w = snap?.hist_width ?? 60_000
+    const m = since != null ? since + Math.floor((ts - since) / w) * w : Math.floor(ts / w) * w
+    setViewMin((prev) => (prev === m ? prev : m))
+  }
   const jumpSeq = useRef(0)
   const jumpAbort = useRef<AbortController | null>(null)
   useEffect(() => () => jumpAbort.current?.abort(), [])
@@ -462,6 +478,8 @@ export function StreamPage() {
   const jumpTo = (span: Span) => {
     if (!source) return
     const n = ++jumpSeq.current
+    // A new jump owns the lens until the table is scrolled again.
+    setViewMin(null)
     setFollow(false)
     setSelectedId(null)
     setExpandedId(null)
@@ -581,6 +599,8 @@ export function StreamPage() {
         selected={jump?.span.from ?? null}
         onJump={source ? jumpTo : undefined}
         onLive={() => setFollow(true)}
+        onScrub={source ? onScrub : undefined}
+        viewing={follow ? null : viewMin}
       />
       {spike && (
         <ErrorRateBanner
@@ -615,6 +635,8 @@ export function StreamPage() {
             actions={actions}
             onUnseen={onUnseen}
             jump={readyJump}
+            scrub={scrub}
+            onViewTs={onViewTs}
             flash={flash}
             banner={
               filtered && countsFresh && matched != null && matched > 0 ? (
