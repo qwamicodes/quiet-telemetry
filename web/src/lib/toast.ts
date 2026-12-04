@@ -10,6 +10,8 @@ export interface ToastOpts {
   button?: { title: string; onClick: () => void }
   /** Replaces the type's icon (the mute toast uses eye-off, 03.17). */
   icon?: ReactNode
+  /** A quiet second action next to the button, e.g. "Edit rules ↗" (03.17). */
+  link?: { title: string; onClick: () => void }
 }
 
 export interface ToastItem extends ToastOpts {

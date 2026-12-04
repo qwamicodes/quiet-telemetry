@@ -26,10 +26,7 @@ export function ServerUnreachableBanner() {
   const secs = useCountdown(c.retryAt)
   if (!c.down) return null
   return (
-    <div
-      role="alert"
-      className="flex h-9 shrink-0 items-center gap-3 border-status-warn/30 border-b bg-status-warn/10 px-4 text-xs"
-    >
+    <div role="alert" className="flex h-9 shrink-0 items-center gap-3 bg-warn-bg px-4 text-xs">
       <UnplugIcon className="size-3.5 text-status-warn" />
       <span className="font-medium">Can't reach the quiet server</span>
       <span className="truncate font-mono text-muted-foreground">
@@ -66,13 +63,10 @@ export function SourceLostBanner({
   // 03.7: "reconnecting in 4s (attempt 3)".
   const reconnecting = `reconnecting${secs != null && secs > 0 ? ` in ${secs}s` : ''}${attempt > 0 ? ` (attempt ${attempt})` : ''}`
   return (
-    <div
-      role="alert"
-      className="flex items-center gap-3 border-status-warn/30 border-b bg-status-warn/10 px-6 py-2 text-xs"
-    >
-      <CableIcon className="size-3.5 text-status-warn" />
+    <div role="alert" className="mx-3 mt-3 flex items-center gap-3 rounded-lg bg-warn-bg px-3.5 py-2 text-xs">
+      <CableIcon className="size-3.5 text-warn-ink" />
       <span>
-        Lost the docker stream for <span className="font-medium">{source}</span>
+        <span className="font-semibold text-warn-ink">Lost the docker stream for {source}</span>
         <span className="font-mono text-muted-foreground">
           {' '}
           · {reconnecting}
@@ -106,11 +100,11 @@ export function ErrorRateBanner({
   return (
     <div
       role="status"
-      className="mx-5 mb-3 flex items-center gap-3 border border-status-err/30 bg-status-err/10 px-3 py-2 text-xs"
+      className="mb-0.5 flex h-9 shrink-0 items-center gap-3 rounded-row bg-err-bg/70 px-3.5 text-xs dark:bg-err-bg"
     >
-      <TriangleAlertIcon className="size-3.5 text-status-err" />
+      <TriangleAlertIcon className="size-3.5 text-err-ink" />
       <span className="min-w-0 truncate">
-        <span className="font-medium text-foreground">Errors are {pct(share)} of lines in the last 5 min</span>
+        <span className="font-semibold text-err-ink">Errors are {pct(share)} of lines in the last 5 min</span>
         <span className="text-muted-foreground"> (usually {pct(usual)})</span>
         {top && (
           <span className="font-mono text-muted-foreground">
@@ -132,10 +126,7 @@ export function ErrorRateBanner({
 
 export function GapBanner({ dropped }: { dropped: number }) {
   return (
-    <div
-      role="status"
-      className="mx-5 mb-3 border border-status-warn/30 bg-status-warn/10 px-3 py-2 text-status-warn text-xs"
-    >
+    <div role="status" className="mx-3 mb-3 rounded-lg bg-warn-bg px-3.5 py-2 text-warn-ink text-xs">
       {dropped.toLocaleString()} lines skipped while the view caught up.
     </div>
   )
