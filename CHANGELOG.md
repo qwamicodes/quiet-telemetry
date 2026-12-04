@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.1.4 (2026-12-04)
+
+The first screens in quiet's new soft look, rows that tell the request's story when opened, and a time ruler that reaches back across days.
+
+- **A softer look, first screens.** Sign-in, first run, connect a source and the stream move to the soft design system: new colour and radius tokens, borderless white sheets on a grey canvas, pill buttons and badges, round step numbers, sentence-case labels and rounded banners. Connect shows a mark for each source kind (Docker, Vector, Fluent Bit, OTLP, file). Flow, search, sources, settings and the Guide keep the previous style for now and follow in later releases. Loading skeletons are drawn with skullet.
+- **Open a row to read its story.** An opened stream row shows a status pill, the flow, duration and why the line was kept; what it recorded (`log.add` entities, with money spelled out), the step it failed at and the error with its cause; what came in and went out (headers and bodies, redacted values marked); a job's queue, attempt and retries; the other lines in its flow, with attempts in order; and every field with a filter. Ids, codes and paths copy on click, entity values filter the stream, and the footer opens the flow, copies the line as JSON or filters by its flow. Enter opens the selected row, a second Enter opens its flow, and Escape folds it.
+- **Repeated lines fold.** Lines that differ only in their time show as one row with a `+n` count.
+- **Time ruler.** Drag the ruler's lens like a scrubber, scroll it sideways a tick at a time, and pinch or ⌘ + wheel to zoom from ten minutes out to the whole window; past the hour it fetches coarser counts from history. The table scrolls with the lens and back, arrow keys step between minutes with lines, and the ruler animates back to now. When the server is lost the lens reads offline with the last line's time.
+- **Toasts and palette.** Toasts with an action show an undo pill, a link pill and a countdown. The command palette shows how many sources match in each group, the first four rows and an "n more" row.
+- **Fixes.** The time ruler no longer widens the page; with all fields open, scrolling the table no longer jumps back to the opened row.
+
 ## 0.1.3 (2026-12-01)
 
 The Guide sets up logging with the quiet-logging skill, which now covers every phase on five frameworks, and quiet has its own brand.
