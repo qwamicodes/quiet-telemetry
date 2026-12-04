@@ -19,12 +19,12 @@ import {
   useRef,
   useState,
 } from 'react'
+import { Skeleton } from 'skullet/react'
 import { DiagramIcon } from '@/components/diagram/diagram-icon'
 import { LevelBadge } from '@/components/level-badge'
 import { MutedTag, previewHits, RowToolbar, useMuteCtx } from '@/components/stream/row-mute'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { FlowSummary, LogLine } from '@/gen'
 import { DENSITY_ROW, readAppearance } from '@/lib/appearance'
@@ -36,6 +36,7 @@ import { inSpan, jumpIndex, nearestIndex, type Span } from '@/lib/histogram-jump
 import { parseJsonString } from '@/lib/json-string'
 import { matchesMute } from '@/lib/mute'
 import { chip, lineDuration, previewFields, type RowParts, redactedCount, rowParts } from '@/lib/row'
+import { sampleLines } from '@/lib/samples'
 import { useDebounced } from '@/lib/use-debounced'
 import { cn } from '@/lib/utils'
 
@@ -509,22 +510,30 @@ function Refreshing() {
   )
 }
 
-/** Skeleton rows while the first backlog loads (design 08.4). */
-function SkeletonRows() {
+const SAMPLE_ROWS = sampleLines(40)
+const NO_ACTIONS: RowActions = {
+  onSelect: () => {},
+  onOpenFlow: () => {},
+  onOpenDiagram: () => {},
+  onCopy: () => {},
+  onFilter: () => {},
+}
+
+/**
+ * Skeleton rows while the first backlog loads (design 08.4): real rows from
+ * sample lines, in the same lanes, measured into bars by skullet. Not
+ * virtualised; enough to fill a tall table, the scroller clips the rest.
+ */
+function SkeletonRows({ wrap }: { wrap: boolean }) {
   return (
-    // 08.4: placeholders fill the table whatever its height (the scroller clips them).
-    <div aria-hidden data-testid="skeleton-rows" className="flex h-full flex-col overflow-hidden">
-      {Array.from({ length: 60 }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
-        <div key={i} className={cn(COLS, 'mb-0.5 h-(--row-h) shrink-0')}>
-          <Skeleton className="h-3 w-20" />
-          <Skeleton className="h-3 w-9" />
-          <Skeleton className="h-3" style={{ width: `${50 + ((i * 29) % 45)}%` }} />
-          <Skeleton className="h-3" style={{ width: `${30 + ((i * 17) % 50)}%` }} />
-          <Skeleton className="h-3 w-20" />
-          <Skeleton className="ml-auto h-3 w-10" />
-        </div>
-      ))}
+    <div data-testid="skeleton-rows" className="h-full overflow-hidden">
+      <Skeleton loading>
+        {SAMPLE_ROWS.map((l) => (
+          <div key={l.id} className="pb-0.5">
+            <LogRow line={l} selected={false} expanded={false} actions={NO_ACTIONS} wrap={wrap} />
+          </div>
+        ))}
+      </Skeleton>
     </div>
   )
 }
@@ -779,7 +788,7 @@ export function LogTable({
           )}
         >
           {(loading || refreshing) && lines.length === 0 ? (
-            <SkeletonRows />
+            <SkeletonRows wrap={wrap} />
           ) : lines.length === 0 ? (
             <div className="flex h-full items-center justify-center p-6">{empty}</div>
           ) : null}

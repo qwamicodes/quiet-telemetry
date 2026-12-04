@@ -12,6 +12,7 @@ import {
   RefreshCwIcon,
 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { Skeleton } from 'skullet/react'
 import { CodeBlock } from '@/components/connect/code-block'
 import { Live } from '@/components/connect/live'
 import { CopyButton } from '@/components/copy-button'
@@ -19,7 +20,6 @@ import { Mark } from '@/components/logo'
 import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import type { Health, SourceInfo } from '@/gen'
 import { useHealth, useSources } from '@/lib/api'
 import { isOwner, useMe } from '@/lib/auth-api'
@@ -173,6 +173,13 @@ function CheckRow({ at, children }: { at: string; children: ReactNode }) {
   )
 }
 
+/** Stand-ins for the first lines while the panel waits: only their shape shows. */
+const WAITING_LINES = [
+  '12:00:01.204  info  GET /api/v1/items → 200 · 42ms',
+  '12:00:01.391  info  create_item → 201',
+  '12:00:02.017  info  POST /api/v1/sessions → 200',
+]
+
 function Wait({
   kind,
   waiting,
@@ -208,11 +215,16 @@ function Wait({
         <span className="flex-1" />
         <span className="text-muted-foreground">{fmtElapsed(elapsed)}</span>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Skeleton className="h-2 w-[70%]" />
-        <Skeleton className="h-2 w-[58%]" />
-        <Skeleton className="h-2 w-[64%]" />
-      </div>
+      {/* The first lines, still to come: sample lines drawn as skeleton bars. */}
+      <Skeleton loading>
+        <div className="flex flex-col gap-1.5">
+          {WAITING_LINES.map((l) => (
+            <p key={l} className="truncate">
+              {l}
+            </p>
+          ))}
+        </div>
+      </Skeleton>
       {kind === 'docker' && d?.state === 'connected' && (
         <>
           <CheckRow at={seen}>

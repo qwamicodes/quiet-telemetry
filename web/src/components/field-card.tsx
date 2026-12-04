@@ -17,12 +17,12 @@ import {
   XIcon,
 } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useMemo, useState } from 'react'
+import { SkeletonBox } from 'skullet/react'
 import { DiagramIcon } from '@/components/diagram/diagram-icon'
 import { LevelBadge } from '@/components/level-badge'
 import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { LogLine } from '@/gen'
@@ -797,9 +797,11 @@ export function FieldCard({
           {fields && active === 'diagram' && (
             <Suspense
               fallback={
+                // The diagram's code is still loading, so there is nothing to measure:
+                // two node-sized boxes where its first two nodes will sit.
                 <div className="flex flex-1 flex-col gap-3 p-6" data-testid="diagram-loading">
-                  <Skeleton className="h-40 w-96" />
-                  <Skeleton className="ml-[420px] h-24 w-72" />
+                  <SkeletonBox width={384} height={160} radius={16} />
+                  <SkeletonBox width={288} height={96} radius={16} style={{ marginLeft: 420 }} />
                 </div>
               }
             >
