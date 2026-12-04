@@ -7,11 +7,12 @@ import { LEVEL_FILTERS } from '@/lib/format'
 import { isOn, type LevelChip } from '@/lib/levels'
 import { cn } from '@/lib/utils'
 
-const tone: Record<LevelChip, string> = {
-  debug: 'bg-level-debug-muted text-level-debug border-level-debug/30',
-  info: 'bg-level-info-muted text-level-info border-level-info/30',
-  warn: 'bg-level-warn-muted text-level-warn border-level-warn/30',
-  error: 'bg-level-error-muted text-level-error border-level-error/30',
+// soft · Filter bar · states: a chip that is on wears its level colour with its 6px dot.
+const tone: Record<LevelChip, { on: string; dot: string }> = {
+  debug: { on: 'bg-track text-ink-2', dot: 'bg-muted-foreground' },
+  info: { on: 'bg-brand-tint text-brand', dot: 'bg-brand' },
+  warn: { on: 'bg-warn-bg text-warn-ink', dot: 'bg-warn' },
+  error: { on: 'bg-err-bg text-err-ink', dot: 'bg-err' },
 }
 
 /** One `key:value` chip: key coloured, `-` negated in red, operators kept (`status:≥400`). */
@@ -29,11 +30,12 @@ export function FilterChip({ chip, onRemove }: { chip: string; onRemove?: () => 
     <span
       data-testid="filter-chip"
       className={cn(
-        'flex h-6 shrink-0 items-center gap-1 border px-1.5 font-mono text-xs',
-        neg ? 'border-status-err/30 bg-status-err/10' : 'border-brand/30 bg-brand/10',
+        // soft · input · query: tokens are small pills inside the field; key in brand, value in ink, both mono.
+        'flex h-6 shrink-0 items-center gap-1 rounded-full px-2 font-mono text-small',
+        neg ? 'bg-err-bg' : 'bg-brand-tint',
       )}
     >
-      <span className={neg ? 'text-status-err' : 'text-brand'}>
+      <span className={neg ? 'text-err-ink' : 'text-brand'}>
         {neg ? '-' : ''}
         {key}
       </span>
@@ -44,7 +46,7 @@ export function FilterChip({ chip, onRemove }: { chip: string; onRemove?: () => 
           type="button"
           aria-label={`Remove ${chip}`}
           onClick={onRemove}
-          className="text-muted-foreground hover:text-foreground"
+          className="-mr-0.5 rounded-full text-muted-foreground hover:text-foreground"
         >
           <XIcon className="size-3" />
         </button>
@@ -73,7 +75,7 @@ function IconToggle({
             aria-label={label}
             aria-pressed={pressed}
             onClick={onClick}
-            className="flex size-8 shrink-0 items-center justify-center border text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground [&_svg]:size-3.5"
+            className="flex size-control-lg shrink-0 items-center justify-center rounded-lg bg-surface text-muted-foreground transition-colors outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 aria-pressed:bg-track aria-pressed:text-foreground [&_svg]:size-3.5"
           />
         }
       >
@@ -120,8 +122,9 @@ export function FilterBar({
   onWrap: (w: boolean) => void
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 px-5 pt-3">
-      <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 border border-input px-2 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand/40">
+    <div className="flex shrink-0 items-center gap-2 p-3">
+      {/* soft · Filter bar: a white 38px field at radius 11 on the canvas; focus adds the brand ring. */}
+      <div className="flex h-control-lg min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-surface px-3.5 focus-within:ring-2 focus-within:ring-ring/35">
         <FilterIcon className="size-3.5 shrink-0 text-muted-foreground" />
         {chips.map((c) => (
           <FilterChip key={c} chip={c} onRemove={() => onRemoveChip(c)} />
@@ -130,7 +133,7 @@ export function FilterBar({
           ref={inputRef}
           aria-label="Filter text"
           placeholder="Filter text, or click any value in a row"
-          className="h-full min-w-24 flex-1 bg-transparent font-mono text-xs outline-none placeholder:font-sans placeholder:text-muted-foreground"
+          className="h-full min-w-24 flex-1 bg-transparent font-mono text-ui outline-none placeholder:font-sans placeholder:text-body placeholder:text-muted-foreground"
           value={text}
           onChange={(e) => onText(e.target.value)}
           onKeyDown={(e) => {
@@ -151,7 +154,7 @@ export function FilterBar({
               onText('')
               for (const c of chips) onRemoveChip(c)
             }}
-            className="text-muted-foreground hover:text-foreground"
+            className="rounded-full text-muted-foreground hover:text-foreground"
           >
             <XIcon className="size-3.5" />
           </button>
@@ -160,7 +163,7 @@ export function FilterBar({
         )}
       </div>
       {/* Multi-select: any combination of levels; all on = no level filter. */}
-      <fieldset aria-label="Levels" className="m-0 flex h-8 shrink-0 items-center gap-1 border bg-card px-1">
+      <fieldset aria-label="Levels" className="m-0 flex shrink-0 items-center gap-0.5 rounded-lg bg-surface p-1">
         {LEVEL_FILTERS.map((l, i) => {
           const on = isOn(levels, l)
           return (
@@ -173,14 +176,18 @@ export function FilterBar({
                     aria-label={`${l} lines`}
                     onClick={() => onToggleLevel(l)}
                     className={cn(
-                      'flex h-6 items-center gap-1.5 px-2 font-mono text-xs',
-                      on ? tone[l] : 'text-muted-foreground/70 hover:text-foreground',
+                      'flex h-chip items-center gap-1.5 rounded-md px-2.5 text-ui capitalize transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/35',
+                      on ? cn('font-medium', tone[l].on) : 'text-muted-foreground opacity-60 hover:opacity-100',
                     )}
                   />
                 }
               >
+                <span
+                  aria-hidden
+                  className={cn('size-1.5 shrink-0 rounded-full', on ? tone[l].dot : cn(tone[l].dot, 'opacity-40'))}
+                />
                 {l}
-                <span className={cn('tabular-nums', on ? 'opacity-70' : 'opacity-60')}>
+                <span className={cn('font-normal tabular-nums', on ? 'opacity-70' : 'opacity-60')}>
                   {counts ? counts[l].toLocaleString() : '–'}
                 </span>
               </TooltipTrigger>

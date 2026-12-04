@@ -76,15 +76,15 @@ export function SourceGroupHeader({
 }) {
   const allStopped = group.sending === 0 && group.total > 0
   return (
-    <div className={cn('flex w-full min-w-0 items-center gap-2', compact ? 'h-7' : 'h-10')}>
+    <div className={cn('flex w-full min-w-0 items-center gap-2', compact ? 'h-control-sm' : 'h-10')}>
       <button
         type="button"
         aria-expanded={!collapsed}
         aria-label={`${group.name} · ${groupSummary(group)}`}
         onClick={onToggle}
         className={cn(
-          'flex min-w-0 flex-1 items-center gap-2 text-left outline-none hover:text-foreground focus-visible:bg-muted',
-          compact ? 'px-1 text-xs' : 'text-xs',
+          'flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35',
+          compact ? 'px-1 text-small' : 'text-small',
         )}
       >
         <ChevronRightIcon
@@ -100,15 +100,17 @@ export function SourceGroupHeader({
         {!compact && (
           <span
             className={cn(
-              'shrink-0 px-1 font-mono text-[10px]',
-              group.kind === 'manual' ? 'bg-brand/15 text-brand' : 'border text-muted-foreground',
+              'shrink-0 rounded-full px-1.5 font-mono text-[10px] leading-4',
+              group.kind === 'manual' ? 'bg-brand-tint text-brand' : 'bg-track text-muted-foreground',
             )}
           >
             {KIND_TAG[group.kind]}
           </span>
         )}
         {!compact && allStopped && (
-          <span className="shrink-0 bg-muted px-1 font-mono text-[10px] text-foreground">all stopped</span>
+          <span className="shrink-0 rounded-full bg-track px-1.5 font-mono text-[10px] text-foreground leading-4">
+            all stopped
+          </span>
         )}
         {!compact && (
           <span className="shrink-0 truncate font-mono text-[11px] text-muted-foreground">{groupSummary(group)}</span>

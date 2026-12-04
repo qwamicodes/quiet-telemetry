@@ -55,24 +55,24 @@ export function SourceItem({
             search={{ source: source.name }}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              // Nested under a group: single-line 28px (the group already says the kind).
-              nested ? 'h-7 pr-3 pl-7' : 'h-9 px-3',
-              'group relative flex items-center gap-2.5 text-left outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent',
-              active &&
-                'bg-sidebar-accent text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-brand',
+              // soft · source list item: on the grey canvas, radius 9; the selected source lifts onto a
+              // white pill (500). No rail, no border. Nested under a group: one line, 28px, indented 28.
+              nested ? 'h-control-sm pr-3 pl-7' : 'h-control-sm px-3',
+              'group relative flex items-center gap-2.5 rounded-md text-ink-2 text-left outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring/35',
+              active && 'bg-surface font-medium text-foreground hover:bg-surface',
             )}
           />
         }
       >
         <StatusDot status={status} />
-        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
           <span className="flex min-w-0 items-baseline gap-1">
-            <span ref={nameRef} className="truncate text-[13px]">
+            <span ref={nameRef} className="truncate text-body">
               {label}
             </span>
             {source.format === 'v0.1.0' && (
               <span
-                className="shrink-0 font-mono text-[11px] text-status-warn"
+                className="shrink-0 font-mono font-normal text-[11px] text-warn-ink"
                 title="Still writes the v0.1.0 log format · Sources → Upgrade"
               >
                 · v0.1.0
@@ -80,13 +80,16 @@ export function SourceItem({
             )}
           </span>
           {!nested && (
-            <span className="truncate font-mono text-[11px] text-muted-foreground">{kindLabel(source.kind)}</span>
+            <span className="shrink-0 truncate font-mono font-normal text-[11px] text-faint">
+              {kindLabel(source.kind)}
+            </span>
           )}
         </span>
         <span
           className={cn(
-            'shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums',
-            flag === 'err' && !source.paused && 'text-status-err',
+            'shrink-0 font-mono font-normal text-[11px] text-muted-foreground tabular-nums',
+            // The rate slot switches to a word when there is no rate.
+            flag === 'err' && !source.paused && 'font-medium font-sans text-err-ink',
           )}
         >
           {rateText}
@@ -97,10 +100,10 @@ export function SourceItem({
         align="start"
         alignOffset={nested ? 22 : 10}
         sideOffset={4}
-        arrow={false}
-        className="flex-col items-start gap-0.5 border border-border bg-popover px-2 py-1.5 text-popover-foreground shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+        // soft · tooltip: the rich tooltip is a white card at radius 11.
+        className="flex-col items-start gap-0.5 rounded-lg bg-popover px-3 py-2 text-popover-foreground"
       >
-        <span className="font-medium text-xs">{source.name}</span>
+        <span className="font-medium text-ui">{source.name}</span>
         <span className="font-mono text-[11px] text-muted-foreground">
           {[group, rateText, flag === 'lost' ? null : STATUS_LABEL[status]].filter(Boolean).join(' · ')}
         </span>

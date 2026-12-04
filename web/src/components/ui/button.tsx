@@ -2,31 +2,47 @@ import { Button as ButtonPrimitive } from '@base-ui/react/button'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
+/**
+ * soft · 02 atoms → button. Text buttons are pills; icon-only buttons are rounded
+ * squares that line up with inputs and toolbars. No outlines: tone sets a button
+ * apart, hover and pressed go one tone step, focus adds the brand ring outside.
+ */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-none border border-transparent bg-clip-padding text-xs font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/35 disabled:pointer-events-none disabled:opacity-40 aria-invalid:ring-2 aria-invalid:ring-destructive/35 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/80',
+        /** Primary: ink fill, flips to light ink in dark. */
+        default: 'bg-primary text-primary-foreground hover:bg-primary/85 active:bg-primary',
+        /** On a canvas the secondary fill is the white sheet (soft has no outlined buttons). */
         outline:
-          'border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
+          'bg-surface text-foreground hover:bg-hover active:bg-sunken aria-expanded:bg-hover dark:bg-sunken dark:hover:bg-track dark:active:bg-track',
+        /** Secondary: canvas grey on a white sheet, one step above the sheet in dark. */
         secondary:
-          'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+          'bg-canvas text-foreground hover:bg-track active:bg-sunken aria-expanded:bg-track dark:bg-sunken dark:hover:bg-track dark:active:bg-track',
         ghost:
-          'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50',
+          'text-ink-2 hover:bg-hover hover:text-foreground active:bg-canvas aria-expanded:bg-hover aria-expanded:text-foreground dark:active:bg-sunken',
         destructive:
-          'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
-        link: 'text-primary underline-offset-4 hover:underline',
+          'bg-err-bg text-err-ink hover:bg-[color-mix(in_srgb,var(--soft-err-bg),var(--soft-err)_12%)] focus-visible:ring-destructive/35',
+        link: 'h-auto! rounded-sm px-0! text-brand underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
-        xs: "h-6 gap-1 rounded-none px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded-none px-2.5 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: 'h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
-        icon: 'size-8',
-        'icon-xs': "size-6 rounded-none [&_svg:not([class*='size-'])]:size-3",
-        'icon-sm': 'size-7 rounded-none',
-        'icon-lg': 'size-9',
+        /** md · 28 · 13px, the default. */
+        default:
+          'h-control-sm px-3 text-ui has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 has-[>svg:first-child]:pl-2.5',
+        /** sm · 24 · 12px. */
+        xs: "h-control-xs px-2.5 text-small has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 has-[>svg:first-child]:pl-2 [&_svg:not([class*='size-'])]:size-3",
+        /** md · 28 · 13px. */
+        sm: 'h-control-sm px-3 text-ui has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 has-[>svg:first-child]:pl-2.5',
+        /** lg · 34 · 14px: empty states, panels. */
+        lg: 'h-control px-4 text-body has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3 has-[>svg:first-child]:pl-3',
+        /** Toolbar: 38 square at radius 11. */
+        icon: "size-control-lg rounded-lg [&_svg:not([class*='size-'])]:size-4",
+        /** Row action: 24 square at radius 6. */
+        'icon-xs': "size-control-xs rounded-sm [&_svg:not([class*='size-'])]:size-3.5",
+        /** Top bar: 28 circle. */
+        'icon-sm': 'size-control-sm rounded-full',
+        'icon-lg': "size-control-lg rounded-lg [&_svg:not([class*='size-'])]:size-4",
       },
     },
     defaultVariants: {

@@ -15,7 +15,7 @@ export function CopyButton({
   label?: string
   /** For the toast: `Token copied`. */
   what?: string
-  variant?: 'outline' | 'ghost' | 'default'
+  variant?: 'outline' | 'secondary' | 'ghost' | 'default'
   /** Just the icon; the label stays as the accessible name. */
   iconOnly?: boolean
 }) {
@@ -33,9 +33,11 @@ export function CopyButton({
   return (
     <Button
       type="button"
-      size={iconOnly ? 'icon-sm' : 'sm'}
+      size={iconOnly ? 'icon-sm' : 'xs'}
       variant={variant}
       onClick={copy}
+      // soft · code block: Copy turns into a green "Copied" pill.
+      className={done ? 'bg-ok-bg text-ok-ink hover:bg-ok-bg' : undefined}
       aria-label={what ? `Copy ${what.toLowerCase()}` : label}
     >
       {done ? <CheckIcon /> : <CopyIcon />}

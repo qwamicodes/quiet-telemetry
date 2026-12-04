@@ -13,7 +13,7 @@ quiet is one Rust binary with the web UI built in. It runs on a single host, rea
 
 ![The quiet stream: one source, one row per request, with flow, result and duration](docs/assets/stream.png)
 
-**Status:** [v0.1.3](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.1.3) is the latest release: the quiet-logging skill on Elysia, Hono, Django, Gin and chi, opt-in Docker sources, and quiet's own brand. See the [CHANGELOG](CHANGELOG.md).
+**Status:** [v0.1.4](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.1.4) is the latest release: a softer look for sign-in, connect and the stream, rows that open into the request's story, and a time ruler you can drag, scroll and zoom back across days. See the [CHANGELOG](CHANGELOG.md).
 
 ## What you get
 

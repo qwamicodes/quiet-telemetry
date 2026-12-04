@@ -44,7 +44,10 @@ export function PasswordMeter({ value }: { value: string }) {
         {[1, 2, 3, 4].map((i) => (
           <span
             key={i}
-            className={cn('h-0.5 flex-1', i <= score ? (score === 1 ? 'bg-level-error' : 'bg-status-ok') : 'bg-muted')}
+            className={cn(
+              'h-0.5 flex-1 rounded-full',
+              i <= score ? (score === 1 ? 'bg-level-error' : 'bg-status-ok') : 'bg-track',
+            )}
           />
         ))}
       </div>

@@ -10,9 +10,9 @@ const KEY = 'quiet.theme'
 function stored(): ThemePref {
   try {
     const v = localStorage.getItem(KEY)
-    return v === 'light' || v === 'system' ? v : 'dark'
+    return v === 'dark' || v === 'system' ? v : 'light'
   } catch {
-    return 'dark'
+    return 'light'
   }
 }
 
@@ -23,18 +23,19 @@ const media = () =>
 
 const resolve = (pref: ThemePref): Theme => (pref === 'system' ? (media()?.matches ? 'light' : 'dark') : pref)
 
-/** Put the theme class on <html>. index.html ships `class="dark"`, so first paint is already dark. */
+/** Put the theme class on <html>. A script in index.html does the same before first paint. */
 function apply(theme: Theme) {
   const root = document.documentElement
   root.classList.remove('dark', 'light')
   root.classList.add(theme)
   root.style.colorScheme = theme
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e0f11' : '#f1f1f2')
   applyAppearance(theme)
 }
 
 const Ctx = createContext<{ theme: Theme; pref: ThemePref; setTheme: (t: ThemePref) => void } | null>(null)
 
-/** Dark by default (Lyra is dark-first); light or System is one choice away. Remembered per browser. */
+/** Light by default (soft is light-first); dark or System is one choice away. Remembered per browser. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [pref, set] = useState<ThemePref>(stored)
   const [theme, setResolved] = useState<Theme>(() => resolve(stored()))
