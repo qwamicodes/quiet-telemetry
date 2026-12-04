@@ -122,7 +122,7 @@ export function FilterBar({
   onWrap: (w: boolean) => void
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 px-5 pt-3">
+    <div className="flex shrink-0 items-center gap-2 p-3">
       {/* soft · Filter bar: a white 38px field at radius 11 on the canvas; focus adds the brand ring. */}
       <div className="flex h-control-lg min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-surface px-3.5 focus-within:ring-2 focus-within:ring-ring/35">
         <FilterIcon className="size-3.5 shrink-0 text-muted-foreground" />

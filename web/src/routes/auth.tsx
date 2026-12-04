@@ -61,7 +61,7 @@ function Heading({ title, sub }: { title: string; sub?: ReactNode }) {
 
 function HostCheck({ ok, title, detail }: { ok: boolean | null; title: string; detail: string }) {
   return (
-    <li className="flex gap-2.5 border-b py-2.5 last:border-b-0">
+    <li className="flex gap-2.5 py-2">
       <span
         className={cn(
           'mt-0.5 [&_svg]:size-3.5',
@@ -93,11 +93,11 @@ function ThisHost({ host, checkedAt }: { host: SetupHost; checkedAt: number }) {
           ? { ok: null, title: 'Docker socket', detail: 'connecting…' }
           : { ok: false, title: 'Docker socket not readable', detail: 'mount /var/run/docker.sock read-only' }
   return (
-    <aside aria-label="This host" className="w-full max-w-[340px] self-center border bg-card p-5">
+    <aside aria-label="This host" className="w-full max-w-[340px] self-center rounded-xl bg-card p-5">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="font-medium text-sm">This host</h2>
         {checkedAt > 0 && (
-          <span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+          <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
             checked{' '}
             {new Date(checkedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })}
           </span>
@@ -155,15 +155,17 @@ export function SetupPage() {
             title="Set up quiet"
             sub="You're the first person here, so this account becomes the owner. Invite teammates once you're in."
           />
-          <ol className="mb-5 flex gap-5 text-sm">
+          <ol className="mb-5 flex gap-5 font-medium text-[13px]">
             <li className="flex items-center gap-2">
-              <span className="flex size-5 items-center justify-center border border-foreground font-mono text-[11px]">
+              <span className="flex size-5 items-center justify-center rounded-full bg-foreground font-mono text-[11px] text-background">
                 1
               </span>
               Owner account
             </li>
             <li className="flex items-center gap-2 text-muted-foreground">
-              <span className="flex size-5 items-center justify-center border font-mono text-[11px]">2</span>
+              <span className="flex size-5 items-center justify-center rounded-full bg-secondary font-mono text-[11px]">
+                2
+              </span>
               Connect a source
             </li>
           </ol>
@@ -285,16 +287,18 @@ export function SignInPage() {
           <SubmitButton pending={login.isPending}>Sign in</SubmitButton>
         </form>
         {forgot && (
-          <div className="mt-5 flex flex-col gap-2.5 border border-dashed p-3.5" role="note">
-            <div className="flex items-center gap-2 font-medium text-[13px] [&_svg]:size-3.5">
+          <div className="mt-5 flex flex-col gap-2 rounded-lg bg-accent p-3" role="note">
+            <div className="flex items-center gap-2 font-semibold text-xs [&_svg]:size-3.5 [&_svg]:text-muted-foreground">
               <TerminalIcon /> Password resets happen on the server
             </div>
             <p className="text-muted-foreground text-xs">
               There's no reset email in v0.1. Ask an owner for a reset link (Settings → Members), or anyone with shell
               access to the host can run:
             </p>
-            <div className="flex items-center justify-between gap-2 border bg-background py-1 pr-1 pl-2.5">
-              <code className="truncate font-mono text-xs">$ quiet admin reset-password &lt;email&gt;</code>
+            <div className="flex h-8 items-center justify-between gap-2 rounded-lg bg-card pr-1 pl-2.5">
+              <code className="truncate font-mono text-xs">
+                <span className="text-muted-foreground">$</span> quiet admin reset-password &lt;email&gt;
+              </code>
               <CopyButton text="quiet admin reset-password " label="Copy command" variant="ghost" iconOnly />
             </div>
             <p className="text-muted-foreground text-xs">
@@ -311,7 +315,10 @@ export function SignInPage() {
 
 function Initial({ name }: { name: string }) {
   return (
-    <span aria-hidden className="flex size-8 shrink-0 items-center justify-center border bg-muted font-mono text-xs">
+    <span
+      aria-hidden
+      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-card font-medium font-mono text-xs"
+    >
       {(name.trim()[0] ?? '?').toUpperCase()}
     </span>
   )
@@ -348,12 +355,12 @@ function InviteDead({ problem }: { problem: InviteProblem }) {
     new Date(ts).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   return (
     <AuthCard>
-      <span className="mb-5 flex size-9 items-center justify-center border text-level-warn [&_svg]:size-4">
+      <span className="mb-5 flex size-9 items-center justify-center rounded-md bg-level-warn-muted text-level-warn [&_svg]:size-4">
         <ClockIcon />
       </span>
       <Heading title={title} sub="Nothing was created. You can still join once you have a new link." />
       {inv && (
-        <dl className="mb-5 grid grid-cols-[96px_1fr] font-mono text-xs [&>*]:border-b [&>*]:py-1.5">
+        <dl className="mb-5 grid grid-cols-[96px_1fr] font-mono text-xs [&>*]:py-1.5">
           <dt className="text-brand">invite</dt>
           <dd className="text-muted-foreground">{inv.preview}</dd>
           {inv.email && (
@@ -381,6 +388,7 @@ function InviteDead({ problem }: { problem: InviteProblem }) {
           text={`Hi ${by}, my quiet invite link ${problem.code === 'expired' ? 'expired' : "doesn't work"}. Could you copy me a fresh one from Settings → Members?`}
           label={`Copy message for ${by.split(' ')[0]}`}
           what="Message"
+          variant="secondary"
         />
         <Button nativeButton={false} render={<Link to="/signin" />} className="flex-1">
           Go to sign in <ArrowRightIcon />
@@ -412,7 +420,7 @@ export function InvitePage() {
       <AuthFrame>
         <AuthCard>
           <Heading title="Could not check this invite" sub={message(lookup.error)} />
-          <Button variant="outline" onClick={() => lookup.refetch()}>
+          <Button variant="secondary" onClick={() => lookup.refetch()}>
             Try again
           </Button>
         </AuthCard>
@@ -452,7 +460,7 @@ export function InvitePage() {
               : `A calm view of ${team}’s logs. Members can read every source.`
           }
         />
-        <div className="mb-5 flex items-center gap-3 border p-3">
+        <div className="mb-5 flex items-center gap-3 rounded-lg bg-accent p-3">
           <Initial name={inv.created_by} />
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="text-[13px]">
@@ -462,7 +470,9 @@ export function InvitePage() {
               {daysLeft(inv.expires)} · {fmtDay(inv.expires)}
             </span>
           </div>
-          <span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{inv.role}</span>
+          <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+            {inv.role}
+          </span>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4" aria-label="Accept invite">
           <Field
@@ -546,7 +556,7 @@ export function ResetPage() {
     return (
       <AuthFrame>
         <AuthCard>
-          <span className="mb-5 flex size-9 items-center justify-center border text-level-warn [&_svg]:size-4">
+          <span className="mb-5 flex size-9 items-center justify-center rounded-md bg-level-warn-muted text-level-warn [&_svg]:size-4">
             <KeyRoundIcon />
           </span>
           <Heading
@@ -632,7 +642,7 @@ export function BrokenAuthLink() {
   return (
     <AuthFrame>
       <AuthCard>
-        <span className="mb-5 flex size-9 items-center justify-center border text-level-warn [&_svg]:size-4">
+        <span className="mb-5 flex size-9 items-center justify-center rounded-md bg-level-warn-muted text-level-warn [&_svg]:size-4">
           <LinkIcon />
         </span>
         <Heading title="This link is broken" sub="Part of it is missing or mistyped. Copy the whole link again." />

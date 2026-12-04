@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import {
+  ArrowRightIcon,
   BotIcon,
   CopyIcon,
   CornerDownLeftIcon,
+  EllipsisIcon,
   GaugeIcon,
   GitForkIcon,
   KeyboardIcon,
@@ -47,7 +49,7 @@ function Keys({ k }: { k: string }) {
   return (
     <CommandShortcut className="tracking-normal">
       {k.split(' ').map((x) => (
-        <Kbd key={x} className="h-[18px] min-w-[18px] border bg-transparent font-mono text-[10px]">
+        <Kbd key={x} className="h-[18px] min-w-[18px] font-mono text-[10px]">
           {x}
         </Kbd>
       ))}
@@ -60,7 +62,7 @@ function Enter() {
   return (
     <Kbd
       data-slot="command-shortcut"
-      className="ml-auto hidden h-[18px] min-w-[18px] border bg-transparent group-data-selected/command-item:inline-flex"
+      className="ml-auto hidden h-[18px] min-w-[18px] group-data-selected/command-item:inline-flex"
     >
       <CornerDownLeftIcon />
     </Kbd>
@@ -103,6 +105,8 @@ export function CommandPalette({
   const navigate = useNavigate()
   const { theme, toggle } = useTheme()
   const [query, setQuery] = useState('')
+  /** Groups whose "N more" row was opened. */
+  const [moreOpen, setMoreOpen] = useState<Record<string, boolean>>({})
   const id = query.trim()
   const settled = useDebounced(id, 200)
   const matches = useIdMatches(open ? settled : '').data ?? []
@@ -113,6 +117,11 @@ export function CommandPalette({
   // Sources under their group (board v0.1-03.9); a group opens Sources filtered, it never streams.
   const custom = useCustomGroups()
   const grouped = groupSources(sources, sources, undefined, custom)
+  // 03.9 counts: how many sources the query matches, overall and per group.
+  const q = query.trim().toLowerCase()
+  const hits = (names: { name: string }[]) => names.filter((s) => !q || s.name.toLowerCase().includes(q)).length
+  const matchCount = hits(sources)
+  const groupsHit = grouped.filter((g) => hits(g.rows) > 0).length
   const sourceItem = (s: SourceInfo) => {
     const rate = rates[s.name]
     const live = isRecent(s.last_ts)
@@ -163,7 +172,7 @@ export function CommandPalette({
             }}
           />
           <span className="pointer-events-none absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-2 font-mono text-[11px] text-muted-foreground">
-            sources, groups, flow ids, actions <Kbd className="border bg-transparent font-mono">esc</Kbd>
+            sources, groups, flow ids, actions <Kbd className="font-mono">esc</Kbd>
           </span>
         </div>
         <CommandList className="max-h-[28rem]">
@@ -175,14 +184,50 @@ export function CommandPalette({
             <CommandGroup
               key={g.key}
               heading={
-                <span className="flex items-center gap-1.5">
-                  {i === 0 && <span className="sr-only">Sources · </span>}
-                  <GroupIcon kind={g.kind} className="size-3" />
-                  <span className="font-mono normal-case tracking-normal">{g.name}</span>
+                <span className="flex w-full flex-col gap-1.5">
+                  {/* 03.9: "Sources" with the match count, then each group with how many of its sources match. */}
+                  {i === 0 && (
+                    <span className="flex w-full items-center justify-between">
+                      <span>Sources</span>
+                      <span className="font-mono text-[11px]">
+                        {matchCount} {matchCount === 1 ? 'match' : 'matches'} · {groupsHit}{' '}
+                        {groupsHit === 1 ? 'group' : 'groups'}
+                      </span>
+                    </span>
+                  )}
+                  <span className="flex w-full items-center gap-1.5">
+                    <GroupIcon kind={g.kind} className="size-3" />
+                    <span className="font-mono normal-case tracking-normal">{g.name}</span>
+                    <span className="ml-auto font-mono text-[11px]">
+                      {hits(g.rows)} of {g.total}
+                    </span>
+                  </span>
                 </span>
               }
             >
-              {g.rows.map(sourceItem)}
+              {(() => {
+                // 03.9: four per group, then one "N more" row that opens the rest.
+                const rows = g.rows.filter((r) => !q || r.name.toLowerCase().includes(q))
+                const extra = rows.slice(4)
+                if (moreOpen[g.key] || extra.length === 0) return rows.map(sourceItem)
+                return (
+                  <>
+                    {rows.slice(0, 4).map(sourceItem)}
+                    <CommandItem
+                      value={`more ${g.name} ${extra.map((r) => r.name).join(' ')}`}
+                      onSelect={() => setMoreOpen((o) => ({ ...o, [g.key]: true }))}
+                    >
+                      <EllipsisIcon />
+                      <span className="truncate text-muted-foreground">
+                        {extra.length} more: {extra.map((r) => r.name).join(', ')}
+                      </span>
+                      <CommandShortcut className="tracking-normal">
+                        <ArrowRightIcon />
+                      </CommandShortcut>
+                    </CommandItem>
+                  </>
+                )
+              })()}
             </CommandGroup>
           ))}
           {grouped.length > 0 && (
@@ -223,7 +268,7 @@ export function CommandPalette({
                         {f ? `${f.title} · ${f.status === 'error' ? 'failed' : f.status} · ` : ''}
                         {fmtClock(m.ts)}
                       </span>
-                      <CommandShortcut className="border px-1 font-mono text-[10px] tracking-normal">
+                      <CommandShortcut className="rounded-xs bg-canvas px-1 font-mono text-[10px] tracking-normal dark:bg-sunken">
                         {m.id.key}
                       </CommandShortcut>
                     </CommandItem>
@@ -344,9 +389,9 @@ export function CommandPalette({
         </CommandList>
         <div className="flex items-center justify-between border-t px-3 py-2 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <Kbd className="border bg-transparent">↑</Kbd>
-            <Kbd className="border bg-transparent">↓</Kbd> move{' '}
-            <Kbd className="ml-2 border bg-transparent">
+            <Kbd>↑</Kbd>
+            <Kbd>↓</Kbd> move{' '}
+            <Kbd className="ml-2">
               <CornerDownLeftIcon />
             </Kbd>{' '}
             stream source

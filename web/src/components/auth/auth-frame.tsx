@@ -50,7 +50,7 @@ export function AuthFrame({ children, footer }: { children: ReactNode; footer?: 
 
 export function AuthCard({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <section className={cn('w-full max-w-[420px] border bg-card p-7 text-card-foreground', className)}>
+    <section className={cn('w-full max-w-[420px] rounded-xl bg-card p-7 text-card-foreground', className)}>
       {children}
     </section>
   )
@@ -87,7 +87,7 @@ export function Field({
 export function FormError({ children }: { children?: ReactNode }) {
   if (!children) return null
   return (
-    <p role="alert" className="border border-level-error/40 bg-level-error-muted px-2.5 py-2 text-level-error text-xs">
+    <p role="alert" className="rounded-lg bg-level-error-muted px-2.5 py-2 text-level-error text-xs">
       {children}
     </p>
   )

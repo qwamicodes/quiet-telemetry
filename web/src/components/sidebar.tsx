@@ -1,14 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import {
-  BookOpenIcon,
-  ChevronsDownUpIcon,
-  KeyboardIcon,
-  PlugIcon,
-  PlusIcon,
-  RowsIcon,
-  SearchIcon,
-  SettingsIcon,
-} from 'lucide-react'
+import { ChevronsDownUpIcon, KeyboardIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Logo } from '@/components/logo'
 import { SIDEBAR_ID, SidebarResizeHandle } from '@/components/sidebar-resize'
@@ -30,14 +21,12 @@ import { type ChangeKind, setWhatsNewOpen, useWhatsNew } from '@/lib/whats-new'
 
 function NavItem({
   to,
-  icon,
   badge,
   dot,
   marker,
   children,
 }: {
   to: '/' | '/search' | '/sources' | '/settings' | '/guide'
-  icon: ReactNode
   badge?: string
   /** A small brand dot after the label (Guide, 11.6 A). */
   dot?: string
@@ -49,15 +38,15 @@ function NavItem({
     <Link
       to={to}
       activeOptions={{ exact: to !== '/settings' && to !== '/guide', includeSearch: false }}
-      className="flex h-7 items-center gap-2.5 px-3 text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent data-[status=active]:bg-sidebar-accent data-[status=active]:text-foreground [&_svg]:size-3.5"
+      // soft · sidebar: 34px items at radius 9 with no icons; the current page lifts onto white (500).
+      className="flex h-control items-center gap-2.5 rounded-md px-2.5 text-body text-ink-2 outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring/35 data-[status=active]:bg-surface data-[status=active]:font-medium data-[status=active]:text-foreground"
     >
-      {icon}
       <span className="flex flex-1 items-center gap-2">
         {children}
-        {dot && <span role="img" aria-label={dot} className="size-1.5 bg-brand" />}
+        {dot && <span role="img" aria-label={dot} className="size-1.5 rounded-full bg-brand" />}
       </span>
       {marker && <Marker kind={marker} />}
-      {badge && <span className="font-mono text-[11px] text-muted-foreground">{badge}</span>}
+      {badge && <span className="font-normal text-muted-foreground text-small">{badge}</span>}
     </Link>
   )
 }
@@ -102,7 +91,8 @@ export function Sidebar({
       data-slot="app-sidebar"
       data-hidden={hidden ? '' : undefined}
       aria-label="Sidebar"
-      className="relative flex min-h-0 w-62 shrink-0 flex-col border-sidebar-border border-r bg-sidebar text-sidebar-foreground"
+      // soft · sidebar: on the grey canvas, no border; the selected row is the only white.
+      className="relative flex min-h-0 w-62 shrink-0 flex-col bg-sidebar text-sidebar-foreground"
     >
       <div className="flex h-14 items-center justify-between px-4">
         <Logo />
@@ -115,7 +105,7 @@ export function Sidebar({
               : `v${health?.version ?? ''} · What's new`
           }
           title="What's new"
-          className="flex h-4.5 items-center gap-1.25 border border-border px-1.5 font-medium font-mono text-[11px] text-muted-foreground leading-3 outline-none hover:text-foreground focus-visible:border-ring"
+          className="flex h-5 items-center gap-1.25 rounded-sm bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground leading-3 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35"
         >
           v{health ? health.version : '…'}
           {whatsNew.unseen.length > 0 && <UnseenDot />}
@@ -126,9 +116,10 @@ export function Sidebar({
         <button
           type="button"
           onClick={onOpenPalette}
-          className="flex h-7 w-full items-center gap-2 border border-input px-2 text-muted-foreground outline-none hover:bg-sidebar-accent focus-visible:border-ring"
+          // soft · input · query: in the sidebar the command input sits sunken on the canvas (34, radius 9).
+          className="flex h-control w-full items-center gap-2 rounded-md bg-sunken px-2.5 text-muted-foreground text-ui outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring/35"
         >
-          <SearchIcon className="size-3.5" />
+          <SearchIcon className="size-3.5 text-foreground" />
           <span className="flex-1 text-left">Jump to…</span>
           <KbdGroup>
             <Kbd>⌘</Kbd>
@@ -138,26 +129,20 @@ export function Sidebar({
       </div>
 
       <nav className="mt-4 flex flex-col gap-0.5 px-3">
-        <NavItem to="/" icon={<RowsIcon />} marker={whatsNew.marker('stream')}>
+        <NavItem to="/" marker={whatsNew.marker('stream')}>
           Stream
         </NavItem>
-        <NavItem to="/search" icon={<SearchIcon />} badge={health ? fmtWindow(health.retention_ms) : undefined}>
+        <NavItem to="/search" badge={health ? fmtWindow(health.retention_ms) : undefined}>
           Search
         </NavItem>
-        <NavItem
-          to="/sources"
-          icon={<PlugIcon />}
-          marker={whatsNew.marker('sources')}
-          badge={sources ? String(sources.length) : undefined}
-        >
+        <NavItem to="/sources" marker={whatsNew.marker('sources')} badge={sources ? String(sources.length) : undefined}>
           Sources
         </NavItem>
-        <NavItem to="/settings" icon={<SettingsIcon />} marker={whatsNew.marker('settings')}>
+        <NavItem to="/settings" marker={whatsNew.marker('settings')}>
           Settings
         </NavItem>
         <NavItem
           to="/guide"
-          icon={<BookOpenIcon />}
           marker={whatsNew.marker('guide')}
           dot={noPass ? 'No source passes Check my logs yet' : undefined}
         >
@@ -165,7 +150,7 @@ export function Sidebar({
         </NavItem>
       </nav>
 
-      <div className="mt-6 flex items-center justify-between px-4 pb-1.5 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+      <div className="mt-6 flex items-center justify-between px-5 pb-2 text-muted-foreground text-small">
         <span>Sources</span>
         <span className="flex items-center gap-1">
           {listed?.length ?? ''}
@@ -175,18 +160,18 @@ export function Sidebar({
               aria-label={allCollapsed(keys) ? 'Expand all groups' : 'Collapse all groups'}
               title={allCollapsed(keys) ? 'Expand all groups' : 'Collapse all groups'}
               onClick={() => toggleAll(keys)}
-              className="flex size-4 items-center justify-center hover:text-foreground [&_svg]:size-3"
+              className="flex size-5 items-center justify-center rounded-sm hover:bg-sunken hover:text-foreground [&_svg]:size-3"
             >
               <ChevronsDownUpIcon />
             </button>
           )}
         </span>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3">
         {sources?.length === 0 && (
-          <div className="flex flex-col gap-1 border border-sidebar-border border-dashed px-3 py-2.5">
-            <span className="text-[13px] text-foreground">Nothing connected yet</span>
-            <span className="text-muted-foreground text-xs">Sources appear here as soon as they send a line.</span>
+          <div className="flex flex-col gap-1 rounded-lg bg-sunken/60 px-3 py-2.5">
+            <span className="text-foreground text-ui">Nothing connected yet</span>
+            <span className="text-muted-foreground text-small">Sources appear here as soon as they send a line.</span>
           </div>
         )}
         {(groups.length ? groups : [{ key: 'all', name: 'Sources', rows: listed ?? [] }]).map((g) => {
@@ -194,7 +179,7 @@ export function Sidebar({
           const collapsed = !flat && isCollapsed(g.key)
           const rows = collapsed ? g.rows.filter((s) => onStream && s.name === activeSource) : g.rows
           return (
-            <section key={g.key} aria-label={g.name}>
+            <section key={g.key} aria-label={g.name} className="flex flex-col gap-0.5">
               {!flat && 'kind' in g && (
                 <SourceGroupHeader group={g} collapsed={collapsed} onToggle={() => toggle(g.key)} compact />
               )}
@@ -214,7 +199,8 @@ export function Sidebar({
         })}
         <Link
           to="/connect"
-          className="mt-3 flex h-8 items-center justify-center gap-1.5 border border-sidebar-border border-dashed text-muted-foreground text-xs outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:bg-sidebar-accent [&_svg]:size-3.5"
+          // soft · source list item: "Connect a source" is plain text, no dashed box.
+          className="flex h-control shrink-0 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground text-ui outline-none hover:bg-sunken hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 [&_svg]:size-3.5"
         >
           <PlusIcon /> Connect a source
         </Link>
@@ -228,7 +214,7 @@ export function Sidebar({
             aria-label="Keyboard shortcuts (?)"
             title="Keyboard shortcuts (?)"
             onClick={onOpenShortcuts}
-            className="absolute top-1/2 right-3 flex size-7 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground [&_svg]:size-4"
+            className="absolute top-1/2 right-3 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-foreground hover:bg-sunken [&_svg]:size-4"
           >
             <KeyboardIcon />
           </button>

@@ -138,9 +138,13 @@ describe('stream page', () => {
 
     await user.click(row)
     const preview = await screen.findByTestId('row-preview')
+    expect(within(preview).getByText('What it recorded')).toBeInTheDocument()
+    expect(within(preview).getByRole('button', { name: /^Open flow$/ })).toBeInTheDocument()
+    // "All N fields" opens the whole line, grouped and searchable.
+    await user.click(within(preview).getByRole('button', { name: /^All \d+ fields$/ }))
     expect(within(preview).getByText('request_id')).toBeInTheDocument()
-    expect(within(preview).getByText('db')).toBeInTheDocument()
-    expect(within(preview).getByRole('button', { name: /Open flow/ })).toBeInTheDocument()
+    // db is a recorded entity, and listed again under Recorded in All fields.
+    expect(within(preview).getAllByText('db')).toHaveLength(2)
 
     // j moves the open preview to the next line; a text line previews its raw text.
     await user.keyboard('j')

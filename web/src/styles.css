@@ -133,6 +133,10 @@
   --spacing-control-lg: 38px;
   --spacing-row: var(--row-h);
 
+  /* Motion: strong curves; Tailwind's built-in ease-out / ease-in-out are too weak for UI. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
   /* Elevation: tone first, one shadow only for things that float. */
   --shadow-float: var(--soft-shadow-float);
   --shadow-focus: 0 0 0 2px color-mix(in srgb, var(--brand) 35%, transparent);
@@ -171,6 +175,10 @@
   --soft-info-bar: #a7aaf0;
   --soft-on-brand: #ffffff;
   --soft-shadow-float: 0 6px 20px rgb(17 18 20 / 8%);
+
+  /* skeletons (skullet): bars a step under the white sheet, the pulse fades them toward it */
+  --skullet-base: var(--soft-sunken);
+  --skullet-highlight: var(--soft-hover);
 }
 
 .dark {
@@ -203,6 +211,9 @@
   --soft-info-bar: rgb(128 135 255 / 55%); /* no Paper twin */
   --soft-on-brand: #0e0f11;
   --soft-shadow-float: 0 6px 20px rgb(0 0 0 / 40%); /* dialog · sheet board: the shadow deepens in dark */
+
+  --skullet-base: var(--soft-sunken);
+  --skullet-highlight: var(--soft-track);
 }
 
 /* Roles → soft palette, one mapping for both themes (portal · soft · v0.1 tokens). */

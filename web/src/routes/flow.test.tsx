@@ -254,7 +254,8 @@ beforeEach(() => {
         const ok = (flow: Flow): FlowResponse => ({ flow, since: T - 86_400_000, until: T, took_ms: 3 })
         if (p.get('id') === 'req_old' && p.get('at'))
           return json({ ...ok(multi), retained: { location: 'garage-local', at: T - 12 * 86_400_000, lines: 3 } })
-        if (p.get('id') === 'req_1' || p.get('id') === 'payout:1' || p.get('line') === '3') return json(ok(multi))
+        if (p.get('id') === 'req_1' || p.get('id') === 'payout:1' || ['1', '3'].includes(p.get('line') ?? ''))
+          return json(ok(multi))
         if (p.get('id') === 'req_9' || p.get('line') === '7') return json(ok(one))
         if (p.get('id') === 'trace_1') return json(ok(traced))
         if (p.get('id') === 'req_gone') return json({ ...notFound, id: 'req_gone', close: [] }, 404)
@@ -483,7 +484,7 @@ describe('flow route', () => {
 })
 
 describe('stream → flow', () => {
-  it('the row preview counts its flow’s events; Enter opens the selected line as a flow', async () => {
+  it('the open row counts its flow’s lines; Enter opens the selected line as a flow', async () => {
     const user = userEvent.setup()
     const router = renderAt('/?source=api')
     const row = await screen.findByText('create_payout', {}, { timeout: 5000 })
@@ -491,11 +492,11 @@ describe('stream → flow', () => {
     expect(screen.getByText('120ms')).toBeInTheDocument() // duration column
 
     await user.click(row)
-    // The open preview asks for its flow's summary: 3 events across both sources.
-    await waitFor(() => expect(screen.getByTestId('row-preview')).toHaveTextContent('3 events across api, worker'), {
+    // The open row asks for its flow: Connected counts the lines that share its id.
+    await waitFor(() => expect(screen.getByTestId('row-preview')).toHaveTextContent('3 lines in this flow'), {
       timeout: 3000,
     })
-    expect(calls.filter((c) => c === '/api/flow-summaries')).toHaveLength(1)
+    expect(calls.filter((c) => c === '/api/flow?line=1')).toHaveLength(1)
     await user.keyboard('{Enter}')
     await waitFor(() => expect(router.state.location.pathname).toBe('/flow/req_1'))
     expect(router.state.location.search).toEqual({ line: 1 })

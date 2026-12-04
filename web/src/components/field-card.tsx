@@ -17,12 +17,12 @@ import {
   XIcon,
 } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useMemo, useState } from 'react'
+import { SkeletonBox } from 'skullet/react'
 import { DiagramIcon } from '@/components/diagram/diagram-icon'
 import { LevelBadge } from '@/components/level-badge'
 import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { LogLine } from '@/gen'
@@ -189,10 +189,7 @@ function ParsedBadge({ root }: { root: string }) {
 /** "N string values parsed as JSON · Show as sent" (only when a value parsed). */
 function ParsedBar({ count, asSent, onToggle }: { count: number; asSent: boolean; onToggle: () => void }) {
   return (
-    <div
-      data-testid="parsed-bar"
-      className="flex items-center gap-2 px-4 pb-2 font-mono text-[11px] text-muted-foreground"
-    >
+    <div data-testid="parsed-bar" className="flex items-center gap-2 px-4 pb-2 text-muted-foreground text-small">
       <BracesIcon className="size-3 shrink-0" />
       <span className="flex-1 truncate">
         {asSent
@@ -260,11 +257,11 @@ function JsonLine({ text }: { text: string }) {
 export function JsonView({ json }: { json: string }) {
   const lines = json.split('\n')
   return (
-    <pre data-testid="json-view" className="bg-code py-3 font-mono text-xs leading-relaxed">
+    <pre data-testid="json-view" className="rounded-lg bg-code py-3 font-mono text-[11px] leading-[18px]">
       {lines.map((l, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: lines of one document
         <div key={i} className="flex">
-          <span className="w-9 shrink-0 select-none pr-3 text-right text-muted-foreground/60">{i + 1}</span>
+          <span className="w-9 shrink-0 select-none pr-3 text-right text-faint">{i + 1}</span>
           <span className="whitespace-pre-wrap break-all pr-3">
             <JsonLine text={l} />
           </span>
@@ -318,11 +315,11 @@ function NoIds() {
   const navigate = useNavigate()
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2 border border-brand/40 bg-brand/5 px-3 py-2.5">
+      <div className="flex gap-2 rounded-lg bg-brand-tint px-3 py-2.5">
         <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-brand" />
         <div className="flex flex-col gap-0.5">
-          <span className="font-medium text-[13px]">No request_id or job_id on this line</span>
-          <span className="text-muted-foreground text-xs">
+          <span className="font-medium text-ui">No request_id or job_id on this line</span>
+          <span className="text-muted-foreground text-small">
             so it can't join a flow. Add ids at the edge and it will.
           </span>
         </div>
@@ -330,7 +327,7 @@ function NoIds() {
       <button
         type="button"
         onClick={() => navigate({ to: '/guide', search: { tab: 'ids' } })}
-        className="flex w-fit items-center gap-1 text-brand text-xs hover:underline"
+        className="flex w-fit items-center gap-1 text-brand text-small hover:underline"
       >
         How ids work <ChevronRightIcon className="size-3" />
       </button>
@@ -473,7 +470,8 @@ export function FieldCard({
   }
 
   const tabs = (
-    <TabsList>
+    // soft · field card: the boxed tab switch, padding 2, 24px tabs at radius 9.
+    <TabsList className="gap-0.5 p-0.5 **:data-[slot=tabs-trigger]:h-6 **:data-[slot=tabs-trigger]:px-2.5 **:data-[slot=tabs-trigger]:text-small">
       <TabsTrigger value="fields">Fields</TabsTrigger>
       <GatedTab value="json" enabled={structured}>
         JSON
@@ -498,9 +496,10 @@ export function FieldCard({
       aria-label="Line details"
       data-diagram={diagram}
       className={cn(
-        'flex min-h-0 w-100 shrink-0 flex-col border bg-card',
+        // soft · field card · inspector: 400 wide, radius 16, white, with a left-cast shadow.
+        'flex min-h-0 w-100 shrink-0 flex-col overflow-hidden rounded-xl bg-card shadow-[-16px_0_40px_rgb(0_0_0/12%)]',
         className,
-        full && 'fixed inset-0 z-40 w-auto max-w-none border-0',
+        full && 'fixed inset-0 z-40 w-auto max-w-none rounded-none shadow-none',
       )}
     >
       <Tabs
@@ -515,11 +514,11 @@ export function FieldCard({
         className="min-h-0 flex-1 gap-0"
       >
         {full ? (
-          <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">
+          <header className="flex h-12 shrink-0 items-center gap-3 border-line border-b px-4">
             <StatusDot status={bad ? 'err' : line.level === 'warn' ? 'warn' : 'ok'} />
-            <h2 className="truncate font-medium font-mono text-[13px]">{headline(title ?? line.msg, line)}</h2>
+            <h2 className="truncate font-mono font-semibold text-ui">{headline(title ?? line.msg, line)}</h2>
             <LevelBadge level={line.level} />
-            <span className="shrink-0 font-mono text-muted-foreground text-xs">
+            <span className="shrink-0 font-mono text-muted-foreground text-small">
               {fmtTime(line.ts)} · {subtitle ?? line.source}
             </span>
             <span className="flex-1" />
@@ -530,7 +529,7 @@ export function FieldCard({
                 {asSent ? 'Parse JSON strings' : 'JSON strings as sent'}
               </Button>
             )}
-            <span className="mx-1 h-5 w-px bg-border" />
+            <span className="mx-1 h-5 w-px bg-line" />
             {fullButton}
             {onClose && (
               <IconButton label="Close (esc)" onClick={onClose}>
@@ -540,10 +539,10 @@ export function FieldCard({
           </header>
         ) : (
           <>
-            <header className="flex flex-col gap-2 border-b p-4 max-md:border-b-0 max-md:py-1.5">
+            <header className="flex flex-col gap-1.5 border-line border-b pt-3 pr-2 pb-3 pl-4 max-md:border-b-0 max-md:py-1.5">
               <div className="flex items-start gap-2">
                 <StatusDot status={bad ? 'err' : line.level === 'warn' ? 'warn' : 'ok'} className="mt-1.5" />
-                <h2 className="line-clamp-2 flex-1 break-all font-medium font-mono text-[13px]">
+                <h2 className="line-clamp-2 flex-1 break-all font-mono font-semibold text-ui leading-[18px]">
                   {headline(title ?? line.msg, line)}
                 </h2>
                 {onOpenFlow && (
@@ -557,7 +556,7 @@ export function FieldCard({
                     <CopyIcon />
                   </IconButton>
                 ) : (
-                  <Button variant="outline" size="xs" onClick={copyJson} className="max-md:hidden">
+                  <Button variant="ghost" size="xs" onClick={copyJson} className="max-md:hidden">
                     <CopyIcon />
                     Copy event JSON
                   </Button>
@@ -568,7 +567,7 @@ export function FieldCard({
                   </IconButton>
                 )}
               </div>
-              <div className="flex items-center gap-2 font-mono text-muted-foreground text-xs">
+              <div className="flex items-center gap-2 font-mono text-muted-foreground text-small">
                 <LevelBadge level={line.level} />
                 <span title={new Date(line.ts).toISOString()}>{fmtTime(line.ts)}</span>
                 <span className="truncate">· {subtitle ?? line.source}</span>
@@ -591,25 +590,25 @@ export function FieldCard({
                   </>
                 )}
               </div>
-              {flags.length > 0 && <div className="font-mono text-[11px] text-status-warn">{flags.join(' · ')}</div>}
+              {flags.length > 0 && <div className="font-mono text-[11px] text-warn-ink">{flags.join(' · ')}</div>}
               {line.fields && line.ids.length === 0 && <NoIds />}
             </header>
             <div
               className={cn(
-                'flex items-center justify-between gap-3 px-4 pt-4 pb-3',
-                active === 'diagram' && 'border-b',
+                'flex items-center justify-between gap-3 px-4 pt-3 pb-1',
+                active === 'diagram' && 'border-line border-b pb-3',
               )}
             >
               {tabs}
               {active === 'diagram' && stats ? (
                 <span className="flex items-center gap-3">
-                  <span data-testid="diagram-stats" className="font-mono text-[11px] text-muted-foreground">
+                  <span data-testid="diagram-stats" className="font-mono text-muted-foreground text-small">
                     {statsLabel(stats)}
                   </span>
                   {fullButton}
                 </span>
               ) : (
-                <span data-testid="tab-aside" className="font-mono text-[11px] text-muted-foreground">
+                <span data-testid="tab-aside" className="font-mono text-muted-foreground text-small">
                   {/* 04.6 / 04.7 / 04.15 / 04.16: what the open tab holds. */}
                   {active === 'raw' || !line.fields
                     ? `${bytes(line.raw).toLocaleString()} B`
@@ -628,15 +627,15 @@ export function FieldCard({
             )}
           </>
         )}
-        <TabsContent value="fields" className="min-h-0 overflow-y-auto px-4 pb-4">
+        <TabsContent value="fields" className="min-h-0 overflow-y-auto px-3 pt-1 pb-4">
           {!line.fields && (
             <section aria-label="Read from the text">
-              <h3 className="flex h-8 items-center font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+              <h3 className="flex h-8 items-center px-1.5 font-mono text-[11px] text-muted-foreground">
                 Read from the text
               </h3>
-              <dl className="font-mono text-[13px]">
+              <dl className="font-mono text-small">
                 {plainRead(line).map(([k, v]) => (
-                  <div key={k} className="flex h-7 items-center gap-3 border-border/60 border-b">
+                  <div key={k} className="flex h-7 items-center gap-3 px-1.5">
                     <dt className="w-32 shrink-0 text-syntax-key">{k}</dt>
                     <dd className="min-w-0 truncate">{v}</dd>
                   </div>
@@ -662,7 +661,7 @@ export function FieldCard({
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => toggleGroup(groupKey)}
-                    className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_32px] gap-3 border-border/60 border-b py-1.5 text-left hover:bg-row-hover"
+                    className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_32px] gap-3 rounded-md px-1.5 py-1.5 text-left hover:bg-hover"
                   >
                     <span className="flex items-center gap-1 truncate text-syntax-key">
                       {isOpen ? <ChevronDownIcon className="size-3" /> : <ChevronRightIcon className="size-3" />}
@@ -690,8 +689,8 @@ export function FieldCard({
                   key={k}
                   data-row={i}
                   className={cn(
-                    'relative grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_32px] gap-3 border-border/60 border-b py-1.5 text-left hover:bg-row-hover',
-                    picked === k && 'bg-row-selected',
+                    'relative grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_32px] gap-3 rounded-md px-1.5 py-1.5 text-left hover:bg-hover',
+                    picked === k && 'bg-row-selected hover:bg-row-selected',
                   )}
                 >
                   {/* The whole row picks the field (for "Filter by value"); the value copies. */}
@@ -701,9 +700,9 @@ export function FieldCard({
                     aria-pressed={picked === k}
                     title={k}
                     onClick={() => setPicked(picked === k ? null : k)}
-                    className="absolute inset-0 outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+                    className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-inset"
                   />
-                  <span className={cn('truncate text-syntax-key', groupKey && 'pl-2')}>{label}</span>
+                  <span className={cn('truncate text-syntax-key', groupKey && 'pl-3')}>{label}</span>
                   <span className="break-all">
                     {root && <ParsedBadge root={root} />}
                     {truncated ? (
@@ -720,8 +719,8 @@ export function FieldCard({
               // 04.16: the received preview, then the capture marker and what it means.
               if (truncated)
                 rows.push(
-                  <div key={`${k}:preview`} className="flex flex-col gap-2 border-border/60 border-b py-2">
-                    <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all border bg-code p-2 text-[11px]">
+                  <div key={`${k}:preview`} className="flex flex-col gap-2 px-1.5 py-2">
+                    <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-code p-3 text-[11px]">
                       {typeof v === 'string' ? v : JSON.stringify(v, null, 2)}
                     </pre>
                     <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_32px] gap-3">
@@ -736,8 +735,8 @@ export function FieldCard({
                 )
             })
             return (
-              <div key={g.name} className="font-mono text-xs">
-                <div className="flex justify-between pt-3 pb-1 text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+              <div key={g.name} className="font-mono text-small">
+                <div className="flex justify-between px-1.5 pt-3 pb-1 text-[11px] text-muted-foreground">
                   <span>{g.name}</span>
                   <span>{g.rows.length}</span>
                 </div>
@@ -748,7 +747,7 @@ export function FieldCard({
             )
           })}
           {redacted > 0 && (
-            <p data-testid="redaction-note" className="pt-3 text-[11px] text-muted-foreground leading-relaxed">
+            <p data-testid="redaction-note" className="px-1.5 pt-3 text-[11px] text-muted-foreground leading-relaxed">
               Credentials removed before storage. Copy contains [REDACTED]; original values are unavailable.
             </p>
           )}
@@ -760,13 +759,13 @@ export function FieldCard({
           <pre
             data-testid="raw-view"
             className={cn(
-              'bg-code p-3 font-mono text-xs leading-relaxed',
+              'rounded-lg bg-code p-3 font-mono text-small leading-5',
               wrap ? 'whitespace-pre-wrap break-all' : 'overflow-x-auto whitespace-pre',
             )}
           >
             {line.raw}
           </pre>
-          <dl className="mt-3 font-mono text-xs">
+          <dl className="mt-3 font-mono text-ui">
             {(
               [
                 [
@@ -784,7 +783,7 @@ export function FieldCard({
                 ...line.ids.map((i) => [i.key, i.value]),
               ] as [string, string][]
             ).map(([k, v]) => (
-              <div key={k + v} className="grid grid-cols-[96px_1fr] border-border/60 border-b py-1.5">
+              <div key={k + v} className="grid grid-cols-[120px_1fr] px-1 py-1.5">
                 <dt className="text-syntax-key">{k}</dt>
                 <dd className="break-all">{v}</dd>
               </div>
@@ -798,9 +797,11 @@ export function FieldCard({
           {fields && active === 'diagram' && (
             <Suspense
               fallback={
+                // The diagram's code is still loading, so there is nothing to measure:
+                // two node-sized boxes where its first two nodes will sit.
                 <div className="flex flex-1 flex-col gap-3 p-6" data-testid="diagram-loading">
-                  <Skeleton className="h-40 w-96" />
-                  <Skeleton className="ml-[420px] h-24 w-72" />
+                  <SkeletonBox width={384} height={160} radius={16} />
+                  <SkeletonBox width={288} height={96} radius={16} style={{ marginLeft: 420 }} />
                 </div>
               }
             >
@@ -818,28 +819,28 @@ export function FieldCard({
       {active !== 'diagram' && (
         <footer
           className={cn(
-            'grid gap-2 border-t p-3',
+            'grid gap-2 border-line border-t px-4 py-3',
             onOpenInStream && active === 'fields' ? 'grid-cols-3' : 'grid-cols-2',
           )}
         >
           {active === 'json' ? (
             <>
-              <Button variant="outline" onClick={copyJson}>
+              <Button variant="secondary" onClick={copyJson}>
                 <CopyIcon />
                 Copy as JSON
               </Button>
-              <Button variant="outline" onClick={() => save(json, `quiet-line-${line.id}.json`)}>
+              <Button variant="secondary" onClick={() => save(json, `quiet-line-${line.id}.json`)}>
                 <DownloadIcon />
                 Download .json
               </Button>
             </>
           ) : active === 'raw' ? (
             <>
-              <Button variant="outline" onClick={() => copy(line.raw, 'sanitized line')}>
+              <Button variant="secondary" onClick={() => copy(line.raw, 'sanitized line')}>
                 <CopyIcon />
                 Copy sanitized line
               </Button>
-              <Button variant="outline" aria-pressed={wrap} onClick={() => setWrap((w) => !w)}>
+              <Button variant="secondary" aria-pressed={wrap} onClick={() => setWrap((w) => !w)}>
                 <WrapTextIcon />
                 {wrap ? 'Wrap' : 'No wrap'}
               </Button>
@@ -847,7 +848,7 @@ export function FieldCard({
           ) : (
             <>
               <Button
-                variant="outline"
+                variant="secondary"
                 disabled={
                   picked == null || (pickedRoot != null && pickedValue !== null && typeof pickedValue === 'object')
                 }
@@ -861,12 +862,12 @@ export function FieldCard({
                 <FilterIcon />
                 {picked ? (pickedRoot ? `Search for ${picked}` : `Filter by ${picked}`) : 'Filter by value'}
               </Button>
-              <Button variant="outline" onClick={copyJson}>
+              <Button variant="secondary" onClick={copyJson}>
                 <CopyIcon />
                 Copy as JSON
               </Button>
               {onOpenInStream && (
-                <Button variant="outline" onClick={onOpenInStream}>
+                <Button variant="secondary" onClick={onOpenInStream}>
                   <ListIcon />
                   Open in stream
                 </Button>

@@ -29,21 +29,23 @@ export function StreamFooter({
   /** Replaces the key hints, e.g. while a row is hovered (03.15) or the picker is open (03.8). */
   hint?: ReactNode
 }) {
+  // 03.6 filtered is still listening (green); 03.2 paused and 03.7 offline wait (amber).
   const dot =
-    state === 'live' || state === 'quiet'
+    state === 'live' || state === 'quiet' || state === 'filtered'
       ? 'ok'
-      : state === 'paused' || state === 'connecting' || state === 'filtered'
+      : state === 'paused' || state === 'connecting' || state === 'offline'
         ? 'warn'
         : 'idle'
   return (
-    <footer className="flex h-8 shrink-0 items-center gap-2 border-t px-3 font-mono text-[11px] text-muted-foreground">
+    // soft · stream footer: on the canvas under the sheet, 36 tall; one sentence left, key hints right.
+    <footer className="flex h-9 shrink-0 items-center gap-2 px-3 text-muted-foreground text-small">
       <StatusDot status={state === 'errors' ? 'err' : state === 'filtered' ? 'ok' : dot} />
       <span data-testid="stream-footer" className="truncate">
         {text}
       </span>
       {muted && (
         <span data-testid="muted-note" className="flex shrink-0 items-center gap-1.5">
-          <span className="text-border">·</span>
+          <span className="text-faint">·</span>
           <EyeOffIcon className="size-3.5" />
           <span>
             {muted.rules} mute {muted.rules === 1 ? 'rule' : 'rules'} ·{' '}

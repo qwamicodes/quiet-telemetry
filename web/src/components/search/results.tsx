@@ -9,7 +9,8 @@ import {
   EyeOffIcon,
   GitForkIcon,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { Skeleton } from 'skullet/react'
 import { LevelBadge } from '@/components/level-badge'
 import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,7 @@ import { fmtCount, fmtRowTime, fmtTime } from '@/lib/format'
 import { inSpan, jumpIndex, nearestIndex, type Span } from '@/lib/histogram-jump'
 import { type FlowGroup, groupByFlow, highlight, notableFields } from '@/lib/query'
 import { lineDuration, type RowParts, rowParts } from '@/lib/row'
+import { sampleLines } from '@/lib/samples'
 import { cn } from '@/lib/utils'
 
 const HEAD = 52 // 12px gap + 40px header
@@ -254,8 +256,9 @@ const backHref = () => `${window.location.pathname}${window.location.search}`
 
 /** Open a line as its flow (by its id), or alone when it carries none. */
 function FlowLink({ line, archived = false }: { line: LogLine; archived?: boolean }) {
+  // skullet-ignore: shown on hover only, so a skeleton draws nothing for it.
   const cls =
-    'shrink-0 text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 hover:text-brand'
+    'skullet-ignore shrink-0 text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 hover:text-brand'
   const past = archived ? { at: line.ts, back: backHref() } : {}
   return line.display_id ? (
     <Link
@@ -373,6 +376,57 @@ function GroupHead({
         </Link>
       )}
     </div>
+  )
+}
+
+/** A result line's cell: ruled at the sides, and under the last line of a flow. */
+function LineCell({ view, last, children }: { view: 'flows' | 'lines'; last: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        'group/row h-full border-border/60 border-x hover:bg-row-hover',
+        view === 'lines' ? 'border-b' : 'border-t',
+        last && 'border-b',
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** Three sample flows of three lines each, for the skeleton. */
+const SAMPLE_RESULTS = sampleLines(9).map((l, i) => {
+  const id = { key: 'request_id', value: `req_${String(Math.floor(i / 3)).padStart(8, '0')}` }
+  return { ...l, display_id: id, ids: [id] }
+})
+const SAMPLE_GROUPS = groupByFlow(SAMPLE_RESULTS)
+
+/**
+ * While a search has nothing settled yet (P4.3): the results list itself, from
+ * sample lines and in the current view, measured into bars by skullet.
+ */
+export function ResultsSkeleton({ view }: { view: 'flows' | 'lines' }) {
+  const none = () => {}
+  const row = (line: LogLine, last: boolean) => (
+    <li key={line.id} style={{ height: ROW }} className="list-none">
+      <LineCell view={view} last={last}>
+        <LineRow line={line} words={[]} matchKeys={[]} showSource={view === 'lines'} onPick={none} />
+      </LineCell>
+    </li>
+  )
+  return (
+    <Skeleton loading>
+      <ul>
+        {view === 'lines'
+          ? SAMPLE_RESULTS.map((l) => row(l, false))
+          : SAMPLE_GROUPS.flatMap((g) => [
+              <li key={g.key} style={{ height: HEAD }} className="list-none">
+                <GroupHead group={g} open onToggle={none} />
+              </li>,
+              ...g.lines.map((l, i) => row(l, i === g.lines.length - 1)),
+            ])}
+      </ul>
+    </Skeleton>
   )
 }
 
@@ -524,13 +578,7 @@ export function SearchResults({
                   at={it.group.lines.some((l) => locationOf?.(l.id)) ? it.group.last : undefined}
                 />
               ) : (
-                <div
-                  className={cn(
-                    'group/row h-full border-border/60 border-x hover:bg-row-hover',
-                    view === 'lines' ? 'border-b' : 'border-t',
-                    it.last && 'border-b',
-                  )}
-                >
+                <LineCell view={view} last={it.last}>
                   <LineRow
                     line={it.line}
                     words={words}
@@ -543,7 +591,7 @@ export function SearchResults({
                     location={sections ? undefined : locationOf?.(it.line.id)}
                     archived={locationOf?.(it.line.id) != null}
                   />
-                </div>
+                </LineCell>
               )}
             </li>
           )

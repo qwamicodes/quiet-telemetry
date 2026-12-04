@@ -35,7 +35,7 @@ function Stat({
   brand?: boolean
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 border bg-card p-4">
+    <div className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-card p-4">
       <span className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">{label}</span>
       <span className={cn('truncate font-mono text-2xl', brand && 'text-brand')}>{value}</span>
       <span className="truncate font-mono text-[11px] text-muted-foreground">{sub}</span>
@@ -46,7 +46,7 @@ function Stat({
 function Done({ children }: { children: ReactNode }) {
   return (
     <span className="flex items-center gap-2 font-medium text-[13px] text-status-ok">
-      <span className="flex size-5 items-center justify-center border border-status-ok">
+      <span className="flex size-5 items-center justify-center rounded-full bg-ok-bg">
         <CheckIcon className="size-3" />
       </span>
       {children}
@@ -147,7 +147,7 @@ export function Live({
         <Done>First line received</Done>
       </div>
 
-      <div className="flex items-center gap-3 border border-status-ok/50 bg-status-ok/5 p-4" role="status">
+      <div className="flex items-center gap-3 rounded-xl bg-ok-bg/70 p-4 dark:bg-ok-bg" role="status">
         <CheckIcon className="size-4 text-status-ok" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-medium text-sm">{name} is connected</span>
@@ -181,7 +181,7 @@ export function Live({
         />
       </div>
 
-      <section aria-label="Next: instrument your app" className="flex items-center gap-4 border bg-card p-4">
+      <section aria-label="Next: instrument your app" className="flex items-center gap-4 rounded-xl bg-card p-4">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-medium text-sm">Next: instrument your app</span>
           <span className="text-muted-foreground text-xs">
@@ -194,7 +194,7 @@ export function Live({
         </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           nativeButton={false}
           render={<Link to="/guide" search={{ tab: 'verify', source: name }} />}
         >
