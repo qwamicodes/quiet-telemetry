@@ -41,8 +41,11 @@ export function SessionExpired() {
           left it.
         </DialogDescription>
         {user && (
-          <div className="flex items-center gap-3 border p-3">
-            <span aria-hidden className="flex size-8 items-center justify-center border bg-muted font-mono text-xs">
+          <div className="flex items-center gap-3 rounded-lg bg-accent p-3">
+            <span
+              aria-hidden
+              className="flex size-8 items-center justify-center rounded-full bg-card font-medium font-mono text-xs"
+            >
               {user.name[0]?.toUpperCase()}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">

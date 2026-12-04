@@ -14,6 +14,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { Skeleton } from 'skullet/react'
 import { CodeBlock } from '@/components/connect/code-block'
+import { KindIcon } from '@/components/connect/kind-icon'
 import { Live } from '@/components/connect/live'
 import { CopyButton } from '@/components/copy-button'
 import { Mark } from '@/components/logo'
@@ -53,21 +54,25 @@ function KindOption({ kind, selected }: { kind: ConnectKind; selected: boolean }
       search={{ kind }}
       aria-current={selected ? 'true' : undefined}
       className={cn(
-        'flex h-15 items-center gap-3 border bg-card px-3 outline-none hover:bg-muted/50 focus-visible:border-ring',
-        selected && 'border-brand bg-brand/10',
+        'flex h-15 items-center gap-3 rounded-xl bg-card pr-4 pl-3 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35',
+        selected &&
+          'bg-brand-tint shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--soft-brand)_35%,transparent)] hover:bg-brand-tint',
       )}
     >
-      <span className="flex size-8 items-center justify-center border bg-secondary font-mono font-semibold text-[13px]">
-        {k.letter}
-      </span>
-      <span className="flex flex-1 flex-col">
-        <span className="font-medium text-[13px]">{k.title}</span>
+      <KindIcon kind={kind} />
+      <span className="flex flex-1 flex-col gap-0.5">
+        <span className="font-semibold text-[13px] leading-[18px]">{k.title}</span>
         <span className="text-muted-foreground text-xs">{k.blurb}</span>
       </span>
       <span
         aria-hidden
-        className={cn('size-3.5 rounded-full border', selected && 'border-4 border-brand bg-background')}
-      />
+        className={cn(
+          'flex size-3.5 items-center justify-center rounded-full',
+          selected ? 'bg-brand' : 'shadow-[inset_0_0_0_1px_var(--soft-faint)]',
+        )}
+      >
+        {selected && <span className="size-1.5 rounded-full bg-card" />}
+      </span>
     </Link>
   )
 }
@@ -77,17 +82,17 @@ function StepHead({ n, title, state }: { n: number; title: string; state: 'activ
     <div className="flex items-center gap-2.5">
       <span
         className={cn(
-          'flex size-5 items-center justify-center border font-mono text-[11px]',
-          state === 'done' && 'border-status-ok text-status-ok',
-          state === 'active' && 'border-foreground',
-          state === 'todo' && 'text-muted-foreground',
+          'flex size-5 shrink-0 items-center justify-center rounded-full font-mono font-semibold text-[11px]',
+          state === 'done' && 'bg-ok-bg text-status-ok',
+          state === 'active' && 'bg-brand-tint',
+          state === 'todo' && 'bg-track text-muted-foreground',
         )}
       >
         {state === 'done' ? <CheckIcon className="size-3" /> : n}
       </span>
       <h3
         className={cn(
-          'font-medium text-[13px]',
+          'font-semibold text-[13px] leading-[18px]',
           state === 'done' && 'text-status-ok',
           state === 'todo' && 'text-muted-foreground',
         )}
@@ -131,13 +136,13 @@ function DockerSocket({ health, onCheck }: { health: Health | undefined; onCheck
           ? ['off (QUIET_DOCKER=off)', 'text-muted-foreground']
           : ['checking…', 'text-muted-foreground']
   return (
-    <div className="flex h-10 items-center gap-2.5 border bg-muted/40 pr-1.5 pl-3">
+    <div className="flex h-10 items-center gap-2.5 rounded-lg bg-accent pr-1.5 pl-3">
       <BoxIcon className="size-3.5 text-muted-foreground" />
       <span className="text-muted-foreground text-xs">Docker socket</span>
       <span className="font-mono text-[13px]">/var/run/docker.sock · read-only</span>
       <span className="flex-1" />
       <span className={cn('font-mono text-[11px]', tone)}>{label}</span>
-      <Button size="sm" variant="outline" onClick={onCheck}>
+      <Button size="sm" variant="outline" onClick={onCheck} className="dark:bg-card">
         <RefreshCwIcon /> Check again
       </Button>
     </div>
@@ -146,7 +151,7 @@ function DockerSocket({ health, onCheck }: { health: Health | undefined; onCheck
 
 function TokenRow({ token, revealed, onReveal }: { token: string; revealed: boolean; onReveal: () => void }) {
   return (
-    <div className="flex h-10 items-center gap-2.5 border bg-muted/40 pr-1.5 pl-3" data-testid="token-row">
+    <div className="flex h-10 items-center gap-2.5 rounded-lg bg-accent pr-1.5 pl-3" data-testid="token-row">
       <KeyRoundIcon className="size-3.5 text-muted-foreground" />
       <span className="text-muted-foreground text-xs">Ingest token</span>
       <span className="truncate font-mono text-[13px]">{revealed ? token : maskToken(token)}</span>
@@ -208,7 +213,7 @@ function Wait({
       ? 'no lines yet · is the container writing to stdout?'
       : `no lines yet · can the shipper reach ${origin}? A 401 in its log means the token is wrong.`
   return (
-    <div className="flex flex-col gap-3 border bg-code p-3.5 font-mono text-xs" role="status">
+    <div className="flex flex-col gap-3 rounded-lg bg-accent p-3.5 font-mono text-xs" role="status">
       <div className="flex items-center gap-2 text-level-warn">
         <StatusDot status="warn" pulse />
         <span>{kind === 'docker' ? 'watching /var/run/docker.sock …' : 'waiting for the first line …'}</span>
@@ -346,7 +351,7 @@ function Panel({ kind, onArrived }: { kind: ConnectKind; onArrived: (a: Arrival)
   return (
     <section
       aria-label={`Connect ${info.title}`}
-      className="flex min-w-0 flex-1 flex-col gap-5 border bg-card p-6 xl:max-w-[724px]"
+      className="flex min-w-0 flex-1 flex-col gap-5 rounded-xl bg-card p-6 xl:max-w-[724px]"
     >
       <div className="flex items-center justify-between">
         <h2 className="font-semibold text-xl tracking-tight">{info.title}</h2>
@@ -425,7 +430,19 @@ function Panel({ kind, onArrived }: { kind: ConnectKind; onArrived: (a: Arrival)
                   shown={revealed || !token ? snip.code : maskIn(snip.code, token)}
                   copy={snip.code}
                 />
-                <p className="text-muted-foreground text-xs">{snip.note}</p>
+                <p className="text-muted-foreground text-xs">
+                  {/* Notes mark field names with backticks; show them in mono as on 02.11. */}
+                  {snip.note.split('`').map((part, i) =>
+                    i % 2 ? (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: fixed split of one string
+                      <code key={i} className="font-mono text-foreground">
+                        {part}
+                      </code>
+                    ) : (
+                      part
+                    ),
+                  )}
+                </p>
                 {kind === 'docker' ? (
                   <DockerSocket health={health} onCheck={() => healthQ.refetch()} />
                 ) : (
@@ -452,7 +469,9 @@ function Panel({ kind, onArrived }: { kind: ConnectKind; onArrived: (a: Arrival)
               {ID_ORDER.map((id, i) => (
                 <span key={id} className="flex items-center gap-1">
                   <span className="font-mono text-[11px] text-muted-foreground">{i + 1}</span>
-                  <span className="bg-brand/15 px-1.5 py-0.5 font-mono text-[11px] text-brand">{id}</span>
+                  <span className="flex h-5 items-center rounded-sm bg-brand-tint px-1.5 font-mono text-[11px] text-brand">
+                    {id}
+                  </span>
                 </span>
               ))}
               <Link
@@ -512,7 +531,7 @@ export function ConnectPage() {
             <KindOption key={k} kind={k} selected={k === selected} />
           ))}
           <div className="flex flex-col gap-1.5 px-1 pt-3.5">
-            <span className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">Not sure?</span>
+            <span className="font-mono text-[11px] text-muted-foreground">Not sure?</span>
             <p className="text-muted-foreground text-xs">
               Running on Dokploy, Coolify or plain compose? Pick Docker. Already have a log pipeline? Point Vector or
               Fluent Bit at quiet.
@@ -542,21 +561,17 @@ export function Welcome() {
           </p>
         </div>
         <div className="flex flex-col gap-3">
-          <span className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-            Connect your first source
-          </span>
+          <span className="font-mono text-[11px] text-muted-foreground">Connect your first source</span>
           <div className="flex flex-wrap gap-3">
             {CONNECT_KINDS.map((k) => (
               <Link
                 key={k}
                 to="/connect"
                 search={{ kind: k }}
-                className="flex w-49 flex-col gap-3.5 border bg-card p-4 outline-none hover:bg-muted/50 focus-visible:border-ring"
+                className="flex w-49 flex-col gap-3.5 rounded-xl bg-card p-4 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35"
               >
-                <span className="flex items-center justify-between">
-                  <span className="flex size-8 items-center justify-center border bg-secondary font-mono font-semibold text-[13px]">
-                    {KIND_INFO[k].letter}
-                  </span>
+                <span className="flex items-start justify-between">
+                  <KindIcon kind={k} size="lg" />
                   <ArrowRightIcon className="size-3.5 text-muted-foreground" />
                 </span>
                 <span className="flex flex-col gap-1">
@@ -568,10 +583,8 @@ export function Welcome() {
           </div>
         </div>
         <div className="flex flex-col gap-2.5">
-          <span className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-            Or just pipe it
-          </span>
-          <div className="flex h-11 w-155 max-w-full items-center gap-3 border bg-code pr-1.5 pl-3.5 font-mono text-[13px]">
+          <span className="font-mono text-[11px] text-muted-foreground">Or just pipe it</span>
+          <div className="flex h-11 w-155 max-w-full items-center gap-3 rounded-lg bg-card pr-1.5 pl-3.5 font-mono text-[13px]">
             <span className="text-muted-foreground">$</span>
             <span className="flex-1 truncate">{pipe}</span>
             <CopyButton text={pipe} variant="ghost" what="Command" />

@@ -98,7 +98,7 @@ function CommandGroup({ className, ...props }: React.ComponentProps<typeof Comma
       data-slot="command-group"
       className={cn(
         // Group headings: 28 tall, mono 11 / 500, sentence case.
-        'overflow-hidden text-foreground **:[[cmdk-group-heading]]:flex **:[[cmdk-group-heading]]:h-control-sm **:[[cmdk-group-heading]]:items-center **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:font-mono **:[[cmdk-group-heading]]:text-[11px] **:[[cmdk-group-heading]]:text-muted-foreground',
+        'overflow-hidden text-foreground **:[[cmdk-group-heading]]:flex **:[[cmdk-group-heading]]:min-h-control-sm **:[[cmdk-group-heading]]:py-1 **:[[cmdk-group-heading]]:items-center **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:font-mono **:[[cmdk-group-heading]]:text-[11px] **:[[cmdk-group-heading]]:text-muted-foreground',
         className,
       )}
       {...props}
@@ -122,7 +122,7 @@ function CommandItem({ className, children, ...props }: React.ComponentProps<typ
       data-slot="command-item"
       className={cn(
         // Rows: 36 tall at radius 9, a 16px lead slot; the highlighted row gets the hover fill and a 2px brand bar.
-        "group/command-item relative flex h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 text-ui outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40 data-selected:bg-hover data-selected:text-foreground data-selected:shadow-[inset_2px_0_0_var(--brand)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 [&_svg:not([class*='text-'])]:text-muted-foreground data-selected:*:[svg]:text-foreground",
+        "group/command-item relative flex h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 text-ui outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40 data-selected:bg-brand-tint data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 [&_svg:not([class*='text-'])]:text-muted-foreground data-selected:*:[svg]:text-foreground",
         className,
       )}
       {...props}

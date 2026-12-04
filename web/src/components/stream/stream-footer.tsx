@@ -29,10 +29,11 @@ export function StreamFooter({
   /** Replaces the key hints, e.g. while a row is hovered (03.15) or the picker is open (03.8). */
   hint?: ReactNode
 }) {
+  // 03.6 filtered is still listening (green); 03.2 paused and 03.7 offline wait (amber).
   const dot =
-    state === 'live' || state === 'quiet'
+    state === 'live' || state === 'quiet' || state === 'filtered'
       ? 'ok'
-      : state === 'paused' || state === 'connecting' || state === 'filtered'
+      : state === 'paused' || state === 'connecting' || state === 'offline'
         ? 'warn'
         : 'idle'
   return (
