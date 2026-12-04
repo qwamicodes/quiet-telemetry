@@ -12,10 +12,7 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
   return (
     <CommandPrimitive
       data-slot="command"
-      className={cn(
-        'flex size-full flex-col overflow-hidden rounded-none bg-popover text-popover-foreground',
-        className,
-      )}
+      className={cn('flex size-full flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground', className)}
       {...props}
     />
   )
@@ -42,7 +39,8 @@ function CommandDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogContent
-        className={cn('top-1/3 translate-y-0 overflow-hidden rounded-none p-0', className)}
+        // soft · command palette: 640 wide, radius 16, 120px from the top on the overlay.
+        className={cn('top-[120px] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[640px]', className)}
         showCloseButton={showCloseButton}
       >
         {children}
@@ -53,18 +51,18 @@ function CommandDialog({
 
 function CommandInput({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div data-slot="command-input-wrapper" className="border-b pb-0">
-      <InputGroup className="h-8 border-none in-data-[slot=palette]:h-13 border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2!">
+    <div data-slot="command-input-wrapper" className="border-line border-b">
+      <InputGroup className="h-control-lg gap-2.5 rounded-none bg-transparent px-3.5 in-data-[slot=palette]:h-13 has-[[data-slot=command-input]:focus-visible]:bg-transparent has-[[data-slot=command-input]:focus-visible]:ring-0 *:data-[slot=input-group-addon]:p-0!">
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
-            'w-full text-xs outline-hidden in-data-[slot=palette]:text-[15px] disabled:cursor-not-allowed disabled:opacity-50',
+            'w-full bg-transparent text-ui outline-hidden placeholder:font-sans placeholder:text-muted-foreground in-data-[slot=palette]:font-mono in-data-[slot=palette]:text-[15px] disabled:cursor-not-allowed disabled:opacity-40',
             className,
           )}
           {...props}
         />
         <InputGroupAddon>
-          <SearchIcon className="size-4 shrink-0 opacity-50" />
+          <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
         </InputGroupAddon>
       </InputGroup>
     </div>
@@ -75,7 +73,10 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
   return (
     <CommandPrimitive.List
       data-slot="command-list"
-      className={cn('no-scrollbar max-h-72 scroll-py-0 overflow-x-hidden overflow-y-auto outline-none', className)}
+      className={cn(
+        'no-scrollbar max-h-80 scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5 outline-none',
+        className,
+      )}
       {...props}
     />
   )
@@ -85,7 +86,7 @@ function CommandEmpty({ className, ...props }: React.ComponentProps<typeof Comma
   return (
     <CommandPrimitive.Empty
       data-slot="command-empty"
-      className={cn('py-6 text-center text-xs', className)}
+      className={cn('py-6 text-center text-muted-foreground text-ui', className)}
       {...props}
     />
   )
@@ -96,7 +97,8 @@ function CommandGroup({ className, ...props }: React.ComponentProps<typeof Comma
     <CommandPrimitive.Group
       data-slot="command-group"
       className={cn(
-        'overflow-hidden text-foreground **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:font-mono **:[[cmdk-group-heading]]:text-[11px] **:[[cmdk-group-heading]]:uppercase **:[[cmdk-group-heading]]:tracking-[0.06em] **:[[cmdk-group-heading]]:text-muted-foreground',
+        // Group headings: 28 tall, mono 11 / 500, sentence case.
+        'overflow-hidden text-foreground **:[[cmdk-group-heading]]:flex **:[[cmdk-group-heading]]:h-control-sm **:[[cmdk-group-heading]]:items-center **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:font-mono **:[[cmdk-group-heading]]:text-[11px] **:[[cmdk-group-heading]]:text-muted-foreground',
         className,
       )}
       {...props}
@@ -108,7 +110,7 @@ function CommandSeparator({ className, ...props }: React.ComponentProps<typeof C
   return (
     <CommandPrimitive.Separator
       data-slot="command-separator"
-      className={cn('-mx-1 h-px bg-border', className)}
+      className={cn('mx-2.5 my-1 h-px bg-line', className)}
       {...props}
     />
   )
@@ -119,7 +121,8 @@ function CommandItem({ className, children, ...props }: React.ComponentProps<typ
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item relative flex cursor-default items-center gap-2 rounded-none px-2 py-2 text-xs outline-hidden select-none in-data-[slot=dialog-content]:rounded-none! data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-muted data-selected:text-foreground in-data-[slot=palette]:py-2.5 in-data-[slot=palette]:text-[13px] in-data-[slot=palette]:data-selected:bg-row-selected in-data-[slot=palette]:data-selected:shadow-[inset_2px_0_0_var(--brand)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
+        // Rows: 36 tall at radius 9, a 16px lead slot; the highlighted row gets the hover fill and a 2px brand bar.
+        "group/command-item relative flex h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 text-ui outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40 data-selected:bg-hover data-selected:text-foreground data-selected:shadow-[inset_2px_0_0_var(--brand)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 [&_svg:not([class*='text-'])]:text-muted-foreground data-selected:*:[svg]:text-foreground",
         className,
       )}
       {...props}
@@ -134,10 +137,7 @@ function CommandShortcut({ className, ...props }: React.ComponentProps<'span'>) 
   return (
     <span
       data-slot="command-shortcut"
-      className={cn(
-        'ml-auto flex items-center gap-1 text-xs tracking-widest text-muted-foreground group-data-selected/command-item:text-foreground',
-        className,
-      )}
+      className={cn('ml-auto flex items-center gap-1 text-small text-muted-foreground', className)}
       {...props}
     />
   )
