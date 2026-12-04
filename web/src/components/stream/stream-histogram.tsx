@@ -64,8 +64,18 @@ export function StreamHistogram({
   const [drag, setDrag] = useState<number | null>(null)
   /** Dropped on a quiet minute: the lens stays there while the table shows `for`. */
   const [rest, setRest] = useState<{ i: number; for: number } | null>(null)
-  /** Moved by the keyboard: the lens jumps, no motion (it fires too often to animate). */
-  const [instant, setInstant] = useState(false)
+  /**
+   * Where the keyboard last sent the lens (a minute's start, or `live`): that move is
+   * instant, no motion (it fires too often to animate). Any other destination, e.g.
+   * Resume / G back to now after a click, travels.
+   */
+  const [keyTo, setKeyTo] = useState<number | 'live' | null>(null)
+  /**
+   * How the lens gets to its minute: `settle` after a drop (a short hop, strong
+   * ease-out); `travel` otherwise, e.g. back to now on Resume / G (a trip across
+   * the band, ease-in-out).
+   */
+  const [motion, setMotion] = useState<'settle' | 'travel'>('travel')
 
   const snap = (f: number) => Math.min(n - 1, Math.max(0, Math.floor(f * n)))
   const selIdx = selected != null ? parts.findIndex((p) => p.start === selected) : -1
@@ -74,6 +84,10 @@ export function StreamHistogram({
   const atNow = drag == null && resting == null && selIdx < 0
   const lensAt = drag ?? (lens + 0.5) / Math.max(1, n)
   const lensPart = parts[lens]
+  const target: number | 'live' = selected ?? 'live'
+  // The lens went somewhere the keyboard didn't send it: animate from now on.
+  if (keyTo != null && keyTo !== target) setKeyTo(null)
+  const instant = keyTo != null
 
   const spanOf = (i: number): Span => ({ from: parts[i].start, to: parts[i].start + width })
   const fracOf = (clientX: number) => {
@@ -120,7 +134,7 @@ export function StreamHistogram({
         onPointerDown={(e) => {
           if (!onJump || e.button !== 0) return
           press.current = { x: e.clientX, moved: false }
-          setInstant(false)
+          setKeyTo(null)
         }}
         onPointerMove={(e) => {
           const p = press.current
@@ -138,6 +152,7 @@ export function StreamHistogram({
           if (!p?.moved) return
           // The press was a drag: the button under the pointer must not also jump.
           swallowClick.current = true
+          setMotion('settle')
           setDrag(null)
           land(snap(fracOf(e.clientX)))
         }}
@@ -154,7 +169,7 @@ export function StreamHistogram({
           else if (e.key === 'End' || e.key === 'Escape') {
             e.preventDefault()
             e.stopPropagation()
-            setInstant(true)
+            setKeyTo('live')
             setRest(null)
             onLive?.()
             return
@@ -162,7 +177,7 @@ export function StreamHistogram({
           e.preventDefault()
           e.stopPropagation()
           if (k == null || k < 0) return
-          setInstant(true)
+          setKeyTo(parts[k].total > 0 ? parts[k].start : null)
           land(k)
           buttons.current.get(k)?.focus()
         }}
@@ -269,10 +284,14 @@ export function StreamHistogram({
           aria-hidden
           data-testid="ruler-lens"
           className={cn(
-            'pointer-events-none absolute inset-0 z-[3] transition-transform duration-[220ms] ease-out motion-reduce:transition-none',
+            'pointer-events-none absolute inset-0 z-[3] transition-transform motion-reduce:transition-none',
+            motion === 'settle' ? 'duration-[220ms] ease-out' : 'duration-300 ease-in-out',
             (drag != null || instant) && 'transition-none',
           )}
           style={{ transform: `translateX(${lensAt * 100}%)` }}
+          onTransitionEnd={(e) => {
+            if (e.target === e.currentTarget) setMotion('travel')
+          }}
         >
           <span
             className={cn(
