@@ -4,7 +4,8 @@ import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Base UI Menu, Lyra-styled. Deliberately no GroupLabel export: Base UI throws
+ * Base UI Menu in the soft style (soft · menu · popover: white, radius 16, padding 4, the float
+ * shadow; 30px items at radius 9). Deliberately no GroupLabel export: Base UI throws
  * ("MenuGroupContext is missing") when that part sits outside a Group, which
  * took down a whole app once (legivent #162). Use `DropdownMenuHeader` (a
  * plain label) for a heading.
@@ -28,7 +29,7 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            'z-50 min-w-48 origin-(--transform-origin) bg-popover p-1 text-popover-foreground text-xs shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0',
+            'z-50 min-w-48 origin-(--transform-origin) rounded-xl bg-popover p-1 text-popover-foreground text-small font-medium shadow-float outline-hidden duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0',
             className,
           )}
           {...props}
@@ -47,8 +48,8 @@ function DropdownMenuItem({
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        "flex h-7 cursor-default items-center gap-2 px-2 outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-muted-foreground",
-        variant === 'destructive' && 'text-level-error data-highlighted:bg-level-error-muted',
+        "flex h-chip cursor-default items-center gap-2 rounded-md px-2.5 outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-40 data-highlighted:bg-hover [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        variant === 'destructive' && "text-err [&_svg:not([class*='text-'])]:text-err",
         className,
       )}
       {...props}
@@ -57,7 +58,7 @@ function DropdownMenuItem({
 }
 
 function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.Props) {
-  return <MenuPrimitive.Separator className={cn('-mx-1 my-1 h-px bg-border', className)} {...props} />
+  return <MenuPrimitive.Separator className={cn('mx-2.5 my-1 h-px bg-line', className)} {...props} />
 }
 
 /** A submenu (Base UI `SubmenuRoot`): wrap a `DropdownMenuSubTrigger` and a `DropdownMenuSubContent`. */
@@ -68,7 +69,7 @@ function DropdownMenuSubTrigger({ className, children, ...props }: MenuPrimitive
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
       className={cn(
-        "flex h-7 cursor-default items-center gap-2 px-2 outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-popup-open:bg-muted [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "flex h-chip cursor-default items-center gap-2 rounded-md px-2.5 outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-40 data-highlighted:bg-hover data-popup-open:bg-hover [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-muted-foreground",
         className,
       )}
       {...props}
@@ -91,7 +92,7 @@ function DropdownMenuSubContent({
 
 /** A plain heading inside the popup (not Base UI's GroupLabel; see above). */
 function DropdownMenuHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div className={cn('flex flex-col px-2 py-1.5', className)} {...props} />
+  return <div className={cn('flex min-h-control-sm flex-col justify-center px-2.5 py-1.5', className)} {...props} />
 }
 
 export {

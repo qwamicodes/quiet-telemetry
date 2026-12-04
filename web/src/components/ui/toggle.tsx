@@ -5,20 +5,21 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const toggleVariants = cva(
-  "group/toggle inline-flex items-center justify-center gap-1 rounded-none text-xs font-medium whitespace-nowrap transition-all outline-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-pressed:bg-muted data-[state=on]:bg-muted dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/toggle inline-flex items-center justify-center gap-1.5 rounded-md text-ui font-medium whitespace-nowrap transition-colors outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35 disabled:pointer-events-none disabled:opacity-40 aria-invalid:ring-2 aria-invalid:ring-destructive/35 aria-pressed:bg-canvas data-[state=on]:bg-canvas [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
   {
     variants: {
       variant: {
         default: 'bg-transparent',
-        // Segmented (07.3, 05.1): a filled track (ToggleGroup) with the selected
-        // item raised: background + border + foreground; the rest muted.
+        // Segmented (soft · segmented toggle & tabs): a canvas-grey track (ToggleGroup) with the
+        // selected item as the white piece; the rest muted.
         outline:
-          'border border-transparent bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:border-border aria-pressed:bg-background aria-pressed:text-foreground data-[pressed]:border-border data-[pressed]:bg-background data-[pressed]:text-foreground',
+          'bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-surface aria-pressed:text-foreground data-[pressed]:bg-surface data-[pressed]:text-foreground',
       },
       size: {
-        default: 'h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
-        sm: 'h-7 min-w-7 rounded-none px-2.5 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5',
-        lg: 'h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
+        /** Segment piece: 30 tall at radius 9. */
+        default: 'h-chip min-w-chip px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5',
+        sm: 'h-chip min-w-chip px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5',
+        lg: 'h-control min-w-control px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3',
       },
     },
     defaultVariants: {

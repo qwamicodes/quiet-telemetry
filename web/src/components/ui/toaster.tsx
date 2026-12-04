@@ -5,11 +5,20 @@ import { type ToastItem, type ToastType, toast, toastStore } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 const ICON: Record<ToastType, React.ReactNode> = {
-  success: <CheckIcon className="text-status-ok" />,
-  error: <CircleAlertIcon className="text-status-err" />,
-  warning: <TriangleAlertIcon className="text-status-warn" />,
-  info: <InfoIcon className="text-muted-foreground" />,
+  success: <CheckIcon className="text-ok-ink" />,
+  error: <CircleAlertIcon className="text-err-ink" />,
+  warning: <TriangleAlertIcon className="text-warn-ink" />,
+  info: <InfoIcon className="text-brand" />,
   loading: <Loader2Icon className="animate-spin text-muted-foreground" />,
+}
+
+/** soft · toast: the icon sits in a 24px tinted circle. */
+const TINT: Record<ToastType, string> = {
+  success: 'bg-ok-bg',
+  error: 'bg-err-bg',
+  warning: 'bg-warn-bg',
+  info: 'bg-brand-tint',
+  loading: 'bg-canvas',
 }
 
 /** "Undo ⌘Z" → "Undo" + ⌘ Z keycaps. */
@@ -21,7 +30,7 @@ function ButtonLabel({ title }: { title: string }) {
       {m[1]}
       <span className="flex gap-0.5">
         {[...m[2].replace(/\s/g, '')].map((k) => (
-          <Kbd key={k} className="h-4 min-w-4 border bg-transparent px-0.5 font-mono text-[10px]">
+          <Kbd key={k} className="h-4 min-w-4 bg-background/15 px-1 text-[10px] text-background/80">
             {k}
           </Kbd>
         ))}
@@ -58,13 +67,21 @@ function Toast({ t }: { t: ToastItem }) {
     <div
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className="pointer-events-auto relative w-[360px] overflow-hidden border bg-popover text-popover-foreground shadow-lg"
+      // soft · toast: white, radius 16, padding 14 / 16, the float shadow.
+      className="pointer-events-auto relative w-[360px] overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-float"
     >
-      <div className="flex items-start gap-2.5 p-3">
-        <span className="mt-0.5 flex shrink-0 [&_svg]:size-3.5">{t.icon ?? ICON[t.type]}</span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="font-medium text-[13px] text-foreground leading-snug">{t.title}</p>
-          {t.description && <div className="text-muted-foreground text-xs leading-snug">{t.description}</div>}
+      <div className="flex items-start gap-3 px-4 py-3.5">
+        <span
+          className={cn(
+            'flex size-6 shrink-0 items-center justify-center rounded-full [&_svg]:size-3',
+            t.icon ? 'bg-canvas' : TINT[t.type],
+          )}
+        >
+          {t.icon ?? ICON[t.type]}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
+          <p className="font-medium text-foreground text-ui">{t.title}</p>
+          {t.description && <div className="text-muted-foreground text-small">{t.description}</div>}
           {t.button && (
             <div className="mt-1 flex items-center gap-2">
               <button
@@ -73,7 +90,7 @@ function Toast({ t }: { t: ToastItem }) {
                   t.button?.onClick()
                   toast.dismiss(t.id)
                 }}
-                className="inline-flex h-6 items-center gap-1.5 border bg-secondary px-2 font-medium text-foreground text-xs hover:bg-muted"
+                className="inline-flex h-control-xs items-center gap-1.5 rounded-full bg-primary px-2.5 font-medium text-primary-foreground text-small hover:bg-primary/85"
               >
                 <ButtonLabel title={t.button.title} />
               </button>
@@ -81,7 +98,7 @@ function Toast({ t }: { t: ToastItem }) {
           )}
         </div>
         {countdown && (
-          <span className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+          <span className="mt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
             {Math.ceil(left / 1000)}s
           </span>
         )}
@@ -89,7 +106,7 @@ function Toast({ t }: { t: ToastItem }) {
           type="button"
           aria-label="Dismiss"
           onClick={() => toast.dismiss(t.id)}
-          className="flex size-5 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
+          className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground [&_svg]:size-3.5"
         >
           <XIcon />
         </button>
