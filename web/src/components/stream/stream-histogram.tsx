@@ -1,15 +1,20 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Bucket } from '@/gen'
 import { fmtClock } from '@/lib/format'
 import type { Span } from '@/lib/histogram-jump'
 import { isOn, type LevelChip } from '@/lib/levels'
 import { cn } from '@/lib/utils'
 
-/** Every 20th minute gets a tall tick and the time; every 10th a medium one (soft · time ruler). */
-const LABEL_EVERY = 20
-const MID_EVERY = 10
 /** Pointer travel before a press becomes a drag, so a plain click still jumps. */
 const DRAG_SLOP = 4
+/** Sideways scroll: pixels of scroll per minute the lens moves. */
+const PAN_STEP_PX = 24
+/** Sideways scroll: the table lands this long after the scrolling stops. */
+const PAN_SETTLE_MS = 280
+/** Zoom: the narrowest window, in minutes. */
+const MIN_SPAN = 10
+/** Labels thin out as the window widens: the time every N minutes, a medium tick halfway. */
+const labelEvery = (span: number) => (span > 40 ? 20 : span > 20 ? 10 : 5)
 
 /**
  * soft · time ruler (03.1; DS "Time ruler · states and interactions", states 1–8).
@@ -23,6 +28,11 @@ const DRAG_SLOP = 4
  * jumps there (a quiet minute takes the table to the nearest lines). Each minute
  * with lines is also a button (click, Enter / Space); ← / → step between them,
  * Home goes to the first, End / Escape back to live.
+ *
+ * Sideways scroll (two-finger swipe, or shift + wheel) slides the lens through
+ * time minute by minute; the table follows and lands when the scroll stops, and
+ * scrolling forward past the last minute goes back to live. Pinch (or ⌘ + wheel)
+ * zooms the window between the hour and ten minutes around the lens.
  */
 export function StreamHistogram({
   buckets,
@@ -82,6 +92,28 @@ export function StreamHistogram({
    * the band, ease-in-out).
    */
   const [motion, setMotion] = useState<'settle' | 'travel'>('travel')
+  /** The window on screen, in minutes: `span` wide from `start` (zoomed out: the whole hour). */
+  const [view, setView] = useState({ start: 0, span: 60 })
+  const span = Math.min(Math.max(view.span, Math.min(MIN_SPAN, n)), Math.max(1, n))
+  const start = Math.min(Math.max(0, view.start), Math.max(0, n - span))
+  /** While scrolling sideways: the minute the lens has been moved to. */
+  const [pan, setPanState] = useState<number | null>(null)
+  // Wheel events come faster than renders: the running values live in refs too.
+  const panRef = useRef<number | null>(null)
+  const setPan = (i: number | null) => {
+    panRef.current = i
+    setPanState(i)
+  }
+  const viewRef = useRef(view)
+  viewRef.current = view
+  const setViewNow = (v: { start: number; span: number }) => {
+    viewRef.current = v
+    setView(v)
+  }
+  const panAcc = useRef(0)
+  /** Just went back to live by scrolling: swallow the trackpad's leftover momentum. */
+  const liveUntil = useRef(0)
+  const panTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const snap = (f: number) => Math.min(n - 1, Math.max(0, Math.floor(f * n)))
   const selIdx = selected != null ? parts.findIndex((p) => p.start === selected) : -1
@@ -90,8 +122,8 @@ export function StreamHistogram({
   const inView = viewIdx >= 0 && viewIdx < n ? viewIdx : null
   // A quiet drop keeps the lens on the quiet minute until the table is scrolled elsewhere.
   const resting = rest && selected === rest.for && (inView == null || parts[inView]?.start === rest.for) ? rest.i : null
-  const lens = drag != null ? snap(drag) : (resting ?? inView ?? (selIdx >= 0 ? selIdx : n - 1))
-  const atNow = drag == null && resting == null && inView == null && selIdx < 0
+  const lens = drag != null ? snap(drag) : (pan ?? resting ?? inView ?? (selIdx >= 0 ? selIdx : n - 1))
+  const atNow = drag == null && pan == null && resting == null && inView == null && selIdx < 0
   const lastScrub = useRef(-1)
   const lensAt = drag ?? (lens + 0.5) / Math.max(1, n)
   const lensPart = parts[lens]
@@ -101,9 +133,11 @@ export function StreamHistogram({
   const instant = keyTo != null
 
   const spanOf = (i: number): Span => ({ from: parts[i].start, to: parts[i].start + width })
+  /** Where `clientX` falls along the whole hour (0–1), through the zoomed window. */
   const fracOf = (clientX: number) => {
     const r = track.current?.getBoundingClientRect()
-    return r && r.width > 0 ? Math.min(1, Math.max(0, (clientX - r.left) / r.width)) : 0
+    const f = r && r.width > 0 ? Math.min(1, Math.max(0, (clientX - r.left) / r.width)) : 0
+    return n ? (start + f * span) / n : 0
   }
   /** Settle on minute `i`; a quiet one sends the table to the nearest minute with lines (state 5). */
   const land = (i: number) => {
@@ -122,6 +156,75 @@ export function StreamHistogram({
       }
     }
   }
+  // Wheel: a native listener, so the page doesn't scroll sideways or zoom underneath.
+  const onWheel = useRef<(e: WheelEvent) => void>(() => {})
+  onWheel.current = (e: WheelEvent) => {
+    if (!onJump || !n) return
+    if (e.ctrlKey || e.metaKey) {
+      // Pinch (trackpads send it as ctrl + wheel) or ⌘ + wheel: zoom around the lens.
+      e.preventDefault()
+      const cur = viewRef.current
+      const curSpan = Math.min(Math.max(cur.span, Math.min(MIN_SPAN, n)), n)
+      const curStart = Math.min(Math.max(0, cur.start), n - curSpan)
+      const next = Math.min(n, Math.max(Math.min(MIN_SPAN, n), curSpan * Math.exp(e.deltaY * 0.01)))
+      const anchor = (panRef.current ?? lens) + 0.5
+      const onScreen = (anchor - curStart) / curSpan
+      setViewNow({ span: next, start: Math.min(Math.max(0, anchor - onScreen * next), n - next) })
+      return
+    }
+    const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0
+    if (!dx) return
+    e.preventDefault()
+    if (dx > 0 && performance.now() < liveUntil.current) return
+    panAcc.current += dx
+    const steps = Math.trunc(panAcc.current / PAN_STEP_PX)
+    if (!steps) return
+    panAcc.current -= steps * PAN_STEP_PX
+    const from = panRef.current ?? lens
+    const to = from + steps
+    if (panTimer.current) clearTimeout(panTimer.current)
+    if (to > n - 1) {
+      // Forward past the last minute: back to live.
+      panAcc.current = 0
+      liveUntil.current = performance.now() + 400
+      setPan(null)
+      onScrub?.(null)
+      if (!atNow) {
+        setRest(null)
+        onLive?.()
+      }
+      return
+    }
+    const i = Math.max(0, to)
+    setPan(i)
+    onScrub?.(spanOf(i))
+    // Keep the lens a minute inside the window while zoomed.
+    const v = viewRef.current
+    const vSpan = Math.min(Math.max(v.span, Math.min(MIN_SPAN, n)), n)
+    const vStart = Math.min(Math.max(0, v.start), n - vSpan)
+    if (i < vStart + 1 || i + 1 > vStart + vSpan)
+      setViewNow({ span: vSpan, start: Math.min(Math.max(0, i < vStart + 1 ? i - 1 : i + 2 - vSpan), n - vSpan) })
+    panTimer.current = setTimeout(() => {
+      panTimer.current = null
+      panAcc.current = 0
+      setPan(null)
+      onScrub?.(null)
+      setMotion('settle')
+      land(i)
+    }, PAN_SETTLE_MS)
+  }
+  useEffect(() => {
+    const el = track.current
+    if (!el) return
+    const h = (e: WheelEvent) => onWheel.current(e)
+    el.addEventListener('wheel', h, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', h)
+      if (panTimer.current) clearTimeout(panTimer.current)
+    }
+  }, [])
+
+  const every = labelEvery(span)
   const step = (dir: 1 | -1) => {
     const from = atNow ? n : lens
     for (let k = from + dir; k >= 0 && k < n; k += dir) {
@@ -144,7 +247,7 @@ export function StreamHistogram({
       <div
         ref={track}
         className={cn(
-          'relative flex h-[72px] w-full touch-none select-none rounded-xl has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/35',
+          'relative h-[72px] w-full touch-none select-none rounded-xl has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/35',
           onJump && (drag != null ? 'cursor-grabbing' : 'cursor-grab'),
         )}
         onPointerDown={(e) => {
@@ -209,142 +312,153 @@ export function StreamHistogram({
           buttons.current.get(k)?.focus()
         }}
       >
-        {parts.map((p, i) => {
-          // Counted from the left edge, so the first label sits under the fade (03.1).
-          const tall = i % LABEL_EVERY === 0 && i !== n - 1
-          const mid = !tall && i % MID_EVERY === 0
-          const tone = p.error ? 'err' : p.warn ? 'warn' : null
-          const label = `${fmtClock(p.start)} · ${p.total.toLocaleString()} lines${p.error ? ` · ${p.error} errors` : ''}${p.warn ? ` · ${p.warn} warnings` : ''}`
-          const tick = (
-            <span
-              aria-hidden
-              className={cn(
-                'absolute left-1/2 z-[1] w-[3px] -translate-x-1/2 rounded-full',
-                loading
-                  ? 'top-8 h-2 animate-pulse bg-track'
-                  : tone || tall || mid
-                    ? tall && !tone
-                      ? 'top-[26px] h-5'
-                      : 'top-[29.5px] h-[13px]'
-                    : 'top-8 h-2',
-                !loading &&
-                  (tone === 'err'
-                    ? 'bg-err/70'
-                    : tone === 'warn'
-                      ? 'bg-warn'
-                      : tall
-                        ? 'bg-faint'
-                        : mid
-                          ? 'bg-faint/75'
-                          : p.total
-                            ? 'bg-sunken dark:bg-track'
-                            : 'bg-sunken/50 dark:bg-track/50'),
-              )}
-            />
-          )
-          const caption = tall && !loading && (
-            <span
-              aria-hidden
-              className="absolute top-0 left-1/2 w-11 -translate-x-1/2 text-center font-medium text-faint text-small tabular-nums"
-            >
-              {fmtClock(p.start)}
-            </span>
-          )
-          if (!onJump || !p.total)
-            return (
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position minutes
-              <span key={i} title={label} className="relative h-full flex-1">
-                {caption}
-                {tick}
+        {/*
+          The strip: the whole hour, as wide as the zoom makes it and slid to the window,
+          both with transforms on this one element, so ticks and lens zoom and pan together.
+        */}
+        <div
+          className="absolute inset-y-0 left-0 flex transition-[width,translate] duration-200 ease-out motion-reduce:transition-none"
+          style={{ width: `${(n / span) * 100}%`, translate: `${-(start / Math.max(1, n)) * 100}% 0` }}
+        >
+          {parts.map((p, i) => {
+            // Counted from the left edge, so the first label sits under the fade (03.1).
+            const tall = i % every === 0 && i !== n - 1
+            const mid = !tall && every >= 10 && i % (every / 2) === 0
+            const tone = p.error ? 'err' : p.warn ? 'warn' : null
+            const label = `${fmtClock(p.start)} · ${p.total.toLocaleString()} lines${p.error ? ` · ${p.error} errors` : ''}${p.warn ? ` · ${p.warn} warnings` : ''}`
+            const tick = (
+              <span
+                aria-hidden
+                className={cn(
+                  'absolute left-1/2 z-[1] w-[3px] -translate-x-1/2 rounded-full',
+                  loading
+                    ? 'top-8 h-2 animate-pulse bg-track'
+                    : tone || tall || mid
+                      ? tall && !tone
+                        ? 'top-[26px] h-5'
+                        : 'top-[29.5px] h-[13px]'
+                      : 'top-8 h-2',
+                  !loading &&
+                    (tone === 'err'
+                      ? 'bg-err/70'
+                      : tone === 'warn'
+                        ? 'bg-warn'
+                        : tall
+                          ? 'bg-faint'
+                          : mid
+                            ? 'bg-faint/75'
+                            : p.total
+                              ? 'bg-sunken dark:bg-track'
+                              : 'bg-sunken/50 dark:bg-track/50'),
+                )}
+              />
+            )
+            const caption = tall && !loading && (
+              <span
+                aria-hidden
+                className="absolute top-0 left-1/2 w-11 -translate-x-1/2 text-center font-medium text-faint text-small tabular-nums"
+              >
+                {fmtClock(p.start)}
               </span>
             )
-          const isSelected = selected != null && selected === p.start
-          return (
-            <button
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position minutes
-              key={i}
-              ref={(el) => {
-                if (el) buttons.current.set(i, el)
-                else buttons.current.delete(i)
-              }}
-              type="button"
-              title={`${label} · click to jump`}
-              aria-label={`${label}. Jump to ${fmtClock(p.start)}`}
-              aria-pressed={isSelected}
-              data-selected={isSelected || undefined}
-              tabIndex={isSelected || (selIdx < 0 && i === n - 1) ? 0 : -1}
-              onClick={() => {
-                if (swallowClick.current) {
-                  swallowClick.current = false
-                  return
-                }
-                setRest(null)
-                onJump({ from: p.start, to: p.start + width })
-              }}
-              // The page's own Enter / Space shortcuts must not swallow the button's.
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
-              }}
-              className="group/tick relative h-full flex-1 cursor-pointer outline-none"
-            >
-              {caption}
-              {/* Hover: a pale ghost lens with the clock time under the pointer (state 2). */}
-              {drag == null && i !== lens && (
-                <span
-                  aria-hidden
-                  className="absolute -top-1.5 left-1/2 z-[2] hidden h-[84px] w-[68px] -translate-x-1/2 justify-center rounded-xl bg-surface/70 pt-1.5 font-semibold text-muted-foreground text-small [@media(hover:hover)_and_(pointer:fine)]:group-hover/tick:flex"
-                >
-                  {fmtClock(p.start)}
+            if (!onJump || !p.total)
+              return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position minutes
+                <span key={i} title={label} className="relative h-full flex-1">
+                  {caption}
+                  {tick}
                 </span>
-              )}
-              {tick}
-            </button>
-          )
-        })}
-        {/*
+              )
+            const isSelected = selected != null && selected === p.start
+            return (
+              <button
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position minutes
+                key={i}
+                ref={(el) => {
+                  if (el) buttons.current.set(i, el)
+                  else buttons.current.delete(i)
+                }}
+                type="button"
+                title={`${label} · click to jump`}
+                aria-label={`${label}. Jump to ${fmtClock(p.start)}`}
+                aria-pressed={isSelected}
+                data-selected={isSelected || undefined}
+                tabIndex={isSelected || (selIdx < 0 && i === n - 1) ? 0 : -1}
+                onClick={() => {
+                  if (swallowClick.current) {
+                    swallowClick.current = false
+                    return
+                  }
+                  setRest(null)
+                  onJump({ from: p.start, to: p.start + width })
+                }}
+                // The page's own Enter / Space shortcuts must not swallow the button's.
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+                }}
+                className="group/tick relative h-full flex-1 cursor-pointer outline-none"
+              >
+                {caption}
+                {/* Hover: a pale ghost lens with the clock time under the pointer (state 2). */}
+                {drag == null && i !== lens && (
+                  <span
+                    aria-hidden
+                    className="absolute -top-1.5 left-1/2 z-[2] hidden h-[84px] w-[68px] -translate-x-1/2 justify-center rounded-xl bg-surface/70 pt-1.5 font-semibold text-muted-foreground text-small [@media(hover:hover)_and_(pointer:fine)]:group-hover/tick:flex"
+                  >
+                    {fmtClock(p.start)}
+                  </span>
+                )}
+                {tick}
+              </button>
+            )
+          })}
+          {/*
           The lens. A full-width layer moved with translateX(%), so the percentage is
           of the band: no measuring, and only transform animates. It follows the
           pointer 1:1 while dragging, then settles on the minute with a strong
           ease-out; keyboard moves are instant.
         */}
-        <span
-          aria-hidden
-          data-testid="ruler-lens"
-          className={cn(
-            'pointer-events-none absolute inset-0 z-[3] transition-transform motion-reduce:transition-none',
-            // Following the table or settling after a drop: short and quick; a trip back to now: ease-in-out.
-            motion === 'settle' || (resting == null && inView != null)
-              ? 'duration-[220ms] ease-out'
-              : 'duration-300 ease-in-out',
-            (drag != null || instant) && 'transition-none',
-          )}
-          style={{ transform: `translateX(${lensAt * 100}%)` }}
-          onTransitionEnd={(e) => {
-            if (e.target === e.currentTarget) setMotion('travel')
-          }}
-        >
           <span
+            aria-hidden
+            data-testid="ruler-lens"
             className={cn(
-              'absolute -top-1.5 left-0 flex h-[84px] w-[68px] -translate-x-1/2 flex-col items-center justify-between rounded-xl bg-surface pt-1.5 pb-1 shadow-float',
-              // Held (state 3): the lens lifts.
-              'transition-[scale,box-shadow] duration-150 ease-out motion-reduce:transition-none',
-              drag != null && 'scale-105 shadow-[0_12px_32px_rgb(17_18_20/16%)] motion-reduce:scale-100',
+              'pointer-events-none absolute inset-0 z-[3] transition-transform motion-reduce:transition-none',
+              // Following the table or settling after a drop: short and quick; a trip back to now: ease-in-out.
+              pan != null
+                ? 'duration-[180ms] ease-out'
+                : motion === 'settle' || (resting == null && inView != null)
+                  ? 'duration-[220ms] ease-out'
+                  : 'duration-300 ease-in-out',
+              (drag != null || instant) && 'transition-none',
             )}
+            style={{ transform: `translateX(${lensAt * 100}%)` }}
+            onTransitionEnd={(e) => {
+              if (e.target === e.currentTarget) setMotion('travel')
+            }}
           >
-            <span className="font-semibold text-brand text-small tabular-nums">
-              {atNow ? 'now' : lensPart ? fmtClock(lensPart.start) : ''}
-            </span>
-            <span className="absolute top-7 h-7 w-[3px] rounded-full bg-brand" />
             <span
               className={cn(
-                'font-semibold text-foreground text-small tabular-nums',
-                (loading || drag != null) && 'invisible',
+                'absolute -top-1.5 left-0 flex h-[84px] w-[68px] -translate-x-1/2 flex-col items-center justify-between rounded-xl bg-surface pt-1.5 pb-1 shadow-float',
+                // Held (state 3): the lens lifts.
+                'transition-[scale,box-shadow] duration-150 ease-out motion-reduce:transition-none',
+                drag != null && 'scale-105 shadow-[0_12px_32px_rgb(17_18_20/16%)] motion-reduce:scale-100',
               )}
             >
-              {lensPart?.total ? `${lensPart.total.toLocaleString()} lines` : 'quiet'}
+              <span className="font-semibold text-brand text-small tabular-nums">
+                {atNow ? 'now' : lensPart ? fmtClock(lensPart.start) : ''}
+              </span>
+              <span className="absolute top-7 h-7 w-[3px] rounded-full bg-brand" />
+              <span
+                className={cn(
+                  'font-semibold text-foreground text-small tabular-nums',
+                  (loading || drag != null) && 'invisible',
+                )}
+              >
+                {lensPart?.total ? `${lensPart.total.toLocaleString()} lines` : 'quiet'}
+              </span>
             </span>
           </span>
-        </span>
+        </div>
         {/* The far left fades out: there is more past. */}
         <span
           aria-hidden
