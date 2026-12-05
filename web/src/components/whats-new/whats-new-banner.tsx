@@ -28,11 +28,11 @@ export function WhatsNewBanner({ className }: { className?: string }) {
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-medium text-foreground text-sm leading-5">
-          quiet is now v{RELEASE} · flows, search and sources in the soft look
+          quiet is now v{RELEASE} · settings, storage and the guide in the soft look
         </span>
         <span className="text-[13px] text-muted-foreground leading-4.5">
-          Nothing changes in the logs you send. The changelog now lives in the app, and a card in the sidebar says when
-          a newer release is out.
+          Nothing changes in the logs you send. Every stream column now resizes, and What changed opens the changelog
+          for this release.
           {old.length > 0 &&
             ` ${old.length === 1 ? '1 source still uses' : `${old.length} sources still use`} the ${OLD_FORMAT} format.`}
         </span>

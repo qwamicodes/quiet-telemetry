@@ -22,7 +22,7 @@ use crate::api::AppState;
 use crate::auth::Viewer;
 
 /// The release whose changes list the app ships. Bump with the list.
-pub const RELEASE: &str = "0.1.5";
+pub const RELEASE: &str = "0.1.6";
 const MAX_IDS: usize = 200;
 const MAX_ID_LEN: usize = 64;
 

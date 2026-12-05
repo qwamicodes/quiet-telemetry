@@ -110,18 +110,15 @@ describe('markers (v0.1.1-00.4)', () => {
   it('own change first, then roll-up as updated, nothing once seen', () => {
     // 00.1: each changed screen shows its own change; a parent rolls its parts up as updated.
     expect(markerFor('settings', CHANGES)).toBe('new')
-    expect(markerFor('flow.fieldcard', CHANGES)).toBe('new')
-    expect(markerFor('flow', CHANGES)).toBe('updated')
-    expect(markerFor('search', CHANGES)).toBe('updated')
-    expect(markerFor('sources', CHANGES)).toBe('updated')
-    expect(markerFor('stream', CHANGES)).toBeNull()
-    expect(markerFor('guide', CHANGES)).toBeNull()
-    expect(
-      markerFor(
-        'flow',
-        CHANGES.filter((c) => !c.target.startsWith('flow')),
-      ),
-    ).toBeNull()
+    expect(markerFor('stream', CHANGES)).toBe('new')
+    expect(markerFor('guide', CHANGES)).toBe('updated')
+    expect(markerFor('search', CHANGES)).toBeNull()
+    expect(markerFor('sources', CHANGES)).toBeNull()
+    // A part's change rolls up to its screen as updated, and clears once seen.
+    const part = { id: 'x', kind: 'new', target: 'flow.fieldcard', area: 'app', title: 'x' } as const
+    expect(markerFor('flow.fieldcard', [part])).toBe('new')
+    expect(markerFor('flow', [part])).toBe('updated')
+    expect(markerFor('flow', [])).toBeNull()
   })
 })
 
@@ -140,20 +137,21 @@ describe("What's new", () => {
     const user = userEvent.setup()
     renderAt('/guide')
     const banner = await screen.findByRole('region', { name: "What's new" }, { timeout: 15_000 })
-    expect(banner).toHaveTextContent('quiet is now v0.1.5 · flows, search and sources in the soft look')
+    expect(banner).toHaveTextContent('quiet is now v0.1.6 · settings, storage and the guide in the soft look')
     expect(banner).toHaveTextContent('1 source still uses the v0.1.0 format.')
     const sidebar = screen.getByRole('complementary', { name: 'Sidebar' })
     expect(within(sidebar).getByRole('button', { name: /6 unseen changes/ })).toBeInTheDocument()
     expect(within(sidebar).getByText('· v0.1.0')).toBeInTheDocument()
-    // Changed screens are marked in the nav; the Guide did not change this release (00.1).
-    expect(within(sidebar).getByRole('link', { name: /Settings/ })).toHaveTextContent('new in v0.1.5')
-    expect(within(sidebar).getByRole('link', { name: /Guide/ })).not.toHaveTextContent('in v0.1.5')
+    // Changed screens are marked in the nav; Search did not change this release (00.1).
+    expect(within(sidebar).getByRole('link', { name: /Settings/ })).toHaveTextContent('new in v0.1.6')
+    expect(within(sidebar).getByRole('link', { name: /Guide/ })).toHaveTextContent('updated in v0.1.6')
+    expect(within(sidebar).getByRole('link', { name: /Search/ })).not.toHaveTextContent('in v0.1.6')
 
     // What changed opens the changelog on this release; reading it clears the markers.
     await user.click(within(banner).getByRole('button', { name: 'What changed' }))
     const sheet = await screen.findByRole('dialog')
     expect(within(sheet).getByRole('heading', { name: 'Changelog' })).toBeInTheDocument()
-    expect(within(sheet).getByRole('article', { name: 'v0.1.5' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('article', { name: 'v0.1.6' })).toBeInTheDocument()
     expect(within(sheet).getByText('1 source still logs in the v0.1.0 format')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Upgrade legacy-api' })).toBeInTheDocument()
     await waitFor(() => expect(puts).toContainEqual({ seen: CHANGES.map((c) => c.id) }))

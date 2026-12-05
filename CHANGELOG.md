@@ -13,6 +13,7 @@ Settings, storage, the guide and the system screens finish the move to the soft 
 - **System screens.** Command palette, keyboard shortcuts, toasts, the loading and "source is quiet" states, the server-unreachable banner, the crash page and the broken flow link.
 - **Resize any stream column.** Time, level, request, id and duration all drag to a new width, remembered in this browser; flow and result take what is left.
 - **What's new opens the changelog.** The version chip and the banner open the in-app changelog on your release, which clears the new and updated markers.
+- **What's new for 0.1.6.** The in-app list, banner and markers cover resizable columns, the password checklist and the soft settings, storage and guide; nothing changes in the logs you send. Accounts start the 0.1.6 list with nothing seen.
 - **Fixes.** Sources that already write the phased quiet-logging lines no longer show the amber v0.1.0 tag because of their background message lines.
 
 ## 0.1.5 (2026-12-05)
