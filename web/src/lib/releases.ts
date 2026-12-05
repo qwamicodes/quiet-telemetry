@@ -44,6 +44,29 @@ const TAG_URL = (v: string) => `https://github.com/qwamicodes/quiet-telemetry/re
 
 const NOTES: Omit<ReleaseNotes, 'url'>[] = [
   {
+    version: '0.1.6',
+    date: '5 Dec 2026',
+    title: 'Settings, storage and the guide in the soft look',
+    new: [
+      {
+        title: 'Resize any stream column',
+        text: 'Drag the edge of time, level, request, id or duration; the width is remembered in this browser.',
+      },
+      { title: 'A password checklist', text: 'Changing your password ticks each rule as you type.' },
+    ],
+    improved: [
+      {
+        title: 'Settings in the soft look',
+        text: 'Muted lines get the compact layout, and "Include muted lines in search" moves there from General.',
+      },
+      { title: 'Storage, connectors and history search in the soft look' },
+      { title: 'The guide in the soft look', text: 'Commands and snippets copy with one click.' },
+      { title: 'Palette, shortcuts, toasts and error pages in the soft look' },
+      { title: 'What’s new opens the changelog on your release' },
+    ],
+    fixed: [{ title: 'Phased sources no longer show the v0.1.0 tag for their background message lines' }],
+  },
+  {
     version: '0.1.5',
     date: '5 Dec 2026',
     title: 'Flows, search and sources in the soft look',
