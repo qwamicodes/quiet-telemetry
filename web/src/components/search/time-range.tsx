@@ -34,7 +34,6 @@ export function WindowBrush({
 }) {
   const [drag, setDrag] = useState<[number, number] | null>(null)
   const width = (until - since) / Math.max(1, buckets.length)
-  const max = Math.max(1, ...buckets.map((b) => b.count))
   const inRange = (i: number) => {
     if (drag) return i >= Math.min(...drag) && i <= Math.max(...drag)
     const start = since + i * width
@@ -50,8 +49,7 @@ export function WindowBrush({
   return (
     <figure aria-label="Lines in the window" className="flex flex-col gap-1">
       <div
-        // soft · window ruler (05.2): a grey track of ticks; the picked range ticks in brand on a brand tint.
-        className="flex h-8 cursor-crosshair touch-none select-none items-stretch overflow-hidden rounded-lg bg-canvas px-1.5"
+        className={cn(RULER, 'cursor-crosshair touch-none select-none')}
         onPointerUp={finish}
         onPointerLeave={finish}
       >
@@ -67,12 +65,9 @@ export function WindowBrush({
               setDrag([i, i])
             }}
             onPointerEnter={() => drag && setDrag([drag[0], i])}
-            className={cn('flex h-full flex-1 items-center justify-center', inRange(i) && 'bg-brand-tint')}
+            className={rulerTick(i, inRange(i), inRange(i) && !inRange(i - 1)).cell}
           >
-            <span
-              className={cn('w-0.5 rounded-full', inRange(i) ? 'bg-brand' : 'bg-faint/70')}
-              style={{ height: `${b.count ? Math.round(6 + (b.count / max) * 8) : 4}px` }}
-            />
+            <span className={rulerTick(i, inRange(i), false).tick} />
           </span>
         ))}
       </div>
@@ -86,6 +81,28 @@ export function WindowBrush({
     </figure>
   )
 }
+
+/**
+ * soft · window ruler (05.2): evenly spaced ticks on a grey 28px track at radius 10, every
+ * twelfth one taller; the picked stretch ticks in brand on the brand tint, its start marked
+ * by a 2px brand edge.
+ */
+function rulerTick(i: number, on: boolean, startsRun: boolean) {
+  const major = i % 12 === 0
+  return {
+    cell: cn(
+      'flex h-full flex-1 items-center justify-center',
+      on && 'bg-brand-tint',
+      startsRun && 'shadow-[inset_2px_0_0_var(--brand)]',
+    ),
+    tick: cn(
+      'w-0.5 rounded-full',
+      major && !on ? 'h-3' : 'h-1.5',
+      on ? 'bg-brand' : major ? 'bg-[#C4C4CA] dark:bg-faint' : 'bg-[#D6D6DA] dark:bg-track',
+    ),
+  }
+}
+const RULER = 'flex h-7 overflow-clip rounded-[10px] bg-canvas'
 
 /** Sample bar heights (%) for the brush's skeleton: a quiet night, a busy afternoon. */
 const SAMPLE_BARS = Array.from({ length: BARS }, (_, i) => 20 + Math.round(60 * Math.sin((i / BARS) * Math.PI) ** 2))
@@ -129,11 +146,12 @@ export function AvailableHistory({
   retentionMs: number
   onPick: (from: number, to: number | undefined) => void
 }) {
-  const max = Math.max(1, ...timeline.bars.map((b) => b.lines))
+  // Same ruler as the 24h window (05.2): the recent window quiet still holds is the brand stretch;
+  // older stored history the grey ticks before it. Each tick is a button that searches its span.
   return (
     <figure aria-label="Available history" className="flex flex-col gap-1.5">
-      <div className="flex h-6 items-end gap-0.5">
-        {timeline.bars.map((b) => (
+      <div className={RULER}>
+        {timeline.bars.map((b, i) => (
           <button
             key={b.start}
             type="button"
@@ -142,13 +160,13 @@ export function AvailableHistory({
             title={`${fmtDay(b.start)} ${fmtClock(b.start)} · ${fmtCount(b.lines)} events${b.local ? ' · recent' : ' · stored'}`}
             aria-label={`Search from ${fmtDay(b.start)} ${fmtClock(b.start)}`}
             onClick={() => onPick(b.start, b.end >= timeline.now ? undefined : b.end)}
-            className="flex h-full flex-1 items-end outline-none hover:opacity-80 focus-visible:ring-1 focus-visible:ring-ring"
+            className={cn(
+              rulerTick(i, b.local, b.local && !timeline.bars[i - 1]?.local).cell,
+              'outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-inset',
+              b.local && 'hover:bg-brand-tint',
+            )}
           >
-            <span
-              className={cn('w-full', b.local ? 'bg-brand' : 'bg-muted-foreground/35')}
-              // Log scale: a busy recent window shouldn't flatten older days.
-              style={{ height: `${b.lines ? 25 + (75 * Math.log1p(b.lines)) / Math.log1p(max) : 8}%` }}
-            />
+            <span className={rulerTick(i, b.local, false).tick} />
           </button>
         ))}
       </div>
