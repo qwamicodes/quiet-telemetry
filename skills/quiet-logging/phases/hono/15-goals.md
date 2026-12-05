@@ -119,11 +119,12 @@ Only the start of `write` changes. In the request event file, import `SLOW_MS`,
         const slowMs = slowMsFor(fields.flow, SLOW_MS)
         if (hasGoal(fields.flow)) kept = true
         const level = levelFor({ status, durationMs: duration_ms, handledError: handled, slowMs })
+        const unmatched = status === 404 && matched.route === undefined
         const sample_reason = evaluateSampling({
           status,
           durationMs: duration_ms,
           hasError: 'error' in fields,
-          unmatched: status === 404 && matched.route === undefined,
+          unmatched,
           forced: kept,
           slowMs,
         })

@@ -40,6 +40,9 @@ request/response bodies.
 - **Ids, counts, amounts, statuses, reasons.** Not sentences or free text.
 - **Money** is an integer in minor units with its currency:
   `"total_minor": 125000, "currency": "GHS"`. Never `float64`.
+- **Numbers say their unit in the key:** `_ms` for durations, `_bytes` for sizes, `_minor`
+  for money, `_count` for counts (`retry_after_ms`, `file_bytes`, `item_count`). A bare
+  number makes the reader guess, and quiet reads these endings as measurements.
 - **Third-party results** are the few fields you'd search on, never the raw response.
 - **No lists that grow.** Use a count (`item_count`), or at most the first few ids.
 - **Omit, don't null.** If a value isn't known, leave the key out (`nil` is dropped).
@@ -91,7 +94,7 @@ var reserved = map[string]bool{
 	"timestamp": true, "level": true, "service": true, "env": true, "version": true, "commit_sha": true,
 	"request_id": true, "client_request_id": true, "method": true, "path": true, "request": true,
 	"response": true, "status_code": true, "duration_ms": true, "flow": true, "error": true,
-	"sample_reason": true, "queue": true, "job_id": true, "attempt": true, "queue_wait_ms": true,
+	"sample_reason": true, "sample_rate": true, "queue": true, "job_id": true, "attempt": true, "queue_wait_ms": true,
 	"retry": true, "final": true,
 }
 

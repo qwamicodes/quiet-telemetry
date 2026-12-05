@@ -139,6 +139,14 @@ def evaluate_sampling(status: int | None, duration_ms: int, has_error: bool, unm
     if forced:
         return "vital_operation_sampled"
     return draw(random, SAMPLE_RATE)
+
+
+def sampling_fields(sample_reason: str, unmatched: bool) -> dict:
+    """`sample_reason` for a written line, plus `sample_rate` on a drawn (`sampled`) one: the share it
+    was kept at, so quiet can count it as 1 ÷ `sample_rate` lines."""
+    if sample_reason != "sampled":
+        return {"sample_reason": sample_reason}
+    return {"sample_reason": sample_reason, "sample_rate": UNMATCHED_SAMPLE_RATE if unmatched else SAMPLE_RATE}
 ```
 
 Requests pass neither `failed` nor `slow_ms`, so they behave exactly as before. Add these
@@ -181,7 +189,7 @@ from <fields module> import add_fields
 from <level module> import level_for
 from <logger module> import write as write_line
 from <redact module> import redact
-from <sampling module> import evaluate_sampling
+from <sampling module> import evaluate_sampling, sampling_fields
 
 
 @dataclass
@@ -259,7 +267,7 @@ class JobLog:
             line = {
                 **self._fields, "request_id": attempt.request_id, "flow": attempt.flow, "queue": attempt.queue,
                 "job_id": attempt.job_id, "attempt": attempt.attempt, "queue_wait_ms": attempt.queue_wait_ms,
-                "duration_ms": duration_ms, "sample_reason": sample_reason,
+                "duration_ms": duration_ms, **sampling_fields(sample_reason, False),
             }
             write_line(level, redact({key: value for key, value in line.items() if value is not None}))
         except Exception:

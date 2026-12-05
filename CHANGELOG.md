@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Sampled lines say their rate.** The quiet-logging skill writes `sample_rate` (the share kept, from 0 to 1) on every line kept by the sample draw, in all five frameworks, so v0.2 metrics can count each one as 1 ÷ `sample_rate` lines. The verify scripts and a new `sample_rate` lint check look for it; a source without it gets a warning, not a failure. The Guide's line shows it.
+- **Numbers carry their unit.** The skill's business-fields phase adds a naming rule: `_ms`, `_bytes`, `_minor` and `_count` in the key.
+
 ## 0.1.7 (2026-12-05)
 
 The stream, flows and sources read the quiet-logging skill's lines the way they are written, checked against real lines from apps set up with the skill.

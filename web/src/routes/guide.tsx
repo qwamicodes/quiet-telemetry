@@ -350,7 +350,7 @@ function SkillCallout() {
           <span>{'{ "flow": "create_order",'}</span>
           <span>{'  "request_id": "req_8f2a8c",'}</span>
           <span className="text-warn-ink">{'  "status_code":201,"duration_ms":142,'}</span>
-          <span>{'  "sample_reason": "sampled" }'}</span>
+          <span>{'  "sample_reason": "sampled", "sample_rate": 0.1 }'}</span>
           <span className="whitespace-normal text-ok-ink">1 line per request → a flow with timing</span>
         </div>
       </div>

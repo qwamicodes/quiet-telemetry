@@ -37,6 +37,9 @@ request/response bodies.
 - **Ids, counts, amounts, statuses, reasons.** Not sentences or free text.
 - **Money** is an integer in minor units with its currency:
   `"total_minor": 125000, "currency": "GHS"`. Never floats, and not `Decimal`.
+- **Numbers say their unit in the key:** `_ms` for durations, `_bytes` for sizes, `_minor`
+  for money, `_count` for counts (`retry_after_ms`, `file_bytes`, `item_count`). A bare
+  number makes the reader guess, and quiet reads these endings as measurements.
 - **Third-party results** are the few fields you'd search on, never the raw response.
 - **No lists that grow.** Use a count (`item_count`), or at most the first few ids.
 - **Omit, don't null.** If a value isn't known, leave the key out (`None` is dropped).
@@ -82,7 +85,7 @@ from uuid import UUID
 RESERVED = {
     "timestamp", "level", "service", "env", "version", "commit_sha",
     "request_id", "client_request_id", "method", "path", "request", "response", "status_code", "duration_ms",
-    "flow", "error", "sample_reason",
+    "flow", "error", "sample_reason", "sample_rate",
     "queue", "job_id", "attempt", "queue_wait_ms", "retry", "final",
 }
 

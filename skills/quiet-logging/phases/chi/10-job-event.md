@@ -223,6 +223,18 @@ func evaluateSampling(input sampleInput) string {
 	}
 	return draw(SampleRate)
 }
+
+// sampleRateFor is the share a "sampled" line was kept at, written as its sample_rate;
+// other lines were never drawn.
+func sampleRateFor(reason string, unmatched bool) (float64, bool) {
+	if reason != reasonSampled {
+		return 0, false
+	}
+	if unmatched {
+		return UnmatchedSampleRate, true
+	}
+	return SampleRate, true
+}
 ```
 
 In the sampling test, pass `slowMS: SlowMS` in every request case, add
@@ -366,6 +378,9 @@ func (log *JobLog) write(ctx context.Context) {
 		return
 	}
 	line["sample_reason"] = reason
+	if rate, drawn := sampleRateFor(reason, false); drawn {
+		line["sample_rate"] = rate
+	}
 	level := levelFor(levelInput{failed: log.failed, durationMS: durationMS, slowMS: JobSlowMS, hasError: hasError})
 	emit(ctx, level, redact(line).(Fields))
 }

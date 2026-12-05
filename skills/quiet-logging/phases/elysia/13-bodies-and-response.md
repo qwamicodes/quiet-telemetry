@@ -150,6 +150,7 @@ In `createLog`, next to the other flags, and next to the other plugin-only metho
           status_code: status,
           duration_ms,
           sample_reason,
+          sample_rate,
         }))
 ```
 
