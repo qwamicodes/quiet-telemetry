@@ -41,69 +41,62 @@ export interface Change {
   /** One plain sentence under the title (logs only). */
   summary?: string
   /** Where the row opens (quiet changes): label and path. */
-  open?: { label: string; to: '/' | '/guide'; tab?: GuideTab }
+  open?: { label: string; to: '/' | '/guide' | '/search' | '/sources' | 'changelog'; tab?: GuideTab }
 }
 
-export const RELEASE = '0.1.3'
-export const PREVIOUS = '0.1.2'
+export const RELEASE = '0.1.5'
+export const PREVIOUS = '0.1.4'
 /** Release date, shown in the sheet header. */
-export const RELEASED = '1 Dec 2026'
+export const RELEASED = '5 Dec 2026'
 export const CHANGELOG_URL = 'https://github.com/qwamicodes/quiet-telemetry/blob/main/CHANGELOG.md'
 /** The log format the upgrade screen (`/sources/$name/upgrade`) moves sources off. */
 export const OLD_FORMAT = 'v0.1.0'
 
 export const CHANGES: Change[] = [
   {
-    id: 'sample-reason',
+    id: 'changelog',
     kind: 'new',
-    target: 'guide.line',
-    area: 'logs',
-    title: 'Every line says why it was kept',
-    fields: 'sample_reason: error · slow_request · vital_operation_sampled · sampled',
-    summary:
-      'Failures, slow and vital lines are always kept; only clean successes are sampled. Verify flags lines without it.',
-  },
-  {
-    id: 'job-retries',
-    kind: 'new',
-    target: 'guide.line',
-    area: 'logs',
-    title: 'Job attempts carry their retry state',
-    fields: 'retry { retries_left } · final · queue_wait_ms',
-    summary:
-      'Same base fields as a request line; the request_id of the request that enqueued the job joins them into one flow.',
-  },
-  {
-    id: 'skill-setup',
-    kind: 'new',
-    target: 'guide.setup',
+    target: 'settings',
     area: 'app',
-    title: 'Set up logging with the quiet-logging skill, one phase at a time',
-    open: { label: 'Guide', to: '/guide', tab: 'setup' },
+    title: 'The changelog lives in the app: every release, with what changed',
+    open: { label: 'Changelog', to: 'changelog' },
   },
   {
-    id: 'phases-seen',
+    id: 'update-card',
     kind: 'new',
-    target: 'guide.setup',
+    target: 'settings',
     area: 'app',
-    title: "See which of the 16 phases a source's lines show",
-    open: { label: 'Guide', to: '/guide', tab: 'setup' },
+    title: 'A card in the sidebar when a newer release is out (Settings → About)',
   },
   {
-    id: 'the-line',
+    id: 'diagram-drag',
+    kind: 'new',
+    target: 'flow.fieldcard',
+    area: 'app',
+    title: 'Drag diagram cards; Reset layout puts them back',
+  },
+  {
+    id: 'soft-flows',
     kind: 'updated',
-    target: 'guide.line',
+    target: 'flow',
     area: 'app',
-    title: 'The line: one request line, levels and sample_reason',
-    open: { label: 'Guide', to: '/guide', tab: 'line' },
+    title: 'Flows, timing and the field card in the soft look',
   },
   {
-    id: 'verify-phases',
+    id: 'soft-search',
     kind: 'updated',
-    target: 'guide.verify',
+    target: 'search',
     area: 'app',
-    title: 'Verify names the phase to run again for each miss',
-    open: { label: 'Guide', to: '/guide', tab: 'verify' },
+    title: 'Search, the time range and export in the soft look',
+    open: { label: 'Search', to: '/search' },
+  },
+  {
+    id: 'soft-sources',
+    kind: 'updated',
+    target: 'sources',
+    area: 'app',
+    title: 'Sources in the soft look; a click on a row opens its overview',
+    open: { label: 'Sources', to: '/sources' },
   },
 ]
 

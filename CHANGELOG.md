@@ -13,6 +13,7 @@ Flows, search and sources move to the soft look, quiet keeps its changelog in th
 - **Search and export in the soft look.** The query field and chips, source and order selects, the histogram, result groups, the time range (with the tick ruler for stored history) and the export dialog.
 - **Sources in the soft look.** The list, groups, stat cards, filters and the ingest failure banner; a source's overview, Rejected tab, settings, logging setup, edit sheet and muted lines. Source volume shows as tick rulers, and a click anywhere on a row opens its overview.
 - **Stream and sign-in.** Sign-in and connect show a faded log stream behind them; only warn and error rows carry a level pill, debug and trace rows are dimmed. Counts read 5K, 1.3M.
+- **What's new for 0.1.5.** The in-app list, banner and markers cover the changelog, the update card, the draggable diagram and the soft flows, search and sources; nothing changes in the logs you send. Accounts start the 0.1.5 list with nothing seen.
 - **Sample traffic.** The local sample sources send random traffic across about 45 flows and 9 job queues, with process lines and incidents that change the mix every few minutes.
 - **Fixes.** Diagram → Top → down works again (the popover's clicks reached the canvas); the flow export dialog no longer overflows in dark mode.
 
