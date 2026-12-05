@@ -44,6 +44,35 @@ const TAG_URL = (v: string) => `https://github.com/qwamicodes/quiet-telemetry/re
 
 const NOTES: Omit<ReleaseNotes, 'url'>[] = [
   {
+    version: '0.1.5',
+    date: '5 Dec 2026',
+    title: 'Flows, search and sources in the soft look',
+    new: [
+      {
+        title: 'The changelog lives in the app',
+        text: 'Every release with its picture, the changes to your logs, then New, Improved and Fixed. Settings → About → Changelog.',
+      },
+      {
+        title: 'An update card in the sidebar',
+        text: 'When Check for updates finds a newer release: its picture, What’s new and the command for the host.',
+      },
+      { title: 'Drag diagram cards', text: 'Move cards to a new place; Reset layout puts them back.' },
+    ],
+    improved: [
+      { title: 'Flows, the field card and the diagram in the soft look' },
+      { title: 'Search, the time range and export in the soft look' },
+      {
+        title: 'Sources in the soft look',
+        text: 'Volume shows as tick rulers, and a click anywhere on a row opens its overview.',
+      },
+      { title: 'Counts read 5K and 1.3M' },
+    ],
+    fixed: [
+      { title: 'Diagram → Top → down works again' },
+      { title: 'The flow export dialog no longer overflows in dark mode' },
+    ],
+  },
+  {
     version: '0.1.4',
     date: '4 Dec 2026',
     title: 'Open a row to read its story',
