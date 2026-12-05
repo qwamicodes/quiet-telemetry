@@ -1,34 +1,52 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/logo-lockup-dark.png" />
-    <img alt="quiet" src="docs/assets/brand/logo-lockup-light.png" width="560" />
+    <img alt="quiet" src="docs/assets/brand/logo-lockup-light.png" width="420" />
   </picture>
 </p>
 
-# quiet
+<h3 align="center">A calm, self-hosted log viewer for canonical events.</h3>
 
-**A calm, self-hosted log viewer for canonical events.** Pick one source, watch only its events, and open any of them as a flow: the request, the jobs it started and every retry, in one place.
+<p align="center">
+  Pick one source, watch only its events, and open any of them as a flow:<br />
+  the request, the jobs it started and every retry, in one place.
+</p>
 
-quiet is one Rust binary with the web UI built in. It runs on a single host, reads every container on the local Docker socket, and takes pushes from Vector, Fluent Bit, OpenTelemetry and curl. No query language to learn, no dashboards to build.
+<p align="center">
+  <a href="https://github.com/qwamicodes/quiet-telemetry/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/qwamicodes/quiet-telemetry?style=flat-square&label=release&color=4F55E0" /></a>
+  <a href="https://github.com/qwamicodes/quiet-telemetry/actions/workflows/release.yml"><img alt="Release build" src="https://img.shields.io/github/actions/workflow/status/qwamicodes/quiet-telemetry/release.yml?style=flat-square&label=build" /></a>
+  <a href="https://github.com/qwamicodes/quiet-telemetry/pkgs/container/quiet-telemetry"><img alt="Docker image" src="https://img.shields.io/badge/image-ghcr.io-111214?style=flat-square&logo=docker&logoColor=white" /></a>
+  <a href="LICENSE.md"><img alt="License FSL-1.1-MIT" src="https://img.shields.io/badge/license-FSL--1.1--MIT-6F7177?style=flat-square" /></a>
+</p>
 
-![The quiet stream: one source, one row per request, with flow, result and duration](docs/assets/stream.png)
+<p align="center">
+  <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="#features"><b>Features</b></a> ·
+  <a href="#connect-your-apps"><b>Connect your apps</b></a> ·
+  <a href="#log-for-good-flows"><b>Logging guide</b></a> ·
+  <a href="#documentation"><b>Docs</b></a> ·
+  <a href="CHANGELOG.md"><b>Changelog</b></a>
+</p>
 
-**Status:** [v0.1.6](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.1.6) is the latest release: settings, storage, the guide and system screens move to the soft look, every stream column resizes, and What's new opens the in-app changelog. See the [CHANGELOG](CHANGELOG.md).
+<br />
 
-## What you get
+<p align="center">
+  <img alt="The quiet stream: one source, one row per request, with flow, result and duration, a time ruler and level filters" src="docs/assets/stream.png" width="100%" />
+</p>
 
-- **Stream.** One source at a time, live over a WebSocket. Each row reads `flow · METHOD path → status_code` with why it failed, level chips, a volume histogram, filters you click into, pause, and keyboard navigation.
-- **Flows.** Every event that shares a `request_id`, `job_id` or trace id, stitched across sources. A flow opens as an activity list (requests, jobs, attempts, retries) with the field card beside it; **Timing** shows the timeline and graph, and OTLP spans form a span tree.
-- **Search and export.** Free text plus `key:value` filters over the local window (24h by default, up to 7 days) and, when connected, retained history, grouped by flow. Export NDJSON, JSON or CSV, gzip it, or copy a curl command.
-- **Sources and Connect.** Docker containers appear on their own, grouped by Compose project or Swarm stack. Connect a source walks you through Vector, Fluent Bit, OpenTelemetry or a file, with an ingest token filled in.
-- **Guide and Verify.** Set up logging with the quiet-logging skill, one reviewed phase at a time, and see which phases a source's lines already show. Verify checks a source's recent lines and names the phase to run again for each miss.
-- **Redaction before storage.** Passwords, tokens, auth headers, cookies, JWTs and private keys become `[REDACTED]` before anything is stored, searched or exported. Add your own keys per source.
-- **Retained history (optional).** Local SQLite keeps the recent window, as before. Connect Garage (runs next to quiet), Cloudflare R2, Amazon S3 or any S3-compatible bucket, and each hour that leaves the local window is archived there instead of deleted, kept for 30 days by default, and searchable again from Search and Flow.
-- **Muted lines.** Hide health checks and other noise per source or everywhere, without deleting anything.
-- **Accounts.** An owner and members, copy-link invites, sessions, reset links. Every page needs sign-in.
-- **Phones.** A bottom tab bar, a card stream and a flow view sized for small screens.
+<br />
 
-![A flow: the request, its job and three attempts, with the field card of the selected event](docs/assets/flow.png)
+## Why quiet
+
+Most log tools hand you a firehose and a query language. quiet assumes your app writes **one canonical event per request, job attempt or run**, and builds everything around reading those well.
+
+- **One binary, one host.** A single Rust binary with the web UI built in. No cluster, no agents, no dashboards to build.
+- **Reads what you already run.** Every labelled container on the local Docker socket, plus pushes from Vector, Fluent Bit, OpenTelemetry and curl.
+- **Flows, not lines.** Events that share a `request_id`, `job_id` or trace id are stitched into one story across services and queues.
+- **Private by default.** Secrets are redacted before anything is stored, every page needs sign-in, and your data stays on your host or your own bucket.
+
+> [!NOTE]
+> **Latest:** [v0.1.6](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.1.6) moves settings, storage, the guide and the system screens to the new soft look, makes every stream column resizable, and opens the in-app changelog from What's new. See the [CHANGELOG](CHANGELOG.md).
 
 ## Quick start
 
@@ -40,9 +58,41 @@ cd quiet-telemetry
 make up
 ```
 
-Open http://127.0.0.1:7070 and create the owner account. A sample API and worker start sending events right away, and any other container on your machine shows up too. `make down` stops it.
+Open **http://127.0.0.1:7070** and create the owner account. A sample API and worker start sending events right away, and any container labelled `quiet.enable=true` shows up too. `make down` stops it.
 
-Working on quiet itself? You also need Bun and Rust:
+<details>
+<summary><b>Run the published image</b></summary>
+
+<br />
+
+Every release publishes `ghcr.io/qwamicodes/quiet-telemetry:vX.Y.Z`, `:vX.Y` and `:latest` for amd64 and arm64.
+
+```yaml
+services:
+  quiet:
+    image: ghcr.io/qwamicodes/quiet-telemetry:latest
+    restart: unless-stopped
+    environment:
+      QUIET_ADDR: 0.0.0.0:7070
+      QUIET_DATA_DIR: /data
+    ports: ["127.0.0.1:7070:7070"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - quiet-data:/data
+volumes:
+  quiet-data:
+```
+
+A fuller production example (proxy headers, ingest limits, retained history) is in [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml); every flag is in [Configuration](docs/reference/configuration.md).
+
+</details>
+
+<details>
+<summary><b>Work on quiet itself</b></summary>
+
+<br />
+
+You also need Bun and Rust.
 
 ```sh
 (cd web && bun install)
@@ -51,11 +101,73 @@ make dev-history   # UI on :7070, sign-in off, plus Garage for retained history
 make sample        # second terminal: sample events
 ```
 
-The full setup, troubleshooting and release flow are in [docs/development.md](docs/development.md).
+Setup, troubleshooting and the release flow are in [docs/development.md](docs/development.md).
+
+</details>
+
+## Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Stream</h3>
+      <p>One source at a time, live over a WebSocket. Each row reads <code>flow · METHOD path → status_code</code> with why it failed. Level chips, a time ruler you can scrub back through, filters you click into, resizable columns, pause and full keyboard navigation.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Flows</h3>
+      <p>Every event that shares a <code>request_id</code>, <code>job_id</code> or trace id, stitched across sources. A flow opens as a timeline (the trigger, the jobs it enqueued, every attempt and retry) with the field card beside it. <b>Timing</b> shows durations and the graph; OTLP spans form a span tree.</p>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img alt="A flow: the request that triggered it and the job it enqueued on a timeline, with the field card of the selected event" src="docs/assets/flow.png" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img alt="Search: free text and key:value filters, results grouped by flow, with a ruler of when they happened" src="docs/assets/search.png" />
+      <h3>Search and export</h3>
+      <p>Free text plus <code>key:value</code> filters over the local window (24h by default, up to 7 days) and retained history, grouped by flow. Export NDJSON, JSON or CSV, gzip it, or copy a curl command.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img alt="Sources: every source with its kind and volume, grouped by Compose project" src="docs/assets/sources.png" />
+      <h3>Sources and Connect</h3>
+      <p>Docker containers appear on their own, grouped by Compose project or Swarm stack. <b>Connect a source</b> walks you through Vector, Fluent Bit, OpenTelemetry or a file, with an ingest token filled in.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img alt="The Guide: how quiet works in four steps, and setting up logging with the quiet-logging skill" src="docs/assets/guide.png" />
+      <h3>Guide and Verify</h3>
+      <p>Set up logging with the quiet-logging skill, one reviewed phase at a time, and see which phases a source's lines already show. <b>Verify</b> checks recent lines and names the phase to run again for each miss.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img alt="Storage: stored history in Garage, the shared retention policy and the recent local window" src="docs/assets/storage.png" />
+      <h3>Retained history</h3>
+      <p>SQLite keeps the recent window. Connect Garage (runs next to quiet), Cloudflare R2, Amazon S3 or any S3-compatible bucket, and each hour that leaves the window is archived there, kept 30 days by default, and searchable again.</p>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img alt="Search reaching into retained history: history available since 09 Nov, older results read from Garage" src="docs/assets/history.png" width="100%" />
+</p>
+
+**And the rest:**
+
+- **Redaction before storage.** Passwords, tokens, auth headers, cookies, JWTs and private keys become `[REDACTED]` before anything is stored, searched or exported. Add your own keys per source.
+- **Muted lines.** Hide health checks and other noise per source or everywhere, without deleting anything; a source can switch a global rule off for itself.
+- **Accounts.** An owner and members, copy-link invites, sessions and reset links. Every page needs sign-in.
+- **Changelog in the app.** What's new and an update card in the sidebar tell you when a newer release is out, and what changed.
+- **Phones.** A bottom tab bar, a card stream and a flow view sized for small screens.
+
+<sub>Screens above are from quiet's design file, drawn with sample data; the app follows them.</sub>
 
 ## Connect your apps
 
-**Containers on the same host** need one label: quiet reads the stdout of containers labelled `quiet.enable=true` through the Docker socket. Unlabelled containers, quiet's own included, are skipped (`QUIET_DOCKER_FOLLOW=all` follows every container instead).
+**Containers on the same host** need one label. quiet reads the stdout of containers labelled `quiet.enable=true` through the Docker socket; unlabelled containers, quiet's own included, are skipped (`QUIET_DOCKER_FOLLOW=all` follows every container instead).
 
 ```yaml
 services:
@@ -77,12 +189,30 @@ Endpoints, limits and shipper configs: [docs/reference/ingest.md](docs/reference
 
 ## Log for good flows
 
-quiet works with any JSON (or plain text), but flows are best when each request, job attempt or run writes **one canonical completion event**: `flow`, `status_code`, `duration_ms`, a `request_id` on every request, and jobs that keep the queue's own `job_id` with `queue`, `attempt` and the parent `request_id`. Credentials are redacted before the line is written.
+quiet works with any JSON (or plain text), but flows are best when each request, job attempt or run writes **one canonical completion event**:
 
-- The contract: [docs/logging-guide.md](docs/logging-guide.md)
-- In the app: **Guide → Set up logging** walks through installing the skill and shows which of the 16 phases a source's lines already have; **Guide → Verify** checks what arrives and names the phase to run again. ⌘⇧C copies the install command from anywhere.
-- As an agent skill: [skills/quiet-logging](skills/quiet-logging/SKILL.md) sets the logging up one reviewed phase at a time (layout, logger, request id, request event, flows…), asking you at every choice. Install it with `npx skills add qwamicodes/quiet-telemetry --skill quiet-logging`, or copy the folder into `.claude/skills/`. Bindings so far: Elysia.
-- Examples in four languages: [examples/logging/](examples/logging/)
+```json
+{
+  "flow": "create_order",
+  "request_id": "req_8f2a8c",
+  "method": "POST", "path": "/orders",
+  "status_code": 201, "duration_ms": 142,
+  "sample_reason": "sampled"
+}
+```
+
+Jobs keep the queue's own `job_id` with `queue`, `attempt` and the parent `request_id`, and credentials are redacted before the line is written.
+
+| | |
+|---|---|
+| **The contract** | [docs/logging-guide.md](docs/logging-guide.md) |
+| **In the app** | **Guide → Set up logging** shows which of the 16 phases a source's lines already have; **Guide → Verify** checks what arrives. ⌘⇧C copies the install command from anywhere. |
+| **As an agent skill** | [skills/quiet-logging](skills/quiet-logging/SKILL.md) sets the logging up one reviewed phase at a time, asking you at every choice. Bindings: Elysia, Hono and Django + DRF, with Gin and chi phases in progress. |
+| **Examples** | Four languages in [examples/logging/](examples/logging/) |
+
+```sh
+npx skills add qwamicodes/quiet-telemetry --skill quiet-logging
+```
 
 ## Documentation
 
@@ -99,7 +229,7 @@ quiet works with any JSON (or plain text), but flows are best when each request,
 
 ## Contributing
 
-Contributions are welcome. Fork the repo, create a branch from `main`, make your change, run `make check` (it is exactly what CI runs), and open a pull request with a CHANGELOG entry. [CONTRIBUTING.md](CONTRIBUTING.md) has the conventions.
+Contributions are welcome. Fork the repo, branch from `main`, make your change, run `make check` (it is exactly what CI runs), and open a pull request with a CHANGELOG entry. [CONTRIBUTING.md](CONTRIBUTING.md) has the conventions.
 
 Found a bug or have an idea? [Open an issue](https://github.com/qwamicodes/quiet-telemetry/issues).
 
@@ -112,3 +242,14 @@ quiet is licensed under the [Functional Source License, Version 1.1, MIT Future 
 - **It becomes MIT:** each version turns into plain MIT two years after it is released.
 
 For commercial licensing, email Kwaame Ofori-adjekum at [hello@kwaame.build](mailto:hello@kwaame.build).
+
+<br />
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/logo-mark-dark.png" />
+    <img alt="" src="docs/assets/brand/logo-mark-light.png" width="28" />
+  </picture>
+  <br />
+  <sub>Built for reading logs calmly.</sub>
+</p>
