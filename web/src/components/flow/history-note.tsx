@@ -33,7 +33,12 @@ export function FlowHistoryNote({
   )
   if (job?.state === 'retrieving') {
     return (
-      <Callout role="status" title="Searching retained history" action={<OBtn onClick={onCancel}>Cancel search</OBtn>}>
+      <Callout
+        tone="plain"
+        role="status"
+        title="Searching retained history"
+        action={<OBtn onClick={onCancel}>Cancel search</OBtn>}
+      >
         Retrieving {job.done} of {job.total} {job.total === 1 ? 'hour' : 'hours'} of retained history for this flow’s
         ids.
       </Callout>

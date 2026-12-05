@@ -37,12 +37,16 @@ const ICON: Record<IssueKind, typeof AlertTriangleIcon> = {
   history_cleanup_blocked: CloudOffIcon,
 }
 
+/** soft · 08.10: white pill buttons with a faint drop. */
+const PILL =
+  'flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-surface px-2.5 font-medium text-xs shadow-[0_1px_2px_rgb(0_0_0/6%)] hover:bg-hover'
+
 /** Where each banner sends you. */
 function Action({ kind }: { kind: IssueKind }) {
-  const cls = 'flex h-6 items-center border px-2 text-xs hover:bg-muted'
+  const cls = PILL
   if (kind === 'disk_near_cap' || kind === 'disk_at_cap' || kind === 'disk_low' || kind.startsWith('history_'))
     return (
-      <Link to="/settings/storage" className={cn(cls, 'gap-1.5')}>
+      <Link to="/settings/storage" className={cls}>
         <SettingsIcon className="size-3.5" />
         Storage settings
       </Link>
@@ -90,23 +94,19 @@ function Banner({ issue, onDismiss }: { issue: Issue; onDismiss: () => void }) {
       role={error ? 'alert' : 'status'}
       data-issue={issue.kind}
       className={cn(
-        'border-b px-6 py-2 text-sm',
-        error ? 'border-status-err/40 bg-status-err/10' : 'border-status-warn/40 bg-status-warn/10',
+        // soft · 08.9–08.12: a 44px inset rounded strip, not a ruled bar.
+        'mx-3 mt-3 rounded-[11px] px-4 py-2 text-xs',
+        error ? 'bg-row-error' : 'bg-[#FBF1DC] dark:bg-warn-tint',
       )}
     >
-      <div className="flex items-center gap-3">
-        <Icon className={cn('size-4 shrink-0', error ? 'text-status-err' : 'text-status-warn')} />
-        <span className="font-medium">{issue.title}</span>
-        <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground text-xs" title={issue.detail}>
-          {issue.detail}
+      <div className="flex min-h-7 items-center gap-2.5">
+        <Icon className={cn('size-3.5 shrink-0', error ? 'text-status-err' : 'text-status-warn')} />
+        <span className="shrink-0 font-semibold text-[13px]">{issue.title}</span>
+        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground" title={issue.detail}>
+          · {issue.detail}
         </span>
         {issue.kind === 'docker_unavailable' && (
-          <button
-            type="button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            className="flex h-6 items-center gap-1 border px-2 text-xs hover:bg-muted"
-          >
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={PILL}>
             Troubleshoot <ChevronDownIcon className={cn('size-3 transition-transform', open && 'rotate-180')} />
           </button>
         )}
@@ -115,7 +115,7 @@ function Banner({ issue, onDismiss }: { issue: Issue; onDismiss: () => void }) {
           type="button"
           aria-label={`Dismiss: ${issue.title}`}
           onClick={onDismiss}
-          className="flex size-6 items-center justify-center hover:bg-muted"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-surface"
         >
           <XIcon className="size-3.5" />
         </button>

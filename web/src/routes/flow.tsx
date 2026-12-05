@@ -134,7 +134,9 @@ function FlowSkeleton({ label, back }: { label: string; back?: string }) {
       <Skeleton loading>
         <div className="flex items-center gap-3">
           <h1 className="truncate font-mono font-semibold text-2xl tracking-tight">POST /api/v1/items</h1>
-          <span className="shrink-0 border px-1.5 py-0.5 font-mono text-[11px]">201</span>
+          <span className="flex h-[18px] shrink-0 items-center rounded-full bg-track px-1.5 font-mono text-[11px]">
+            201
+          </span>
         </div>
         <p className="mt-1 mb-4 font-mono text-xs">4 events · 2 sources · 240ms · 12:00:16</p>
         <div className="flex gap-1" style={{ '--card-w': `${cardW}px` } as CSSProperties}>
@@ -182,7 +184,7 @@ function FlowScreen({
     return (
       <div className="flex flex-1 flex-col px-6">
         <Crumbs value={label} />
-        <p role="alert" className="border border-status-err/30 bg-status-err/10 p-3 text-status-err">
+        <p role="alert" className="rounded-[11px] bg-row-error p-3 text-err-ink">
           {res.error.message}
         </p>
       </div>
@@ -801,9 +803,10 @@ function RetainedStrip({ retained, back }: { retained: RetainedFlow; back?: stri
   return (
     <section
       aria-label="Retained history"
-      className="mb-4 flex min-h-12 shrink-0 items-center gap-3 rounded-xl bg-card px-3.5 py-2 text-[13px]"
+      // soft · 14.23: a white strip at radius 11; the source pill is the grey track.
+      className="mb-4 flex min-h-11 shrink-0 items-center gap-3 rounded-[11px] bg-card py-2 pr-2 pl-3 text-[13px]"
     >
-      <span className="flex h-[18px] items-center rounded-full bg-brand-tint px-1.5 font-medium font-mono text-[11px] text-brand">
+      <span className="flex h-[22px] items-center rounded-full bg-track px-[9px] font-mono text-[11px] text-muted-foreground">
         Retained history
       </span>
       <span>
@@ -812,7 +815,13 @@ function RetainedStrip({ retained, back }: { retained: RetainedFlow; back?: stri
       <span className="flex-1" />
       {range && <span className="font-mono text-muted-foreground text-xs">Search · {range}</span>}
       {back && (
-        <Button variant="outline" size="sm" nativeButton={false} render={<a href={back} />}>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="bg-track font-medium text-xs"
+          nativeButton={false}
+          render={<a href={back} />}
+        >
           Back to results
         </Button>
       )}

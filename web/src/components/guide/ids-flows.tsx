@@ -1,5 +1,6 @@
 import { InfoIcon, TriangleAlertIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { CopyButton } from '@/components/copy-button'
 import { cn } from '@/lib/utils'
 import { Code } from './kit'
 
@@ -7,7 +8,9 @@ function Svc({ name, kind, className }: { name: string; kind: string; className?
   return (
     <span className={cn('absolute flex items-center gap-2 font-mono text-xs', className)}>
       <span className="font-medium">{name}</span>
-      <span className="border px-1.5 py-0.5 text-[10px] text-muted-foreground">{kind}</span>
+      <span className="flex h-4 items-center rounded-full bg-track px-1.5 text-[10px] text-muted-foreground">
+        {kind}
+      </span>
     </span>
   )
 }
@@ -28,21 +31,20 @@ function Node({
   return (
     <div
       className={cn(
-        'absolute flex flex-col gap-1 border px-3 py-2 font-mono text-xs',
-        tone === 'brand' && 'border-brand bg-brand/10 outline outline-1 outline-brand/40 outline-offset-2',
-        tone === 'ok' && 'border-status-ok/50 bg-status-ok/10',
-        tone === 'err' && 'border-status-err/50 bg-row-error',
+        // soft · 11.4: filled rounded nodes; the opened one carries the brand ring.
+        'absolute flex flex-col gap-1 rounded-[11px] px-3 py-2 font-mono text-xs',
+        tone === 'brand' && 'bg-brand-tint shadow-[0_0_0_2px_rgb(79_85_224/35%)]',
+        tone === 'ok' && 'bg-ok-bg',
+        tone === 'err' && 'bg-row-error',
         className,
       )}
     >
       <span className="flex items-center gap-2">
         <span className={cn('size-1.5 rounded-full', tone === 'err' ? 'bg-status-err' : 'bg-status-ok')} aria-hidden />
         <span className="flex-1 font-medium">{title}</span>
-        {right && <span className="text-status-err">{right}</span>}
+        {right && <span className="text-err-ink">{right}</span>}
       </span>
-      <span
-        className={cn(tone === 'err' ? 'text-status-err' : tone === 'ok' ? 'text-status-ok' : 'text-muted-foreground')}
-      >
+      <span className={cn(tone === 'err' ? 'text-err-ink' : tone === 'ok' ? 'text-ok-ink' : 'text-muted-foreground')}>
         {sub}
       </span>
     </div>
@@ -61,10 +63,10 @@ function Chip({
   return (
     <span
       className={cn(
-        'absolute border px-1.5 py-0.5 font-mono text-[11px]',
-        tone === 'brand' && 'border-brand/60 text-brand',
-        tone === 'warn' && 'border-level-warn/60 text-level-warn',
-        tone === 'muted' && 'text-muted-foreground',
+        'absolute flex h-[18px] items-center rounded-full px-2 font-mono text-[11px]',
+        tone === 'brand' && 'bg-brand-tint text-brand',
+        tone === 'warn' && 'bg-warn-bg text-warn-ink',
+        tone === 'muted' && 'bg-track text-muted-foreground',
         className,
       )}
     >
@@ -76,7 +78,7 @@ function Chip({
 /** request → service → job → attempts, as on v0.1.0-11.4 (native job ids). */
 function FlowDiagram() {
   return (
-    <section aria-label="Request to job" className="relative h-[404px] overflow-hidden border bg-card">
+    <section aria-label="Request to job" className="relative h-[404px] overflow-hidden rounded-2xl bg-card">
       <svg className="absolute inset-0 size-full text-brand" aria-hidden>
         <path d="M 272 84 H 300 V 194 H 380" fill="none" stroke="currentColor" />
         <path d="M 300 194 V 322 H 330" fill="none" stroke="currentColor" />
@@ -132,8 +134,8 @@ function FlowDiagram() {
       <Chip tone="warn" className="top-[364px] left-[814px]">
         backoff 4s
       </Chip>
-      <div className="absolute top-4 right-4 flex flex-col gap-1 border bg-background px-3 py-2.5 font-mono text-[11px]">
-        <span className="text-muted-foreground uppercase tracking-[0.06em]">Opened: req_8f2a5b</span>
+      <div className="absolute top-4 right-4 flex flex-col gap-1 rounded-[11px] bg-hover px-3 py-2.5 font-mono text-[11px] leading-5">
+        <span className="text-muted-foreground">Opened: req_8f2a5b</span>
         <span>hop 0 · lines carrying req_8f2a5b</span>
         <span>hop 1 · ids found on them (payout-88-1300)</span>
         <span>hop 2 · a follow-up job's own retries</span>
@@ -170,35 +172,39 @@ export function IdsFlows() {
       <FlowDiagram />
       <div className="grid grid-cols-3 items-start gap-4">
         {STEPS.map((s) => (
-          <section key={s.title} aria-label={s.title} className="flex flex-col gap-3">
-            <h3 className="text-[13px]">{s.title}</h3>
-            <Code className="bg-background">{s.code}</Code>
-            <p className="text-muted-foreground text-xs leading-relaxed">{s.caption}</p>
+          // soft · 11.4: white cards; the snippet sits in a grey well with its language and Copy.
+          <section key={s.title} aria-label={s.title} className="flex flex-col gap-3 rounded-2xl bg-card p-4">
+            <h3 className="font-semibold text-[13px]">{s.title}</h3>
+            <div className="flex flex-col rounded-[11px] bg-hover">
+              <div className="flex h-9 items-center justify-between pr-1.5 pl-3">
+                <span className="text-muted-foreground text-xs">TypeScript</span>
+                <CopyButton text={s.code} what="Snippet" variant="outline" />
+              </div>
+              <Code className="rounded-none bg-transparent pt-0">{s.code}</Code>
+            </div>
+            <p className="text-muted-foreground text-xs leading-[19px]">{s.caption}</p>
           </section>
         ))}
       </div>
       <div className="grid grid-cols-2 gap-4">
         <section
           aria-label="Preserve native ids and their scope"
-          className="flex gap-3 border border-level-warn/50 bg-level-warn-muted px-4 py-3"
+          className="flex gap-3 rounded-2xl bg-warn-bg/70 px-4 py-3.5 dark:bg-warn-bg"
         >
-          <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-level-warn" />
+          <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warn-ink" />
           <div className="flex flex-col gap-1">
-            <h3 className="text-[13px]">Preserve native ids and their scope</h3>
-            <p className="text-muted-foreground text-xs leading-relaxed">
+            <h3 className="font-semibold text-[13px]">Preserve native ids and their scope</h3>
+            <p className="text-muted-foreground text-xs leading-[19px]">
               Keep the queue's native job_id with its queue and service scope. Matching ids correlate records; only
               explicit parent links establish causality.
             </p>
           </div>
         </section>
-        <section
-          aria-label="Use existing trace context"
-          className="flex gap-3 border border-brand/50 bg-brand/5 px-4 py-3"
-        >
+        <section aria-label="Use existing trace context" className="flex gap-3 rounded-2xl bg-brand-tint px-4 py-3.5">
           <InfoIcon className="mt-0.5 size-4 shrink-0 text-brand" />
           <div className="flex flex-col gap-1">
-            <h3 className="text-[13px]">Use existing trace context</h3>
-            <p className="text-muted-foreground text-xs leading-relaxed">
+            <h3 className="font-semibold text-[13px]">Use existing trace context</h3>
+            <p className="text-muted-foreground text-xs leading-[19px]">
               Include trace_id and span_id when instrumentation provides them. Missing spans or parent links must not
               create an invented execution chain.
             </p>

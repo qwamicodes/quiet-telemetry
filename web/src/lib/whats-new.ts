@@ -44,8 +44,8 @@ export interface Change {
   open?: { label: string; to: '/' | '/guide' | '/search' | '/sources' | 'changelog'; tab?: GuideTab }
 }
 
-export const RELEASE = '0.1.5'
-export const PREVIOUS = '0.1.4'
+export const RELEASE = '0.1.6'
+export const PREVIOUS = '0.1.5'
 /** Release date, shown in the sheet header. */
 export const RELEASED = '5 Dec 2026'
 export const CHANGELOG_URL = 'https://github.com/qwamicodes/quiet-telemetry/blob/main/CHANGELOG.md'
@@ -54,49 +54,50 @@ export const OLD_FORMAT = 'v0.1.0'
 
 export const CHANGES: Change[] = [
   {
-    id: 'changelog',
+    id: 'column-resize',
+    kind: 'new',
+    target: 'stream',
+    area: 'app',
+    title: 'Drag the edge of any stream column to resize it',
+    open: { label: 'Stream', to: '/' },
+  },
+  {
+    id: 'password-checklist',
     kind: 'new',
     target: 'settings',
     area: 'app',
-    title: 'The changelog lives in the app: every release, with what changed',
-    open: { label: 'Changelog', to: 'changelog' },
+    title: 'Changing your password ticks each rule as you type',
   },
   {
-    id: 'update-card',
-    kind: 'new',
+    id: 'soft-settings',
+    kind: 'updated',
     target: 'settings',
     area: 'app',
-    title: 'A card in the sidebar when a newer release is out (Settings → About)',
+    title: 'Settings and muted lines in the soft look; include muted lines moved to Muted lines',
   },
   {
-    id: 'diagram-drag',
-    kind: 'new',
-    target: 'flow.fieldcard',
-    area: 'app',
-    title: 'Drag diagram cards; Reset layout puts them back',
-  },
-  {
-    id: 'soft-flows',
+    id: 'soft-storage',
     kind: 'updated',
-    target: 'flow',
+    target: 'settings',
     area: 'app',
-    title: 'Flows, timing and the field card in the soft look',
-  },
-  {
-    id: 'soft-search',
-    kind: 'updated',
-    target: 'search',
-    area: 'app',
-    title: 'Search, the time range and export in the soft look',
+    title: 'Storage, connectors and history search in the soft look',
     open: { label: 'Search', to: '/search' },
   },
   {
-    id: 'soft-sources',
+    id: 'soft-guide',
     kind: 'updated',
-    target: 'sources',
+    target: 'guide',
     area: 'app',
-    title: 'Sources in the soft look; a click on a row opens its overview',
-    open: { label: 'Sources', to: '/sources' },
+    title: 'The guide in the soft look, with Copy on commands and snippets',
+    open: { label: 'Guide', to: '/guide' },
+  },
+  {
+    id: 'whats-new-changelog',
+    kind: 'updated',
+    target: 'stream',
+    area: 'app',
+    title: 'What’s new opens the changelog on your release',
+    open: { label: 'Changelog', to: 'changelog' },
   },
 ]
 

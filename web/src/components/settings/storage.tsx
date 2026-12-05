@@ -74,14 +74,14 @@ function HourStrip({ r, capping }: { r: StorageReport; capping: boolean }) {
                 h ? `${fmtDay(t)} ${fmtClock(t)} · ${fmtCount(h.lines)} lines · ${fmtBytes(h.bytes)}` : fmtClock(t)
               }
               className={cn(
-                'min-w-0.5 flex-1',
+                'min-w-0.5 flex-1 rounded-[3px]',
                 h
                   ? t === oldest
                     ? 'bg-status-warn'
                     : 'bg-brand'
                   : dropped
                     ? 'bg-[repeating-linear-gradient(45deg,var(--muted-foreground)_0_1px,transparent_1px_4px)] opacity-50'
-                    : 'bg-muted',
+                    : 'bg-track',
               )}
               style={h && t !== oldest ? { opacity: 0.35 + 0.65 * (h.bytes / max) } : undefined}
             />
@@ -245,10 +245,10 @@ export function LocalStorage({ crumb }: { crumb?: ReactNode }) {
       {!owner && <ReadOnlyNote />}
 
       {warn && (
-        <div role="alert" className="flex items-start gap-3 border border-status-warn/40 bg-status-warn/10 px-4 py-3">
-          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-status-warn" />
+        <div role="alert" className="flex items-start gap-3 rounded-2xl bg-warn-tint px-4 py-3">
+          <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0 text-status-warn" />
           <div className="flex flex-1 flex-col gap-1">
-            <span className="font-medium">
+            <span className="font-semibold text-[13px]">
               Disk is at {Math.round(r.ratio * 100)}% of the {fmtCap(st.max_disk)} cap
             </span>
             <span className="text-muted-foreground text-xs leading-relaxed">
@@ -283,16 +283,18 @@ export function LocalStorage({ crumb }: { crumb?: ReactNode }) {
         <div className="flex flex-col gap-3 p-4">
           <div className="flex items-baseline justify-between">
             <span className="flex items-baseline gap-2">
-              <span className={cn('font-mono text-2xl', warn && 'text-status-warn')}>{gb(r.used)}</span>
+              <span className={cn('font-medium font-mono text-[24px] tracking-tight', warn && 'text-warn-ink')}>
+                {gb(r.used)}
+              </span>
               <span className="font-mono text-muted-foreground text-xs">of {fmtCap(st.max_disk)} disk cap</span>
             </span>
-            <span className={cn('font-mono text-xs', warn ? 'text-status-warn' : 'text-muted-foreground')}>
+            <span className={cn('font-mono text-xs', warn ? 'text-warn-ink' : 'text-muted-foreground')}>
               {Math.round(r.ratio * 100)}%
             </span>
           </div>
-          <div className="relative h-2 bg-muted" aria-hidden>
+          <div className="relative h-2 rounded-full bg-track" aria-hidden>
             <div
-              className={cn('h-full', warn ? 'bg-status-warn' : 'bg-brand')}
+              className={cn('h-full rounded-full', warn ? 'bg-status-warn' : 'bg-brand')}
               style={{ width: `${Math.min(100, r.ratio * 100)}%` }}
             />
             <span className="absolute -top-1 -bottom-1 w-px bg-muted-foreground" style={{ left: `${NEAR * 100}%` }} />
@@ -364,7 +366,7 @@ export function LocalStorage({ crumb }: { crumb?: ReactNode }) {
           }
         >
           <form className="flex gap-2" onSubmit={saveCap}>
-            <div className="flex h-8 items-center border border-input">
+            <div className="flex h-8 items-center rounded-[11px] bg-surface">
               <input
                 id="disk-cap"
                 inputMode="decimal"
@@ -376,7 +378,7 @@ export function LocalStorage({ crumb }: { crumb?: ReactNode }) {
               <span className="pr-2 font-mono text-muted-foreground text-xs">GB</span>
             </div>
             {owner && (
-              <Button type="submit" variant="outline" disabled={capGb == null || save.isPending}>
+              <Button type="submit" variant="secondary" disabled={capGb == null || save.isPending}>
                 Save
               </Button>
             )}
@@ -385,11 +387,11 @@ export function LocalStorage({ crumb }: { crumb?: ReactNode }) {
       </div>
 
       <Panel title="Volume by source" aside={`${fmtCount(r.lines)} lines · ${gb(r.used)}`}>
-        <table className="w-full text-sm">
+        <table className="mb-2 w-full text-xs">
           <thead>
-            <tr className="border-b text-left">
+            <tr className="text-left">
               {['Source', 'Lines in window', 'On disk', 'Share', 'Rate now'].map((h) => (
-                <th key={h} className="px-4 py-2 font-normal">
+                <th key={h} className="px-4 pt-0.5 pb-1.5 font-normal">
                   <Caps>{h}</Caps>
                 </th>
               ))}
@@ -406,22 +408,22 @@ export function LocalStorage({ crumb }: { crumb?: ReactNode }) {
             {r.sources.map((s) => {
               const kind = kinds.get(s.source)
               return (
-                <tr key={s.source} className="border-b last:border-b-0">
-                  <td className="px-4 py-2">
+                <tr key={s.source} className="h-8">
+                  <td className="px-4 py-1">
                     {settings.sources[s.source]?.display_name ?? s.source}{' '}
                     {kind && <span className="font-mono text-muted-foreground text-xs">{kindLabel(kind)}</span>}
                   </td>
-                  <td className="px-4 py-2 font-mono">{fmtCount(s.lines)}</td>
-                  <td className="px-4 py-2 font-mono">{r.store === 'sqlite' ? gb(s.disk) : fmtBytes(s.bytes)}</td>
-                  <td className="px-4 py-2">
+                  <td className="px-4 py-1 font-mono">{fmtCount(s.lines)}</td>
+                  <td className="px-4 py-1 font-mono">{r.store === 'sqlite' ? gb(s.disk) : fmtBytes(s.bytes)}</td>
+                  <td className="px-4 py-1">
                     <span className="flex items-center gap-2">
-                      <span className="h-1.5 w-28 bg-muted">
-                        <span className="block h-full bg-brand" style={{ width: `${s.share * 100}%` }} />
+                      <span className="h-1.5 w-28 overflow-clip rounded-full bg-canvas">
+                        <span className="block h-full rounded-full bg-brand" style={{ width: `${s.share * 100}%` }} />
                       </span>
                       <span className="font-mono text-muted-foreground text-xs">{Math.round(s.share * 100)}%</span>
                     </span>
                   </td>
-                  <td className="px-4 py-2 font-mono text-xs">{fmtRate(rates[s.source])}</td>
+                  <td className="px-4 py-1 font-mono text-xs">{fmtRate(rates[s.source])}</td>
                 </tr>
               )
             })}
@@ -430,9 +432,9 @@ export function LocalStorage({ crumb }: { crumb?: ReactNode }) {
       </Panel>
 
       {owner && (
-        <div className="flex items-center justify-between gap-6 border border-destructive/40 px-4 py-3">
+        <div className="flex items-center justify-between gap-6 rounded-2xl bg-card px-4 py-3.5 shadow-[0_0_0_1px_var(--color-err-bg)]">
           <div className="flex flex-col gap-0.5">
-            <span className="font-medium">Purge stored lines</span>
+            <span className="font-semibold text-[13px]">Purge stored lines</span>
             <span className="text-muted-foreground text-xs">
               Deletes every stored line now. Sources, settings, members and tokens stay.
             </span>

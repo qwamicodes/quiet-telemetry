@@ -1,6 +1,7 @@
 import { MonitorIcon, SmartphoneIcon } from 'lucide-react'
 import { type FormEvent, type ReactNode, useState } from 'react'
-import { MIN_PASSWORD, PasswordInput, PasswordMeter } from '@/components/auth/password-input'
+import { PasswordChecklist, passwordRules } from '@/components/auth/password-checklist'
+import { MIN_PASSWORD, PasswordInput } from '@/components/auth/password-input'
 import { PageHeader } from '@/components/settings/kit'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,8 +16,12 @@ import {
 } from '@/lib/auth-api'
 import { fmtAgo, fmtDay } from '@/lib/format'
 import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
 
 const err = (e: unknown) => (e as Error).message
+
+/** soft · 07.1: fields inside a white card are canvas shapes, 32 tall at radius 11. */
+const FIELD = 'h-8 rounded-[11px] text-[13px]'
 
 function Card({
   title,
@@ -30,11 +35,11 @@ function Card({
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-4 border bg-card p-5" aria-label={title}>
-      <header className="flex items-center justify-between gap-4">
+    <section className="flex flex-col gap-3.5 rounded-2xl bg-card p-5" aria-label={title}>
+      <header className="flex items-end justify-between gap-4">
         <span className="flex flex-col gap-1">
-          <h3 className="font-semibold text-sm">{title}</h3>
-          {sub && <span className="text-muted-foreground text-xs">{sub}</span>}
+          <h3 className="font-semibold text-[13px] leading-[18px]">{title}</h3>
+          {sub && <span className="text-muted-foreground text-xs leading-[18px]">{sub}</span>}
         </span>
         {aside}
       </header>
@@ -46,7 +51,7 @@ function Card({
 function Labeled({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <label htmlFor={id} className="font-medium text-xs">
+      <label htmlFor={id} className="font-medium text-xs leading-4">
         {label}
       </label>
       {children}
@@ -106,24 +111,28 @@ function Profile() {
   return (
     <Card
       title="Profile"
-      aside={<span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{user.role}</span>}
+      aside={
+        <span className="inline-flex h-5 items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+          {user.role}
+        </span>
+      }
     >
       <form onSubmit={submit} className="flex flex-col gap-4" aria-label="Profile">
         <div className="flex items-end gap-3">
           <span
             aria-hidden
-            className="flex size-14 shrink-0 items-center justify-center border bg-secondary font-semibold text-lg"
+            className="flex size-14 shrink-0 items-center justify-center rounded-full bg-track font-mono font-semibold text-xl"
           >
             {(user.name || user.email).slice(0, 1).toUpperCase()}
           </span>
           <Labeled id="acc-name" label="Name">
-            <Input id="acc-name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input id="acc-name" className={FIELD} value={name} onChange={(e) => setName(e.target.value)} required />
           </Labeled>
           <Labeled id="acc-email" label="Email">
             <Input
               id="acc-email"
               type="email"
-              className="font-mono"
+              className={cn(FIELD, 'font-mono')}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -142,7 +151,7 @@ function Profile() {
           </Labeled>
         )}
         <div className="flex justify-end">
-          <Button type="submit" variant="outline" disabled={update.isPending}>
+          <Button type="submit" variant="secondary" disabled={update.isPending}>
             Save profile
           </Button>
         </div>
@@ -157,10 +166,10 @@ function ChangePasswordCard() {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
-  const mismatch = confirm.length > 0 && confirm !== next
+  const rules = passwordRules(current, next, confirm)
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (mismatch) return
+    if (!rules.ready) return
     change.mutate(
       { current, password: next },
       {
@@ -181,48 +190,53 @@ function ChangePasswordCard() {
       title="Change password"
       sub="Signing in again isn’t needed. Other sessions stay signed in unless you sign them out below."
     >
-      <form onSubmit={submit} className="flex flex-col gap-4" aria-label="Change password">
-        <div className="flex gap-3">
-          <Labeled id="pw-current" label="Current password">
-            <PasswordInput
-              id="pw-current"
-              value={current}
-              onChange={(e) => setCurrent(e.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </Labeled>
-          <Labeled id="pw-new" label="New password">
-            <PasswordInput
-              id="pw-new"
-              value={next}
-              onChange={(e) => setNext(e.target.value)}
-              autoComplete="new-password"
-              minLength={MIN_PASSWORD}
-              required
-            />
-          </Labeled>
-          <Labeled id="pw-confirm" label="Confirm new password">
-            <PasswordInput
-              id="pw-confirm"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              autoComplete="new-password"
-              aria-invalid={mismatch}
-              required
-            />
-          </Labeled>
+      <form onSubmit={submit} className="flex flex-col gap-3.5" aria-label="Change password">
+        {/* soft · password field, option 3: fields stack, the rules tick beside them. */}
+        <div className="flex items-start gap-5 max-md:flex-col">
+          <div className="flex w-[340px] shrink-0 flex-col gap-3 max-md:w-full">
+            <Labeled id="pw-current" label="Current password">
+              <PasswordInput
+                id="pw-current"
+                className={FIELD}
+                value={current}
+                onChange={(e) => setCurrent(e.target.value)}
+                autoComplete="current-password"
+                required
+              />
+            </Labeled>
+            <Labeled id="pw-new" label="New password">
+              <PasswordInput
+                id="pw-new"
+                className={FIELD}
+                value={next}
+                onChange={(e) => setNext(e.target.value)}
+                autoComplete="new-password"
+                minLength={MIN_PASSWORD}
+                aria-invalid={rules.common === 'fail' || rules.different === 'fail'}
+                required
+              />
+            </Labeled>
+            <Labeled id="pw-confirm" label="Confirm new password">
+              <PasswordInput
+                id="pw-confirm"
+                className={FIELD}
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                autoComplete="new-password"
+                aria-invalid={rules.match === 'fail'}
+                required
+              />
+            </Labeled>
+          </div>
+          <div className="flex min-w-0 flex-1 pt-[22px] max-md:w-full max-md:pt-0">
+            <PasswordChecklist rules={rules} length={next.length} />
+          </div>
         </div>
-        <PasswordMeter value={next} />
         <div className="flex items-center justify-between">
           <span className="font-mono text-[11px] text-muted-foreground">
-            {mismatch
-              ? 'the new passwords differ'
-              : user
-                ? `last changed ${fmtDay(user.password_changed)} · argon2id`
-                : ''}
+            {user ? `last changed ${fmtDay(user.password_changed)} · argon2id` : ''}
           </span>
-          <Button type="submit" disabled={change.isPending || mismatch}>
+          <Button type="submit" disabled={change.isPending || !rules.ready}>
             Update password
           </Button>
         </div>
@@ -235,26 +249,28 @@ function SessionRow({ s }: { s: SessionInfo }) {
   const signOut = useSignOutSession()
   const { label, mobile } = describeAgent(s.user_agent)
   return (
-    <li
-      className="flex items-center gap-3 border-b py-2 last:border-b-0"
-      aria-label={s.current ? 'This browser' : label}
-    >
+    <li className="flex h-11 items-center gap-3 rounded-[10px] px-1" aria-label={s.current ? 'This browser' : label}>
       <span className="text-muted-foreground [&_svg]:size-3.5">{mobile ? <SmartphoneIcon /> : <MonitorIcon />}</span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[13px]">{s.current ? 'This browser' : label}</span>
+        <span className="font-medium text-[13px] leading-[18px]">{s.current ? 'This browser' : label}</span>
         <span className="truncate font-mono text-[11px] text-muted-foreground">
           {[s.current ? label : null, s.ip].filter(Boolean).join(' · ')}
         </span>
       </div>
-      <span className="w-24 text-right font-mono text-[11px] text-muted-foreground">
+      <span className="w-24 text-right font-mono text-muted-foreground text-xs">
         {s.current ? 'now' : fmtAgo(s.last_seen)}
       </span>
       {s.current ? (
-        <span className="bg-status-ok/15 px-1.5 py-0.5 font-mono text-[11px] text-status-ok">current</span>
+        <span className="flex w-[88px] justify-end">
+          <span className="inline-flex h-[18px] items-center rounded-full bg-status-ok/14 px-1.5 font-medium font-mono text-[11px] text-status-ok">
+            current
+          </span>
+        </span>
       ) : (
         <Button
           variant="ghost"
-          size="sm"
+          size="xs"
+          className="ml-auto"
           disabled={signOut.isPending}
           onClick={() =>
             signOut.mutate(s.id, {
@@ -279,8 +295,8 @@ function Sessions() {
       title="Sessions"
       aside={
         <Button
-          variant="outline"
-          size="sm"
+          variant="secondary"
+          size="xs"
           disabled={count === 0 || others.isPending}
           onClick={() =>
             others.mutate(undefined, {
@@ -310,7 +326,7 @@ export function Account() {
     <section className="flex max-w-190 flex-col gap-5" aria-label="Account">
       <PageHeader title="Account" sub="Your profile and password on this quiet instance." />
       {auth?.auth === 'off' ? (
-        <p className="border border-dashed p-4 text-muted-foreground text-sm">
+        <p className="rounded-2xl bg-hover p-4 text-muted-foreground text-sm">
           Sign-in is off on this server (<code className="font-mono">QUIET_AUTH=off</code>, local development only), so
           there are no accounts. Restart without it to use accounts.
         </p>

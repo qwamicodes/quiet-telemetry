@@ -79,14 +79,17 @@ function Toast({ t }: { t: ToastItem }) {
       onMouseLeave={() => setHover(false)}
       // soft · toast: white, radius 16, the float shadow; with an action it is the 440 "sileo" toast (03.17).
       className={cn(
-        'pointer-events-auto relative overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-float',
+        'pointer-events-auto relative overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-float',
         action ? 'w-[440px]' : 'w-[360px]',
       )}
     >
-      <div className={cn('flex items-start', action ? 'gap-2.5 px-3 pt-3 pb-2.5' : 'gap-3 px-4 py-3.5')}>
+      <div className={cn('flex items-start', action ? 'gap-2.5 px-3 pt-3 pb-2.5' : 'gap-2.5 p-3')}>
         {t.icon ? (
           // A custom icon stands on its own, in the ok tone (03.17 eye-off).
           <span className="flex shrink-0 pt-0.5 text-status-ok [&_svg]:size-3.5">{t.icon}</span>
+        ) : !action ? (
+          // soft · 08.3: a plain toast shows its 14px icon bare.
+          <span className="flex shrink-0 pt-0.5 [&_svg]:size-3.5">{ICON[t.type]}</span>
         ) : (
           <span
             className={cn('flex size-6 shrink-0 items-center justify-center rounded-full [&_svg]:size-3', TINT[t.type])}
@@ -95,9 +98,7 @@ function Toast({ t }: { t: ToastItem }) {
           </span>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-[3px] pt-px">
-          <p className={cn('text-foreground text-ui leading-[18px]', action ? 'font-semibold' : 'font-medium')}>
-            {t.title}
-          </p>
+          <p className="font-semibold text-foreground text-ui leading-[18px]">{t.title}</p>
           {t.description && (
             <div
               className={cn('text-muted-foreground', action ? 'font-mono text-[11px] leading-[14px]' : 'text-small')}
@@ -110,7 +111,7 @@ function Toast({ t }: { t: ToastItem }) {
           type="button"
           aria-label="Dismiss"
           onClick={() => toast.dismiss(t.id)}
-          className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground [&_svg]:size-3.5"
+          className="flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-hover hover:text-foreground [&_svg]:size-3.5"
         >
           <XIcon />
         </button>

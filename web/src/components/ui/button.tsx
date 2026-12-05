@@ -24,6 +24,9 @@ const buttonVariants = cva(
           'text-ink-2 hover:bg-hover hover:text-foreground active:bg-canvas aria-expanded:bg-hover aria-expanded:text-foreground dark:active:bg-sunken',
         destructive:
           'bg-err-bg text-err-ink hover:bg-[color-mix(in_srgb,var(--soft-err-bg),var(--soft-err)_12%)] focus-visible:ring-destructive/35',
+        /** Success: a positive, state-changing action (Activate a connector). */
+        success:
+          'bg-ok-bg text-ok-ink hover:bg-[color-mix(in_srgb,var(--soft-ok-bg),var(--soft-ok)_14%)] focus-visible:ring-status-ok/35',
         link: 'h-auto! rounded-sm px-0! text-brand underline-offset-4 hover:underline',
       },
       size: {

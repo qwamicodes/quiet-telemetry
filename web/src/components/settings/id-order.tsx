@@ -17,6 +17,7 @@ import {
   validCustomIdKey,
 } from '@/lib/settings-api'
 import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
 
 const move = <T,>(xs: T[], i: number, by: number): T[] => {
   const j = i + by
@@ -58,10 +59,13 @@ export function IdOrderEditor({
   onChange,
   disabled,
   share,
+  onCanvas = false,
 }: {
   value: IdKey[]
   onChange: (v: IdKey[]) => void
   disabled?: boolean
+  /** On the grey settings canvas (07.8) rows and the add field are white; on a white sheet they are grey. */
+  onCanvas?: boolean
   /** Optional note per key (e.g. `61% of lines · legivent-api`), by position. */
   share?: (k: IdKey, index: number) => string | undefined
 }) {
@@ -98,7 +102,10 @@ export function IdOrderEditor({
             key={k}
             data-dragging={dragging === i || undefined}
             data-over={(over === i && dragging !== null && dragging !== i) || undefined}
-            className="group flex h-10 items-center gap-3 rounded-[11px] bg-hover px-3 data-[dragging]:opacity-70 data-[dragging]:ring-2 data-[dragging]:ring-brand/40 data-[over]:shadow-[inset_0_2px_0_var(--color-brand)]"
+            className={cn(
+              'group flex h-10 items-center gap-3 rounded-[11px] px-3 data-[dragging]:opacity-70 data-[dragging]:ring-2 data-[dragging]:ring-brand/40 data-[over]:shadow-[inset_0_2px_0_var(--color-brand)]',
+              onCanvas ? 'bg-card' : 'bg-hover',
+            )}
             onDragOver={(e) => {
               if (dragging === null) return
               e.preventDefault()
@@ -187,7 +194,7 @@ export function IdOrderEditor({
             <Input
               aria-label="Add an id field"
               aria-invalid={problem ? true : undefined}
-              className="h-9 max-w-91 font-mono"
+              className={cn('h-8 max-w-91 rounded-[11px] font-mono text-xs', onCanvas && 'bg-surface')}
               placeholder="Add a field, e.g. x-request-id or ctx.trace"
               value={field}
               onChange={(e) => setField(e.target.value)}
@@ -197,8 +204,7 @@ export function IdOrderEditor({
             />
             <Button
               type="button"
-              variant="outline"
-              className="h-9"
+              variant={onCanvas ? 'outline' : 'secondary'}
               aria-label="Add id field"
               disabled={!name || !!problem}
               onClick={() => add()}
@@ -321,6 +327,7 @@ function FlowIdForm({
         </p>
       )}
       <IdOrderEditor
+        onCanvas
         value={draft.order}
         onChange={(order) => setDraft({ ...draft, order })}
         disabled={!owner}
@@ -369,7 +376,7 @@ function FlowIdForm({
         </ToggleGroup>
       </SettingRow>
       <div className="flex flex-col gap-2">
-        <span className="font-medium">Per-source overrides</span>
+        <span className="font-semibold text-[13px]">Per-source overrides</span>
         {overrides.length === 0 && (
           <p className="text-muted-foreground text-xs">None. Set one from a source's Settings tab.</p>
         )}

@@ -14,13 +14,14 @@ import { useConnection } from '@/lib/connection'
 import { useFlowSource } from '@/lib/flow-source'
 import { fmtWindow } from '@/lib/format'
 import { useNoSourcePasses } from '@/lib/lint-api'
+import { openChangelog } from '@/lib/releases'
 import { useSystem } from '@/lib/settings-api'
 import { useSidebar } from '@/lib/sidebar'
 import { groupSources, sidebarFlag, useCollapsedGroups } from '@/lib/source-groups'
 import { useCustomGroups } from '@/lib/source-groups-api'
 import { useRates } from '@/lib/use-rates'
 import { cn } from '@/lib/utils'
-import { type ChangeKind, setWhatsNewOpen, useWhatsNew } from '@/lib/whats-new'
+import { type ChangeKind, RELEASE, useWhatsNew } from '@/lib/whats-new'
 
 function NavItem({
   to,
@@ -111,7 +112,7 @@ export function Sidebar({
         <Logo />
         <button
           type="button"
-          onClick={() => setWhatsNewOpen(true)}
+          onClick={() => openChangelog(RELEASE)}
           aria-label={
             whatsNew.unseen.length
               ? `v${health?.version ?? ''}, ${whatsNew.unseen.length} unseen changes · What's new`

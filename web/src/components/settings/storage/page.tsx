@@ -30,7 +30,7 @@ const TABS = [
 export function StorageTabs({ tab }: { tab: StorageSearch['tab'] }) {
   const current = tab ?? 'overview'
   return (
-    <nav aria-label="Storage" className="flex items-center gap-6 border-b">
+    <nav aria-label="Storage" className="flex items-center gap-6 border-line border-b">
       {TABS.map((t) => (
         <Link
           key={t.id}
@@ -39,7 +39,7 @@ export function StorageTabs({ tab }: { tab: StorageSearch['tab'] }) {
           aria-current={current === t.id ? 'page' : undefined}
           className={cn(
             '-mb-px border-transparent border-b-2 pb-2.5 text-xs leading-[18px] outline-none focus-visible:text-foreground',
-            current === t.id ? 'border-brand text-foreground' : 'text-muted-foreground hover:text-foreground',
+            current === t.id ? 'border-foreground font-medium text-foreground' : 'text-ink-2 hover:text-foreground',
           )}
         >
           {t.label}
@@ -52,16 +52,17 @@ export function StorageTabs({ tab }: { tab: StorageSearch['tab'] }) {
 /** `Storage / Connectors / Add connector`. */
 export function Crumbs({ items }: { items: { label: string; to?: StorageSearch }[] }) {
   return (
-    <p className="flex items-center gap-2 font-mono text-muted-foreground text-xs leading-[18px]">
+    // soft · 13.03: sans 11px, 4px apart; the current page is ink.
+    <p className="flex items-center gap-1 px-0.5 text-[11px] text-muted-foreground leading-[14px]">
       {items.map((c, i) => (
-        <span key={c.label} className="flex items-center gap-2">
+        <span key={c.label} className="flex items-center gap-1">
           {i > 0 && <span aria-hidden>/</span>}
           {c.to ? (
             <Link to="/settings/storage" search={c.to} className="hover:text-foreground">
               {c.label}
             </Link>
           ) : (
-            <span>{c.label}</span>
+            <span className="text-foreground">{c.label}</span>
           )}
         </span>
       ))}

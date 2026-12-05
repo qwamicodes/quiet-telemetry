@@ -13,7 +13,7 @@ quiet is one Rust binary with the web UI built in. It runs on a single host, rea
 
 ![The quiet stream: one source, one row per request, with flow, result and duration](docs/assets/stream.png)
 
-**Status:** [v0.1.5](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.1.5) is the latest release: flows, search and sources move to the soft look, an in-app changelog with an update card in the sidebar, and draggable diagram cards. See the [CHANGELOG](CHANGELOG.md).
+**Status:** [v0.1.6](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.1.6) is the latest release: settings, storage, the guide and system screens move to the soft look, every stream column resizes, and What's new opens the in-app changelog. See the [CHANGELOG](CHANGELOG.md).
 
 ## What you get
 

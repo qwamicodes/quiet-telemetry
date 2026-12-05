@@ -30,11 +30,11 @@ function Choice({
   children?: ReactNode
 }) {
   return (
-    <div className={cn('border px-4 py-3.5', selected && 'border-brand/70 bg-brand/5')}>
+    <div className={cn('rounded-2xl bg-card px-4 py-3.5', selected && 'shadow-[0_0_0_2px_rgb(79_85_224/35%)]')}>
       <div className="flex items-start gap-3">
         <RadioGroupItem id={`group-mode-${value}`} value={value} aria-label={title} className="mt-0.5" />
         <span className="flex flex-1 flex-col gap-0.5">
-          <label htmlFor={`group-mode-${value}`} className="cursor-pointer font-medium">
+          <label htmlFor={`group-mode-${value}`} className="cursor-pointer font-semibold text-[13px]">
             {title}
           </label>
           <span className="text-muted-foreground text-xs leading-relaxed">{sub}</span>
@@ -86,10 +86,10 @@ export function SourceGrouping({
   return (
     <section aria-label="Source grouping" className="flex flex-col gap-3 pb-5">
       <div className="flex flex-col gap-1">
-        <h3 className="flex items-center gap-2 font-semibold text-sm">
+        <h3 className="flex items-center gap-2 font-semibold text-[13px]">
           Source grouping
           {locked && (
-            <span className="flex items-center gap-1 border px-1.5 font-mono text-[10px] text-muted-foreground">
+            <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground gap-1">
               <LockIcon className="size-3" /> set by env
             </span>
           )}
@@ -116,7 +116,11 @@ export function SourceGrouping({
           selected={draft.mode === 'auto'}
           title="Auto"
           sub="Compose project (com.docker.compose.project) → Swarm stack (com.docker.stack.namespace) → Standalone."
-          aside={<span className="border px-1.5 font-mono text-[10px] text-muted-foreground">default</span>}
+          aside={
+            <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+              default
+            </span>
+          }
         />
         <Choice
           value="label"
@@ -127,7 +131,7 @@ export function SourceGrouping({
           {draft.mode === 'label' && (
             <div className="mt-3 grid grid-cols-[1fr_300px] gap-4 pl-7">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="group-label" className="text-xs">
+                <label htmlFor="group-label" className="font-medium text-xs">
                   Docker label key
                 </label>
                 <div className="relative">
@@ -138,10 +142,10 @@ export function SourceGrouping({
                     aria-invalid={!labelOk}
                     placeholder="quiet.group"
                     onChange={(e) => onChange({ ...draft, label: e.target.value })}
-                    className="pr-32 font-mono"
+                    className="h-8 rounded-[11px] pr-32 font-mono text-[13px]"
                   />
                   {preview && (
-                    <span className="absolute top-1.5 right-1.5 border px-1.5 font-mono text-[10px] text-muted-foreground">
+                    <span className="absolute top-[7px] right-1.5 inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
                       found on {preview.found} of {preview.docker}
                     </span>
                   )}
@@ -152,7 +156,7 @@ export function SourceGrouping({
                     : 'A Docker label key: letters, digits, . - _ / (up to 128).'}
                 </span>
               </div>
-              <pre className="border bg-background px-3 py-2.5 font-mono text-[12px] leading-relaxed">
+              <pre className="rounded-xl bg-hover px-3 py-2.5 font-mono text-[12px] leading-relaxed">
                 <span className="text-muted-foreground"># compose.yaml</span>
                 {'\n'}
                 <span className="text-brand">services:</span>
@@ -175,17 +179,17 @@ export function SourceGrouping({
       </RadioGroup>
 
       {preview && draft.mode !== 'off' && (
-        <section className="border" aria-label="Grouping preview">
-          <div className="flex items-center justify-between border-b px-3 py-2 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+        <section className="overflow-clip rounded-2xl bg-card" aria-label="Grouping preview">
+          <div className="flex items-center justify-between px-3 py-2 font-mono text-[11px] text-muted-foreground">
             <span>Preview · {preview.total} sources on this host</span>
-            <span className="normal-case tracking-normal">
+            <span>
               {preview.groups.length} {preview.groups.length === 1 ? 'group' : 'groups'} · updates as you type
             </span>
           </div>
           {preview.groups.map((g) => (
             <div
               key={`${g.kind}:${g.name}`}
-              className="grid grid-cols-[200px_40px_1fr_auto] items-center gap-3 border-b px-3 py-1.5 font-mono text-xs last:border-b-0"
+              className="mx-1 grid grid-cols-[200px_40px_1fr_auto] items-center gap-3 rounded-[10px] px-2 py-1.5 font-mono text-xs odd:bg-hover"
             >
               <span className="flex items-center gap-2 font-semibold">
                 <GroupIcon kind={g.kind} className="size-3" />
@@ -193,7 +197,7 @@ export function SourceGrouping({
               </span>
               <span className="text-muted-foreground">{g.sources.length}</span>
               <span className="truncate text-muted-foreground">{g.sources.join(', ')}</span>
-              <span className="text-status-warn">
+              <span className="text-warn-ink">
                 {g.kind === 'standalone' && draft.mode === 'label' ? 'no label' : ''}
               </span>
             </div>

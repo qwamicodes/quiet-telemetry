@@ -12,7 +12,6 @@ import type { GeneralSettings, GroupingSettings, GroupMode, TimestampFormat } fr
 import { useHealth } from '@/lib/api'
 import { isOwner, useMe } from '@/lib/auth-api'
 import { fmtRowTime, publicHost, validTimeZone } from '@/lib/format'
-import { useSaveMutedSearch } from '@/lib/mute-api'
 import { useSaveGeneral, useSaveGrouping, useSettings } from '@/lib/settings-api'
 import { toast } from '@/lib/toast'
 
@@ -88,18 +87,15 @@ function GeneralForm({
   const owner = isOwner(useMe())
   const save = useSaveGeneral()
   const saveGrouping = useSaveGrouping()
-  const saveMuted = useSaveMutedSearch()
   const { hash } = useLocation()
   const navigate = useNavigate()
   const full = hash === 'grouping'
   const [draft, setDraft] = useState(saved)
   const [groupDraft, setGroupDraft] = useState(draftFrom(grouping))
-  const [includeMuted, setIncludeMuted] = useState(mutedSearch.include)
   const groupDirty = JSON.stringify(groupDraft) !== JSON.stringify(draftFrom(grouping))
   const groupOk = groupDraft.mode !== 'label' || validLabel(groupDraft.label)
   const generalDirty = JSON.stringify(draft) !== JSON.stringify(saved)
-  const mutedDirty = includeMuted !== mutedSearch.include
-  const dirty = generalDirty || groupDirty || mutedDirty
+  const dirty = generalDirty || groupDirty
   const nameOk = draft.instance_name.trim().length > 0 && draft.instance_name.trim().length <= 40
   const tzOk = validTimeZone(draft.timezone)
   const urlOk = validPublicUrl(draft.public_url)
@@ -118,7 +114,6 @@ function GeneralForm({
         })
       if (groupDirty && !grouping.locked)
         await saveGrouping.mutateAsync({ ...groupDraft, label: groupDraft.label.trim() })
-      if (mutedDirty) await saveMuted.mutateAsync(includeMuted)
       toast.success('Settings saved', { description: 'Everyone sees the new values on their next page load.' })
     } catch (err) {
       toast.error('Could not save', { description: (err as Error).message })
@@ -220,16 +215,15 @@ function GeneralForm({
                 onCheckedChange={(v) => setDraft({ ...draft, keep_non_json: Boolean(v) })}
               />
             </SettingRow>
+            {/* soft · 07.20: the switch moved to Muted lines; General keeps a link. */}
             <SettingRow
               label="Include muted lines in search"
-              hint="Muted lines are hidden from the stream and from Search. Turn on to include them in every search. A source can override this; Show muted in Search includes them for one query."
-              under={`default ${mutedSearch.flag ? 'on' : 'off'}`}
+              hint="Moved to Muted lines, next to the sources that override it."
+              under={`now ${mutedSearch.include ? 'on' : 'off'}`}
             >
-              <Switch
-                aria-label="Include muted lines in search"
-                checked={includeMuted}
-                onCheckedChange={(v) => setIncludeMuted(Boolean(v))}
-              />
+              <Link to="/settings/muted-lines" className="flex items-center gap-1 font-medium text-xs hover:underline">
+                Muted lines <ArrowRightIcon className="size-3.5" />
+              </Link>
             </SettingRow>
             <SettingRow
               label="Source grouping"
@@ -275,7 +269,7 @@ function GeneralForm({
         )}
       </fieldset>
       {!full && (
-        <div className="mt-5 flex items-center gap-2 border border-dashed px-4 py-3 text-muted-foreground text-xs">
+        <div className="mt-5 flex items-center gap-2 rounded-[11px] bg-hover px-4 py-3 text-muted-foreground text-xs">
           <InfoIcon className="size-3.5" />
           <span>How long lines are kept (24h default, 3d / 7d, 5 GB disk cap) lives in</span>
           <Link to="/settings/storage" className="flex items-center gap-1 font-medium text-foreground hover:underline">
@@ -292,23 +286,13 @@ function GeneralForm({
             onClick={() => {
               setDraft(saved)
               setGroupDraft(draftFrom(grouping))
-              setIncludeMuted(mutedSearch.include)
             }}
           >
             Discard
           </Button>
           <Button
             type="submit"
-            disabled={
-              !dirty ||
-              !nameOk ||
-              !tzOk ||
-              !urlOk ||
-              !groupOk ||
-              save.isPending ||
-              saveGrouping.isPending ||
-              saveMuted.isPending
-            }
+            disabled={!dirty || !nameOk || !tzOk || !urlOk || !groupOk || save.isPending || saveGrouping.isPending}
           >
             Save changes
           </Button>

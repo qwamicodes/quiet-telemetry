@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.1.6 (2026-12-05)
+
+Settings, storage, the guide and the system screens finish the move to the soft look; every stream column resizes, and What's new opens the changelog.
+
+- **Settings in the soft look.** General, account, members, ingest tokens, flow id order, appearance and about use the soft cards, rows and pills. Changing your password shows a checklist that ticks as you type. Pending invites read in amber and expired ones in red.
+- **Muted lines, compact.** Global and per-source rules, the rule panel and hits by source follow the compact boards. The "Include muted lines in search" switch moves from General to Muted lines, next to the sources that override it; General keeps a link.
+- **Storage and history in the soft look.** Overview, connectors, connector details, the connect flow and the retention policy, with stronger banners for unreachable or full storage. Activate is a green button. Search's history bar, retrieval and incomplete states, and the 30-day history ruler in the time range picker follow the history boards.
+- **The guide in the soft look.** Overview, Set up logging, The line, Ids & flows and Verify, with Copy on commands and snippets.
+- **System screens.** Command palette, keyboard shortcuts, toasts, the loading and "source is quiet" states, the server-unreachable banner, the crash page and the broken flow link.
+- **Resize any stream column.** Time, level, request, id and duration all drag to a new width, remembered in this browser; flow and result take what is left.
+- **What's new opens the changelog.** The version chip and the banner open the in-app changelog on your release, which clears the new and updated markers.
+- **What's new for 0.1.6.** The in-app list, banner and markers cover resizable columns, the password checklist and the soft settings, storage and guide; nothing changes in the logs you send. Accounts start the 0.1.6 list with nothing seen.
+- **Fixes.** Sources that already write the phased quiet-logging lines no longer show the amber v0.1.0 tag because of their background message lines.
+
 ## 0.1.5 (2026-12-05)
 
 Flows, search and sources move to the soft look, quiet keeps its changelog in the app, and a sidebar card says when an update is out.

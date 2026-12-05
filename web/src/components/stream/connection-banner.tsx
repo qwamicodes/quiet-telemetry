@@ -1,4 +1,4 @@
-import { CableIcon, RefreshCwIcon, TriangleAlertIcon, UnplugIcon } from 'lucide-react'
+import { CableIcon, RefreshCwIcon, TriangleAlertIcon, WifiOffIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
@@ -26,9 +26,13 @@ export function ServerUnreachableBanner() {
   const secs = useCountdown(c.retryAt)
   if (!c.down) return null
   return (
-    <div role="alert" className="flex h-9 shrink-0 items-center gap-3 bg-warn-bg px-4 text-xs">
-      <UnplugIcon className="size-3.5 text-status-warn" />
-      <span className="font-medium">Can't reach the quiet server</span>
+    // soft · 08.7: a full-width 36px warn strip with a hairline under it.
+    <div
+      role="alert"
+      className="flex h-9 shrink-0 items-center gap-2.5 border-status-warn/40 border-b bg-warn-bg px-5 text-xs"
+    >
+      <WifiOffIcon className="size-3.5 shrink-0 text-status-warn" />
+      <span className="shrink-0 font-semibold">Can't reach the quiet server</span>
       <span className="truncate font-mono text-muted-foreground">
         {c.since != null && `· live connection closed at ${fmtTime(c.since).slice(0, 8)} `}·{' '}
         {secs != null && secs > 0 ? `retrying in ${secs}s` : 'retrying'}

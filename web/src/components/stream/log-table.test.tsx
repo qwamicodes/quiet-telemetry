@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fitWidth, LogTable, PathText, REQUEST_COL } from '@/components/stream/log-table'
+import { COL_SPEC, fitWidth, LogTable, PathText, REQUEST_COL } from '@/components/stream/log-table'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { LogLine } from '@/gen'
 import { makeQueryClient } from '@/providers'
@@ -69,9 +69,25 @@ describe('LogTable columns (v0.1.1-03.x)', () => {
     expect(handle).toHaveAttribute('aria-valuenow', String(REQUEST_COL.def + 16 - 64))
     fireEvent.keyDown(handle, { key: 'Home' })
     expect(handle).toHaveAttribute('aria-valuenow', String(REQUEST_COL.def))
-    expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent(
+    expect(within(handle).getByRole('tooltip', { hidden: true })).toHaveTextContent(
       `${REQUEST_COL.def} px · double-click to fit`,
     )
+  })
+
+  it('resizes every fixed column; the ones right of flow widen as you drag left', () => {
+    renderTable(api)
+    for (const name of ['Time', 'Lvl', 'Id', 'Duration'])
+      expect(screen.getByRole('separator', { name: `Resize ${name} column` })).toBeInTheDocument()
+    const time = screen.getByRole('separator', { name: 'Resize Time column' })
+    fireEvent.keyDown(time, { key: 'ArrowRight' })
+    expect(time).toHaveAttribute('aria-valuenow', String(COL_SPEC.time.def + 16))
+    expect(localStorage.getItem(COL_SPEC.time.key)).toBe(String(COL_SPEC.time.def + 16))
+    const id = screen.getByRole('separator', { name: 'Resize Id column' })
+    fireEvent.keyDown(id, { key: 'ArrowLeft' })
+    expect(id).toHaveAttribute('aria-valuenow', String(COL_SPEC.id.def + 16))
+    fireEvent.doubleClick(id)
+    expect(id).toHaveAttribute('aria-valuenow', String(COL_SPEC.id.def))
+    expect(within(id).getByRole('tooltip', { hidden: true })).toHaveTextContent('double-click to reset')
   })
 
   it('fits to the widest request and stays within limits', () => {

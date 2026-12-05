@@ -61,7 +61,7 @@ function RoleSelect({
 }) {
   return (
     <Select value={value} onValueChange={(v) => v && onChange(v as Role)} disabled={disabled}>
-      <SelectTrigger aria-label={label} size="sm" className="w-28">
+      <SelectTrigger aria-label={label} size="sm" className="h-7 w-28 rounded-[9px] bg-surface text-xs">
         <SelectValue>{(v: Role) => ROLE_LABEL[v]}</SelectValue>
       </SelectTrigger>
       <SelectContent>
@@ -77,8 +77,8 @@ function Initial({ text, dashed }: { text: string; dashed?: boolean }) {
     <span
       aria-hidden
       className={cn(
-        'flex size-7 shrink-0 items-center justify-center border font-mono text-[11px]',
-        dashed ? 'border-dashed text-muted-foreground' : 'bg-muted',
+        'flex size-7 shrink-0 items-center justify-center rounded-full font-medium font-mono text-[11px]',
+        dashed ? 'bg-track text-muted-foreground' : 'bg-surface text-foreground',
       )}
     >
       {text}
@@ -116,7 +116,7 @@ function InviteForm({ onCreated }: { onCreated: (c: CreatedInvite) => void }) {
         type="email"
         placeholder="email (optional)"
         aria-label="Invitee email"
-        className="w-64 font-mono"
+        className="h-8 w-[180px] rounded-[11px] bg-surface font-mono text-xs"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
@@ -131,15 +131,15 @@ function InviteForm({ onCreated }: { onCreated: (c: CreatedInvite) => void }) {
 function CreatedBanner({ created }: { created: CreatedInvite }) {
   const link = absolute(created.path)
   return (
-    <div role="status" className="flex flex-col gap-2.5 border border-status-ok/50 bg-status-ok/5 p-3.5">
+    <div role="status" className="flex flex-col gap-2.5 rounded-2xl bg-ok-tint p-3.5">
       <div className="flex items-center gap-2 text-[13px]">
         <CheckIcon className="size-3.5 text-status-ok" />
-        <span className="font-medium">Invite link{created.invite.email ? ` for ${created.invite.email}` : ''}</span>
+        <span className="font-semibold">Invite link{created.invite.email ? ` for ${created.invite.email}` : ''}</span>
         <span className="font-mono text-[11px] text-muted-foreground">
           · send it however you like · works once · expires in 7 days
         </span>
       </div>
-      <div className="flex items-center gap-2 border bg-background py-1 pr-1 pl-3">
+      <div className="flex items-center gap-2 rounded-[11px] bg-surface py-1 pr-1 pl-3">
         <code className="min-w-0 flex-1 truncate font-mono text-xs" data-testid="invite-link">
           {link}
         </code>
@@ -167,7 +167,7 @@ function ResetLinkDialog({
             older reset link for them stops working.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex items-center gap-2 border bg-background py-1 pr-1 pl-3">
+        <div className="flex items-center gap-2 rounded-[11px] bg-hover py-1 pr-1 pl-3">
           <code className="min-w-0 flex-1 truncate font-mono text-xs">{link}</code>
           <CopyButton text={link} label="Copy link" what="Reset link" variant="default" />
         </div>
@@ -234,18 +234,20 @@ function MemberRow({
       },
     )
   return (
-    <li className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0" aria-label={m.name}>
+    <li className="flex h-14 items-center gap-3 rounded-[10px] px-3" aria-label={m.name}>
       <Initial text={(m.name[0] ?? '?').toUpperCase()} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px]">{m.name}</span>
+        <span className="truncate font-medium text-[13px] leading-[18px]">{m.name}</span>
         <span className="truncate font-mono text-[11px] text-muted-foreground">{m.email}</span>
       </div>
-      <span className="w-28 text-right font-mono text-[11px] text-muted-foreground">{lastSeen(m.last_seen)}</span>
+      <span className="w-28 text-right font-mono text-muted-foreground text-xs">{lastSeen(m.last_seen)}</span>
       {manage && !me ? (
         <RoleSelect value={m.role} onChange={change} label={`Role of ${m.name}`} disabled={setRole.isPending} />
       ) : (
         <span className="w-28 text-right">
-          <span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{m.role}</span>
+          <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+            {m.role}
+          </span>
         </span>
       )}
       {manage && !me ? (
@@ -277,28 +279,26 @@ function InviteRow({ inv, onNew }: { inv: Invite; onNew: (inv: Invite, copy: boo
   const expired = inv.expires <= Date.now()
   const who = inv.email ?? 'anyone with the link'
   return (
-    <li className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0" aria-label={`Invite ${who}`}>
+    <li className="flex h-14 items-center gap-3 rounded-[10px] px-3" aria-label={`Invite ${who}`}>
       <Initial text="–" dashed />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px]">{who}</span>
+        <span className="truncate font-medium text-[13px] leading-[18px]">{who}</span>
         <span className="truncate font-mono text-[11px] text-muted-foreground">
           invited {invited(inv.created)} · {expired ? 'expired' : 'expires'} {fmtDay(inv.expires)}
           {inv.role === 'owner' ? ' · owner' : ''}
         </span>
       </div>
-      <span
-        className={cn('w-28 text-right font-mono text-[11px]', expired ? 'text-level-warn' : 'text-muted-foreground')}
-      >
+      <span className={cn('w-28 text-right font-mono text-xs', expired ? 'text-err-ink' : 'text-warn-ink')}>
         {expired ? 'expired' : 'pending'}
       </span>
       {expired ? (
-        <Button variant="outline" size="sm" onClick={() => onNew(inv, false)}>
+        <Button variant="outline" size="xs" onClick={() => onNew(inv, false)}>
           <RotateCcwIcon /> New link
         </Button>
       ) : (
         <Button
           variant="outline"
-          size="sm"
+          size="xs"
           onClick={() => onNew(inv, true)}
           title="Only a hash of the link is kept, so this copies a fresh link and retires the old one."
         >
@@ -372,7 +372,7 @@ export function Members() {
       {error && <p className="text-level-error text-sm">{err(error)}</p>}
       {isPending && <p className="text-muted-foreground text-sm">Loading…</p>}
       {data && (
-        <ul className="border" aria-label="People">
+        <ul className="flex flex-col rounded-2xl bg-hover p-1" aria-label="People">
           {data.members.map((m) => (
             <MemberRow key={m.id} m={m} meId={me?.id} manage={owner} onReset={makeReset} onRemove={setRemoving} />
           ))}
@@ -383,18 +383,22 @@ export function Members() {
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-1.5 border bg-card p-3.5">
+        <div className="flex flex-col gap-1.5 rounded-2xl bg-card p-3.5">
           <span className="flex items-center gap-2">
-            <span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">owner</span>
+            <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+              owner
+            </span>
             <span className="font-mono text-[11px] text-muted-foreground">at least 1</span>
           </span>
           <p className="text-muted-foreground text-xs">
             Everything a member can do, plus members, invites, ingest tokens, storage and unmasking PII fields.
           </p>
         </div>
-        <div className="flex flex-col gap-1.5 border bg-card p-3.5">
+        <div className="flex flex-col gap-1.5 rounded-2xl bg-card p-3.5">
           <span className="flex items-center gap-2">
-            <span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">member</span>
+            <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+              member
+            </span>
             <span className="font-mono text-[11px] text-muted-foreground">read-only</span>
           </span>
           <p className="text-muted-foreground text-xs">

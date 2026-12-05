@@ -52,14 +52,14 @@ function Unreachable({ error }: { error: unknown }) {
   return (
     <AuthFrame>
       <AuthCard>
-        <span className="mb-5 flex size-9 items-center justify-center border text-level-error [&_svg]:size-4">
+        <span className="mb-5 flex size-9 items-center justify-center rounded-[11px] bg-row-error text-status-err [&_svg]:size-4">
           <ServerCrashIcon />
         </span>
         <h1 className="mb-1 font-semibold text-xl tracking-tight">Can't reach quiet</h1>
         <p className="mb-4 text-muted-foreground text-sm">
           The server didn't answer. It may be restarting; check its logs if this persists.
         </p>
-        <pre className="mb-4 overflow-x-auto border bg-background p-2.5 font-mono text-[11px] text-muted-foreground">
+        <pre className="mb-4 overflow-x-auto rounded-[11px] bg-canvas p-2.5 font-mono text-[11px] text-muted-foreground">
           {error instanceof Error ? error.message : String(error)}
         </pre>
         <Button className="w-full" onClick={() => router.invalidate()}>
@@ -106,23 +106,24 @@ export function CrashPage({ error }: { error: unknown }) {
       })}`}
     >
       <section className="w-full max-w-[640px]">
-        <span className="mb-6 flex size-9 items-center justify-center border border-status-err/40 bg-status-err/10 text-status-err [&_svg]:size-4">
+        <span className="mb-6 flex size-9 items-center justify-center rounded-[11px] bg-row-error text-status-err [&_svg]:size-[18px]">
           <TriangleAlertIcon />
         </span>
-        <h1 className="mb-2 font-semibold text-3xl tracking-tight">This page broke.</h1>
-        <p className="mb-6 text-muted-foreground">
+        <h1 className="mb-2.5 font-semibold text-[32px] leading-[38px] tracking-[-0.03em]">This page broke.</h1>
+        <p className="mb-6 max-w-[600px] text-[15px] text-muted-foreground leading-6">
           Something in the portal failed while {where}. Your logs are fine: ingest and storage run on the server and
           kept going. Reloading usually fixes it.
         </p>
-        <div className="mb-6 border bg-card">
-          <div className="flex items-center justify-between border-b px-3 py-2 font-mono text-[11px] text-muted-foreground">
+        {/* soft · 08.8: a white rounded details card; pill buttons below. */}
+        <div className="mb-6 rounded-[11px] bg-surface">
+          <div className="flex h-8 items-center justify-between border-line border-b pr-1 pl-3 font-medium font-mono text-[11px] text-muted-foreground">
             <span>error details · {id}</span>
-            <Button variant="ghost" size="xs" onClick={copy}>
+            <Button variant="secondary" size="xs" onClick={copy}>
               <CopyIcon />
               Copy
             </Button>
           </div>
-          <pre className="overflow-x-auto whitespace-pre-wrap break-all p-3 font-mono text-xs leading-relaxed">
+          <pre className="overflow-x-auto whitespace-pre-wrap break-all p-3 font-mono text-xs leading-5">
             {`${err.name}: ${err.message}\n${stack.split('\n').slice(1).join('\n')}\n\nroute    ${path}\nbrowser  ${browserName()}\nserver   ${server}`}
           </pre>
         </div>
@@ -130,8 +131,14 @@ export function CrashPage({ error }: { error: unknown }) {
           <Button onClick={() => window.location.reload()}>
             <RotateCwIcon />
             Reload page
-            <Kbd className="ml-1">⌘</Kbd>
-            <Kbd>R</Kbd>
+            <span className="ml-0.5 flex gap-0.5">
+              <Kbd className="h-[18px] min-w-[18px] rounded-[6px] bg-white/16 px-1 font-mono text-[11px] text-primary-foreground">
+                ⌘
+              </Kbd>
+              <Kbd className="h-[18px] min-w-[18px] rounded-[6px] bg-white/16 px-1 font-mono text-[11px] text-primary-foreground">
+                R
+              </Kbd>
+            </span>
           </Button>
           <Button variant="outline" onClick={() => window.location.assign('/')}>
             <ArrowLeftIcon />

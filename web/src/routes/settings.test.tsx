@@ -724,7 +724,7 @@ describe('Settings → Storage', () => {
 })
 
 describe('Settings → General', () => {
-  it('saves instance name, timezone, timestamps and the include-muted default (07.10)', async () => {
+  it('saves instance name, timezone and timestamps; links to the include-muted default (07.10, 07.20)', async () => {
     const user = userEvent.setup()
     renderAt('/settings')
     const name = await screen.findByLabelText('Instance name')
@@ -739,16 +739,15 @@ describe('Settings → General', () => {
     await user.type(url, 'https://quiet.legivent.com/')
     await user.click(screen.getByRole('button', { name: 'relative' }))
     await user.click(screen.getByLabelText('Keep non-JSON lines'))
-    await user.click(screen.getByRole('switch', { name: 'Include muted lines in search' }))
+    // 07.20: the include-muted switch lives on Muted lines now; General links there.
+    expect(screen.queryByRole('switch', { name: 'Include muted lines in search' })).toBeNull()
+    const form = screen.getByRole('form', { name: 'General settings' })
+    expect(within(form).getByRole('link', { name: /Muted lines/ })).toHaveAttribute('href', '/settings/muted-lines')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() =>
-      expect(calls).toContainEqual({ url: '/api/mute/search', method: 'PUT', body: { include: true } }),
-    )
     await waitFor(() =>
       expect(calls).toContainEqual({
         url: '/api/settings/general',
         method: 'PUT',
-        // The mock keeps the PUT body as its state, so the later muted-search save shows through it.
         body: expect.objectContaining({
           instance_name: 'legivent',
           stream_direction: 'bottom',

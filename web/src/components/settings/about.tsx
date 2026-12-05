@@ -45,10 +45,10 @@ const dockerLine = (d: DockerStatus) =>
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="flex flex-1 flex-col gap-1 border bg-card px-4 py-3.5">
+    <div className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-2xl bg-card px-4 py-3.5">
       <Caps>{label}</Caps>
-      <span className="font-mono text-2xl">{value}</span>
-      <span className="truncate font-mono text-[11px] text-muted-foreground">{sub}</span>
+      <span className="font-medium font-mono text-[24px] leading-7 tracking-tight">{value}</span>
+      <span className="truncate font-mono text-[11px] text-muted-foreground leading-[14px]">{sub}</span>
     </div>
   )
 }
@@ -56,13 +56,10 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: string
 function UpdateCallout({ latest, running }: { latest: Release; running: string }) {
   const bullets = releaseBullets(latest.body)
   return (
-    <section
-      aria-label="Update available"
-      className="flex flex-col gap-3 border border-brand/50 bg-brand/5 px-4 py-3.5"
-    >
+    <section aria-label="Update available" className="flex flex-col gap-3 rounded-2xl bg-brand-tint px-4 py-3.5">
       <div className="flex items-center gap-2">
         <RefreshCwIcon className="size-3.5 text-brand" />
-        <span className="font-medium">{latest.tag_name.replace(/^v?/, 'v')} is available</span>
+        <span className="font-semibold text-[13px]">{latest.tag_name.replace(/^v?/, 'v')} is available</span>
         <span className="font-mono text-[11px] text-muted-foreground">
           {latest.published_at ? `· released ${fmtDay(Date.parse(latest.published_at))} ` : ''}·{' '}
           {bumpKind(latest.tag_name, running)}
@@ -83,8 +80,8 @@ function UpdateCallout({ latest, running }: { latest: Release; running: string }
         </ul>
       )}
       <Caps>Update on the host</Caps>
-      <div className="border bg-background">
-        <div className="flex items-center justify-between border-b px-3 py-1.5">
+      <div className="overflow-clip rounded-xl bg-surface">
+        <div className="flex items-center justify-between border-line border-b px-3 py-1.5">
           <span className="font-mono text-[11px] text-muted-foreground">shell</span>
           <CopyButton text={UPDATE_COMMAND} what="Command" variant="ghost" />
         </div>
@@ -193,8 +190,8 @@ export function About() {
 
       <UpdateStatus on={checkOn} running={a?.version ?? '0.0.0'} />
 
-      <section className="border bg-card px-4 py-3.5" aria-label="This instance">
-        <h3 className="pb-2 font-medium">This instance</h3>
+      <section className="rounded-2xl bg-card px-4 py-3.5" aria-label="This instance">
+        <h3 className="pb-2 font-semibold text-[13px]">This instance</h3>
         <dl className="grid grid-cols-[140px_1fr] font-mono text-[13px]">
           {(
             [
@@ -205,16 +202,16 @@ export function About() {
             ] as const
           ).map(([k, v, muted]) => (
             <div key={k} className="contents">
-              <dt className="border-b py-1.5 text-brand">{k}</dt>
-              <dd className={muted ? 'border-b py-1.5 text-muted-foreground' : 'border-b py-1.5'}>{v}</dd>
+              <dt className="py-1.5 text-syntax-key">{k}</dt>
+              <dd className={muted ? 'py-1.5 text-muted-foreground' : 'py-1.5'}>{v}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <div className="flex items-center justify-between gap-6 border-b pb-4">
+      <div className="flex items-center justify-between gap-6 border-line border-b pb-4">
         <div className="flex flex-col gap-1">
-          <label htmlFor="check-updates" className="font-medium text-sm">
+          <label htmlFor="check-updates" className="font-medium text-[13px]">
             Check for updates daily
           </label>
           <span className="text-muted-foreground text-xs">

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { compareVersions, UPDATE_COMMAND, useAbout, useLatestRelease } from '@/lib/about-api'
+import { useSources } from '@/lib/api'
 import {
   closeChangelog,
   markReleaseSeen,
@@ -21,6 +22,7 @@ import type { GuideTab } from '@/lib/search-params'
 import { useSettings } from '@/lib/settings-api'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { OLD_FORMAT, RELEASE, useWhatsNew } from '@/lib/whats-new'
 
 const PILL = 'inline-flex shrink-0 items-center rounded-full font-medium'
 
@@ -199,6 +201,37 @@ function RailItem({
   )
 }
 
+/** Sources still writing the old log format, with the way to upgrade (from What's new). */
+function OldFormatNote() {
+  const navigate = useNavigate()
+  const old = (useSources().data ?? []).filter((s) => s.format === 'v0.1.0')
+  if (old.length === 0) return null
+  const name = old[0].display_name ?? old[0].name
+  return (
+    <div role="status" className="mb-6 flex items-center gap-3 rounded-[11px] bg-warn-tint px-4 py-3">
+      <span className="size-1.5 shrink-0 rounded-full bg-status-warn" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-medium text-[13px] text-foreground">
+          {old.length === 1 ? '1 source still logs' : `${old.length} sources still log`} in the {OLD_FORMAT} format
+        </span>
+        <span className="truncate font-mono text-muted-foreground text-xs">
+          {old.map((s) => s.display_name ?? s.name).join(' · ')}
+        </span>
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          closeChangelog()
+          navigate({ to: '/sources/$name/upgrade', params: { name: old[0].name } })
+        }}
+      >
+        {old.length === 1 ? `Upgrade ${name}` : 'Upgrade a source'}
+      </Button>
+    </div>
+  )
+}
+
 function copyCommand() {
   navigator.clipboard
     .writeText(UPDATE_COMMAND)
@@ -265,9 +298,14 @@ export function ChangelogSheet() {
   const releases = railReleases(latest)
   const current =
     releases.find((r) => r.version === selected) ?? releases.find((r) => r.version === running) ?? releases[0]
+  const whatsNew = useWhatsNew()
+  const { active, markSeen } = whatsNew
+  const unseenIds = whatsNew.unseen.map((c) => c.id).join(',')
   useEffect(() => {
     if (open && current) markReleaseSeen(current.version)
-  }, [open, current])
+    // Reading the notes of the release you upgraded to clears its new / updated markers.
+    if (open && current?.version === RELEASE && active && unseenIds) markSeen(unseenIds.split(','))
+  }, [open, current, active, unseenIds, markSeen])
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && closeChangelog()}>
@@ -313,6 +351,7 @@ export function ChangelogSheet() {
             ))}
           </nav>
           <div className="min-w-0 flex-1 overflow-y-auto px-10 pt-2 pb-8 max-md:px-4">
+            {current.version === RELEASE && <OldFormatNote />}
             <ReleaseBody key={current.version} r={current} running={running} />
           </div>
         </div>

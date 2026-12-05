@@ -19,9 +19,13 @@ const mono = 'font-mono text-foreground text-xs'
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2.5 border-b px-[18px] py-4 last:border-b-0">
-      <h3 className="flex items-center gap-2 font-semibold text-sm leading-[18px]">
-        <span className="flex size-5 shrink-0 items-center justify-center border font-mono font-normal text-[11px] leading-3">
+    // soft · 11.2: steps inside one white card, split by an inset hairline.
+    <section
+      aria-label={title}
+      className="relative flex flex-col gap-2.5 px-[18px] py-4 [&+&]:before:absolute [&+&]:before:inset-x-[18px] [&+&]:before:top-0 [&+&]:before:h-px [&+&]:before:bg-line"
+    >
+      <h3 className="flex items-center gap-2.5 font-semibold text-sm leading-[18px]">
+        <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-canvas font-mono font-normal text-[11px] leading-3">
           {n}
         </span>
         {title}
@@ -52,7 +56,7 @@ function PhaseStatus({ state }: { state: RowState }) {
             state === 'seen' && 'rounded-full bg-status-ok',
             state === 'next' && 'rounded-full bg-brand',
             (state === 'not_seen' || state === 'later') && 'rounded-full border border-status-idle',
-            state === 'repo' && 'border border-status-idle border-dashed',
+            state === 'repo' && 'rounded-[2px] border border-status-idle border-dashed',
           )}
         />
       )}
@@ -74,10 +78,7 @@ function PhaseRow({ i, p, state }: { i: number; p: Phase; state: RowState }) {
   return (
     <li
       aria-current={state === 'next' ? 'step' : undefined}
-      className={cn(
-        'flex h-9 items-center gap-3 border-b px-4 last:border-b-0',
-        state === 'next' && 'bg-row-selected shadow-[inset_2px_0_0_var(--brand)]',
-      )}
+      className={cn('flex h-9 items-center gap-3 rounded-[10px] px-2.5', state === 'next' && 'bg-row-selected')}
     >
       <span
         className={cn(
@@ -99,7 +100,7 @@ function PhaseRow({ i, p, state }: { i: number; p: Phase; state: RowState }) {
       <span
         className={cn(
           'min-w-0 flex-1 truncate font-mono text-[11px] leading-3.5',
-          done || state === 'next' ? 'text-syntax-key' : 'text-muted-foreground',
+          state === 'next' ? 'text-brand' : done ? 'text-syntax-key' : 'text-muted-foreground',
         )}
       >
         {p.adds}
@@ -121,7 +122,7 @@ function SourceProgress({
 }) {
   if (loaded && !source)
     return (
-      <section className="flex flex-col gap-3 border bg-card p-4" aria-label="Your progress">
+      <section className="flex flex-col gap-3 rounded-2xl bg-card p-4" aria-label="Your progress">
         <h3 className="font-semibold text-sm leading-[18px]">Your progress</h3>
         <p className="text-[13px] text-muted-foreground leading-5">
           Connect a source and quiet shows which phases its lines already have.
@@ -133,7 +134,7 @@ function SourceProgress({
     )
   const { count, next } = phaseProgress(seen ?? [])
   return (
-    <section className="flex flex-col gap-3 border bg-card p-4" aria-label="Your progress">
+    <section className="flex flex-col gap-3 rounded-2xl bg-card p-4" aria-label="Your progress">
       <div className="flex items-center justify-between gap-3">
         <h3 className="truncate font-semibold text-sm leading-[18px]">{source ?? '…'}</h3>
         <span className="shrink-0 font-mono text-[11px] text-muted-foreground leading-3.5">from its lines</span>
@@ -146,10 +147,13 @@ function SourceProgress({
             </span>
             <span className="text-[13px] text-muted-foreground leading-[18px]">phases seen</span>
           </p>
-          <div className="flex h-1.5 gap-0.5" aria-hidden>
+          <div
+            className="flex h-1.5 gap-0.5 *:basis-0 [&>*:first-child]:rounded-l-full [&>*:last-child]:rounded-r-full"
+            aria-hidden
+          >
             {count > 0 && <span className="bg-status-ok" style={{ flexGrow: count }} />}
             {next && <span className="flex-1 bg-brand" />}
-            <span className="bg-border" style={{ flexGrow: PHASES.length - count - (next ? 1 : 0) }} />
+            <span className="bg-track" style={{ flexGrow: PHASES.length - count - (next ? 1 : 0) }} />
           </div>
           <p className="text-[13px] text-muted-foreground leading-5">
             {next ? (
@@ -174,14 +178,14 @@ function SourceProgress({
 
 function Frameworks() {
   return (
-    <section className="flex flex-col border bg-card" aria-label="Frameworks">
-      <div className="flex items-center justify-between border-b px-4 py-3.5">
+    <section className="flex flex-col rounded-2xl bg-card px-2 pb-2" aria-label="Frameworks">
+      <div className="flex items-center justify-between px-2 pt-3.5 pb-2">
         <h3 className="font-semibold text-sm leading-[18px]">Frameworks</h3>
         <span className="font-mono text-[11px] text-muted-foreground leading-3.5">the agent detects yours</span>
       </div>
       <ul>
         {FRAMEWORKS.map((f) => (
-          <li key={f.name} className="flex h-10 items-center gap-2.5 border-b px-4">
+          <li key={f.name} className="flex h-9 items-center gap-2.5 px-2">
             <span className="flex-1 text-[13px] leading-[18px]">
               {f.name} <span className="font-mono text-[11px] text-muted-foreground">{f.runtime}</span>
             </span>
@@ -189,7 +193,7 @@ function Frameworks() {
           </li>
         ))}
       </ul>
-      <div className="flex flex-col gap-1 px-4 py-3">
+      <div className="flex flex-col gap-1 px-2 pt-2">
         <p className="font-mono text-[11px] text-muted-foreground leading-4">
           planned: {PLANNED_FRAMEWORKS.join(' · ')}
         </p>
@@ -226,7 +230,7 @@ const RUNS: [string, ReactNode][] = [
 
 function HowAPhaseRuns() {
   return (
-    <section className="flex flex-col gap-2.5 border bg-card p-4" aria-label="How a phase runs">
+    <section className="flex flex-col gap-2.5 rounded-2xl bg-card p-4" aria-label="How a phase runs">
       <h3 className="font-semibold text-sm leading-[18px]">How a phase runs</h3>
       <dl className="flex flex-col gap-2.5">
         {RUNS.map(([k, v]) => (
@@ -257,24 +261,28 @@ export function SetupLogging({ source }: { source?: string }) {
   return (
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_376px]">
       <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-col border bg-card">
+        <div className="flex flex-col rounded-2xl bg-card py-1">
           <Step n={1} title="Install the skill">
-            <Command>{INSTALL_COMMAND}</Command>
+            <Command className="self-stretch" copy={INSTALL_COMMAND}>
+              {INSTALL_COMMAND}
+            </Command>
             <p className="text-[13px] text-muted-foreground leading-5">
               Or copy <span className={mono}>skills/quiet-logging</span> into{' '}
               <span className={mono}>.claude/skills/</span>. Once per repo.
             </p>
           </Step>
           <Step n={2} title="Ask your agent to run it">
-            <Command sign=">">{RUN_COMMAND}</Command>
+            <Command sign=">" className="self-stretch" copy={RUN_COMMAND}>
+              {RUN_COMMAND}
+            </Command>
             <p className="text-[13px] text-muted-foreground leading-5">
               It runs the next phase, stops for your review, and records it in{' '}
               <span className={mono}>{PROGRESS_FILE}</span>. Run it again for the next one.
             </p>
           </Step>
         </div>
-        <section aria-label="The phases" className="flex flex-col border bg-card">
-          <div className="flex items-center justify-between gap-4 border-b px-4 py-3.5">
+        <section aria-label="The phases" className="flex flex-col rounded-2xl bg-card px-2 pb-2">
+          <div className="flex items-center justify-between gap-4 px-2.5 pt-3.5 pb-3">
             <div className="flex flex-col gap-0.5">
               <h3 className="font-semibold text-sm leading-[18px]">The {PHASES.length} phases</h3>
               <span className="font-mono text-[11px] text-muted-foreground leading-3.5">
@@ -287,7 +295,7 @@ export function SetupLogging({ source }: { source?: string }) {
               </span>
             )}
           </div>
-          <div className="flex h-[30px] items-center gap-3 border-b px-4 font-mono text-[11px] text-muted-foreground uppercase leading-3.5 tracking-[0.06em]">
+          <div className="flex h-7 items-center gap-3 px-2.5 text-muted-foreground text-xs">
             <span className="w-6 shrink-0">#</span>
             <span className="w-[196px] shrink-0">Phase</span>
             <span className="flex-1">Adds to the line</span>

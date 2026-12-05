@@ -20,6 +20,10 @@ import { toast } from '@/lib/toast'
 import { useCreateToken, useRestoreToken, useRevokeToken, useTokens } from '@/lib/tokens-api'
 import { cn } from '@/lib/utils'
 
+/** soft · 07.27: each scope is a canvas row; the picked one is brand-tinted with a ring. */
+const SCOPE = 'flex h-9 cursor-pointer items-center gap-2.5 rounded-[11px] bg-canvas px-3 text-[13px]'
+const SCOPE_ON = 'bg-brand-tint shadow-[0_0_0_2px_rgb(79_85_224/35%)]'
+
 function CreateDialog({
   open,
   onOpenChange,
@@ -60,7 +64,7 @@ function CreateDialog({
             <DialogDescription>Send-only: it can push lines, nothing else. You see it once.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="token-name" className="text-muted-foreground">
+            <label htmlFor="token-name" className="font-medium text-xs">
               Name
             </label>
             <Input
@@ -69,22 +73,29 @@ function CreateDialog({
               onChange={(e) => setName(e.target.value)}
               placeholder="vector · edge-1"
               aria-label="Token name"
+              className="h-9 rounded-[11px]"
               maxLength={80}
               autoFocus
             />
           </div>
           <div className="flex flex-col gap-2">
-            <span className="text-muted-foreground">Scope</span>
-            <RadioGroup value={scope} onValueChange={(v) => setScope(v as 'any' | 'one')}>
+            <span className="font-medium text-xs">Scope</span>
+            <RadioGroup value={scope} onValueChange={(v) => setScope(v as 'any' | 'one')} className="gap-2">
               {/* biome-ignore lint/a11y/noLabelWithoutControl: the Base UI radio inside is the control */}
-              <label className="flex items-center gap-2">
+              <label className={cn(SCOPE, scope === 'any' && SCOPE_ON)}>
                 <RadioGroupItem value="any" aria-label="All sources" />
-                All sources <span className="text-muted-foreground">· the shipper names each source</span>
+                <span>
+                  <span className="font-semibold">All sources</span>{' '}
+                  <span className="text-muted-foreground">· the shipper names each source</span>
+                </span>
               </label>
               {/* biome-ignore lint/a11y/noLabelWithoutControl: the Base UI radio inside is the control */}
-              <label className="flex items-center gap-2">
+              <label className={cn(SCOPE, scope === 'one' && SCOPE_ON)}>
                 <RadioGroupItem value="one" aria-label="One source" />
-                One source <span className="text-muted-foreground">· every line lands there</span>
+                <span>
+                  <span className="font-semibold">One source</span>{' '}
+                  <span className="text-muted-foreground">· every line lands there</span>
+                </span>
               </label>
             </RadioGroup>
             {scope === 'one' && (
@@ -93,13 +104,13 @@ function CreateDialog({
                 onChange={(e) => setSource(e.target.value)}
                 placeholder="cron-runner"
                 aria-label="Source name"
-                className="font-mono"
+                className="h-9 rounded-[11px] font-mono"
                 maxLength={128}
               />
             )}
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={!valid || create.isPending}>
@@ -177,19 +188,21 @@ export function IngestTokens() {
               <PlusIcon /> Create token
             </Button>
           ) : (
-            <span className="border px-2 py-1 font-mono text-[11px] text-muted-foreground">owners manage tokens</span>
+            <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+              owners manage tokens
+            </span>
           )
         }
       />
 
       {created && (
-        <div className="flex flex-col gap-3 border border-status-ok/50 bg-status-ok/5 p-4" role="status">
+        <div className="flex flex-col gap-2.5 rounded-2xl bg-ok-tint p-3.5" role="status">
           <div className="flex items-center gap-2">
             <CheckIcon className="size-3.5 text-status-ok" />
-            <span className="font-medium">Token “{created.token.name}” created</span>
+            <span className="font-semibold text-[13px]">Token “{created.token.name}” created</span>
             <span className="text-muted-foreground text-xs">· copy it now, it won't be shown again</span>
           </div>
-          <div className="flex h-10 items-center gap-2 border bg-code pr-1.5 pl-3">
+          <div className="flex h-9 items-center gap-2 rounded-[11px] bg-surface pr-1 pl-3">
             <code className="flex-1 truncate font-mono text-[13px]" data-testid="new-secret">
               {created.secret}
             </code>
@@ -198,24 +211,30 @@ export function IngestTokens() {
         </div>
       )}
 
-      <table className="w-full border bg-card text-left">
-        <thead className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-          <tr className="h-9 border-b">
-            <th className="px-4 font-normal">Name</th>
-            <th className="font-normal">Token</th>
-            <th className="font-normal">Scope</th>
-            <th className="font-normal">Created</th>
-            <th className="font-normal">Last used</th>
+      <table className="w-full border-separate border-spacing-0 rounded-2xl bg-card text-left">
+        <thead className="font-medium font-mono text-[11px] text-muted-foreground">
+          <tr className="h-9 [&>th]:font-medium">
+            <th className="px-3">Name</th>
+            <th>Token</th>
+            <th>Scope</th>
+            <th>Created</th>
+            <th>Last used</th>
             <th />
           </tr>
         </thead>
         <tbody>
           {tokens?.map((t) => (
-            <tr key={t.id} className={cn('h-11 border-b last:border-b-0', t.revoked && 'text-muted-foreground')}>
-              <td className="px-4">{t.name}</td>
+            <tr
+              key={t.id}
+              className={cn(
+                'h-[33px] text-[13px] [&:hover>td]:bg-row-hover [&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px]',
+                t.revoked && 'text-muted-foreground opacity-70',
+              )}
+            >
+              <td className="px-3 font-medium">{t.name}</td>
               <td className="font-mono text-muted-foreground text-xs">{t.preview}</td>
               <td>
-                <span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
                   {t.source ?? 'all sources'}
                 </span>
               </td>
@@ -223,11 +242,11 @@ export function IngestTokens() {
               <td className="font-mono text-muted-foreground text-xs">{t.last_used ? fmtAgo(t.last_used) : 'never'}</td>
               <td className="pr-3 text-right">
                 {t.revoked ? (
-                  <span className="bg-destructive/15 px-1.5 py-0.5 font-mono text-[11px] text-destructive">
+                  <span className="inline-flex h-[18px] items-center rounded-full bg-err-bg px-1.5 font-medium font-mono text-[11px] text-err-ink">
                     revoked
                   </span>
                 ) : owner ? (
-                  <Button size="sm" variant="ghost" onClick={() => setRevoking(t)} aria-label={`Revoke ${t.name}`}>
+                  <Button size="xs" variant="ghost" onClick={() => setRevoking(t)} aria-label={`Revoke ${t.name}`}>
                     Revoke
                   </Button>
                 ) : null}

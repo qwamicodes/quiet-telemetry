@@ -10,7 +10,6 @@ import { Sidebar } from '@/components/sidebar'
 import { SidebarToggle } from '@/components/sidebar-resize'
 import { ServerUnreachableBanner } from '@/components/stream/connection-banner'
 import { SystemBanners } from '@/components/system-banners'
-import { WhatsNewSheet } from '@/components/whats-new/whats-new-sheet'
 import { useAuth } from '@/lib/auth-api'
 import { setDisplayTimeZone, setPublicUrl, setTimestampStyle } from '@/lib/format'
 import { useSettings } from '@/lib/settings-api'
@@ -98,7 +97,6 @@ export function AppShell() {
         <CommandPalette open={palette} onOpenChange={setPalette} onOpenShortcuts={() => setKeys(true)} />
         <ShortcutsSheet open={keys} onOpenChange={setKeys} />
         <SessionExpired />
-        <WhatsNewSheet />
         <ChangelogSheet />
       </div>
     </SidebarProvider>

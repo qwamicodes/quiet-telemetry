@@ -64,7 +64,7 @@ export function HistoryPanel({
   if (job?.state === 'retrieving') {
     return (
       <section aria-label="Retained history" className="flex flex-col gap-5">
-        <Callout title="Searching stored history" action={<OBtn onClick={onCancel}>Cancel search</OBtn>}>
+        <Callout tone="plain" title="Searching stored history" action={<OBtn onClick={onCancel}>Cancel search</OBtn>}>
           Recent local data {held.length > 1 ? 'is' : 'is'} ready. Quiet is still searching {searching.join(' and ')}{' '}
           for the selected dates.
         </Callout>
@@ -99,8 +99,11 @@ export function HistoryPanel({
     const ok = ['recent local data', ...held.filter((d) => !failed.has(d.name)).map((d) => shown(d.name))]
     return (
       <section aria-label="Retained history" className="flex flex-col gap-3">
+        {/* soft · 14.21: the strong amber strip, led by a dot; the retry is white. */}
         <Callout
           tone="warn"
+          banner
+          icon={<Dot tone="warn" />}
           role="status"
           title="Results are incomplete"
           action={<OBtn onClick={onStart}>Retry {shown(f.destination)}</OBtn>}
@@ -118,7 +121,11 @@ export function HistoryPanel({
   if (job?.state === 'cancelled') {
     return (
       <section aria-label="Retained history" className="flex flex-col gap-3">
-        <Callout title="Search cancelled · results are incomplete" action={<OBtn onClick={onStart}>Run again</OBtn>}>
+        <Callout
+          tone="plain"
+          title="Search cancelled · results are incomplete"
+          action={<OBtn onClick={onStart}>Run again</OBtn>}
+        >
           {searching.join(' and ') || 'Retained history'} was only partly searched. Results found before cancellation
           are kept below.
         </Callout>
@@ -139,7 +146,8 @@ export function HistoryPanel({
   // Not started, or done: the coverage bar (v1.1-19).
   return (
     <section aria-label="Retained history" className="flex flex-col gap-2">
-      <div className="flex min-h-11 flex-wrap items-center gap-3 border bg-card px-4 py-2">
+      {/* soft · 14.19: a white strip at radius 11; the active location's chip is green. */}
+      <div className="flex min-h-11 flex-wrap items-center gap-3 rounded-[11px] bg-card py-2.5 pr-3 pl-4">
         <Dot tone={held.length ? 'ok' : 'idle'} />
         <span className="text-[13px] leading-[18px]">
           {from != null ? `History available · ${fmtDay(from)} — now` : 'No retained history in this range'}
@@ -149,7 +157,7 @@ export function HistoryPanel({
         <span className="flex-1" />
         <Tag>Recent · {fmtWindow(localWindowMs)}</Tag>
         {held.map((d) => (
-          <Tag key={d.id}>
+          <Tag key={d.id} tone={d.active ? 'ok' : undefined}>
             {shown(d.name)} · {d.active ? 'active' : 'history'}
           </Tag>
         ))}
@@ -201,7 +209,7 @@ export function CoverageStatus({
       <Popover>
         <PopoverTrigger render={<OBtn />}>View coverage</PopoverTrigger>
         <PopoverContent align="end" className="w-[420px] gap-0 p-0">
-          <p className="border-b px-4 py-3 font-medium text-[13px] leading-[18px]">Searched locations</p>
+          <p className="border-line border-b px-4 py-3 font-medium text-[13px] leading-[18px]">Searched locations</p>
           <ul aria-label="Coverage">
             <CoverageRow name="Recent local data" detail={`Last ${fmtWindow(localWindowMs)} · searched`} tone="ok" />
             {held.map((d) => {
@@ -239,7 +247,7 @@ export function CoverageStatus({
 
 function CoverageRow({ name, detail, tone }: { name: string; detail: string; tone: 'ok' | 'err' | 'idle' }) {
   return (
-    <li className="flex items-start gap-3 border-t px-4 py-2.5 first:border-t-0">
+    <li className="flex items-start gap-3 border-line border-t px-4 py-2.5 first:border-t-0">
       <span className="flex h-[18px] items-center">
         <Dot tone={tone} />
       </span>
@@ -262,7 +270,7 @@ export function CoverageFootnote({ job }: { job: HistorySearchJob | null }) {
 
 function LocationRow({ name, detail, tone }: { name: string; detail: string; tone: 'ok' | 'warn' | 'err' }) {
   return (
-    <div className="flex items-center gap-3 border-t px-4 py-3">
+    <div className="flex items-center gap-3 border-line border-t px-4 py-3">
       <Dot tone={tone} />
       <span className="w-[200px] shrink-0 text-xs leading-[18px]">{name}</span>
       <span className="font-mono text-muted-foreground text-xs leading-[18px]">{detail}</span>
@@ -274,13 +282,13 @@ function LocationRow({ name, detail, tone }: { name: string; detail: string; ton
 export function OutsideHistory({ since, until, earliest }: { since: number; until: number; earliest: number | null }) {
   return (
     <section aria-label="Outside available history" className="flex flex-col gap-5">
-      <div className="flex min-h-11 items-center gap-3 border bg-card px-4 py-2">
+      <div className="flex min-h-11 items-center gap-3 rounded-[11px] bg-card py-2.5 pr-3 pl-4">
         <span className="flex-1 font-mono text-muted-foreground text-xs leading-[18px]">
           Selected · {fmtDays(since, until)}
         </span>
         <Tag tone="warn">Outside available history</Tag>
       </div>
-      <div className="flex flex-col gap-4 border bg-card px-8 py-12">
+      <div className="flex flex-col gap-4 rounded-2xl bg-card px-8 py-12">
         <h2 className="font-semibold text-xl leading-6 tracking-tight">This time range has no retained history</h2>
         <p className="text-[13px] text-muted-foreground leading-5">
           {earliest != null
