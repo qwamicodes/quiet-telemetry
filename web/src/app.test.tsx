@@ -268,3 +268,17 @@ describe('popups (every Base UI popup the app uses opens without crashing)', () 
     await waitFor(() => expect(document.documentElement).toHaveClass('dark'))
   })
 })
+
+describe('sidebar', () => {
+  it("a source's own page marks Sources and that source's row as current", async () => {
+    renderApp('/sources/worker')
+    const sidebar = await screen.findByRole('complementary', { name: 'Sidebar' })
+    await waitFor(() =>
+      expect(within(sidebar).getByRole('link', { name: /^Sources/ })).toHaveAttribute('aria-current', 'page'),
+    )
+    const row = await within(sidebar).findByRole('link', { name: /worker/ })
+    expect(row).toHaveAttribute('aria-current', 'page')
+    expect(within(sidebar).getByRole('link', { name: /api/ })).not.toHaveAttribute('aria-current')
+    expect(within(sidebar).getByRole('link', { name: /^Stream/ })).not.toHaveAttribute('aria-current')
+  })
+})

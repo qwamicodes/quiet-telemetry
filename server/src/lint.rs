@@ -849,6 +849,39 @@ pub fn lint(lines: &[Line]) -> Vec<LintCheck> {
         },
     ));
 
+    // A line kept by the sample draw says the rate it was kept at, so counts
+    // can be weighted back up (v0.2 metrics read 1 ÷ sample_rate per line).
+    let drawn: Vec<_> = objs
+        .iter()
+        .filter(|(_, m)| get_path(m, "sample_reason").and_then(Value::as_str) == Some("sampled"))
+        .collect();
+    let rated = |m: &Map<String, Value>| {
+        get_path(m, "sample_rate")
+            .and_then(Value::as_f64)
+            .is_some_and(|r| r > 0.0 && r <= 1.0)
+    };
+    let with_rate = drawn.iter().filter(|(_, m)| rated(m)).count();
+    out.push(with_failing(
+        check(
+            "sample_rate",
+            "sample_rate on sampled lines",
+            with_rate,
+            drawn.len(),
+            // New in v0.2: a warning, never a failure, for lines written before it.
+            (0.98, 0.0),
+            "sampled lines",
+            "Write `sample_rate` (the share kept, from 0 to 1) next to `sample_reason` on every `sampled` line.",
+        ),
+        || {
+            take_failing(
+                drawn
+                    .iter()
+                    .filter(|(_, m)| !rated(m))
+                    .map(|(l, _)| (*l, "sampled without sample_rate".to_string())),
+            )
+        },
+    ));
+
     // Unredacted credentials. A clean scan is still `review`: key and shape
     // matching can't prove a record holds no secret.
     let mut found = BTreeSet::new();
@@ -1115,10 +1148,10 @@ mod tests {
     #[test]
     fn canonical_source_passes() {
         let c = lint(&lines(&[
-            r#"{"timestamp":"2026-11-23T14:07:31.123Z","level":"info","service":"api","env":"production","version":"1.42.0","flow":"create_order","request_id":"req_1","method":"POST","path":"/orders","status_code":201,"duration_ms":142,"sample_reason":"sampled","request":{"headers":{"authorization":"[REDACTED]"},"body_capture":"disabled"},"response":{"headers":{},"body_capture":"disabled"},"order":{"id":"ord_1"}}"#,
+            r#"{"timestamp":"2026-11-23T14:07:31.123Z","level":"info","service":"api","env":"production","version":"1.42.0","flow":"create_order","request_id":"req_1","method":"POST","path":"/orders","status_code":201,"duration_ms":142,"sample_reason":"sampled","sample_rate":0.1,"request":{"headers":{"authorization":"[REDACTED]"},"body_capture":"disabled"},"response":{"headers":{},"body_capture":"disabled"},"order":{"id":"ord_1"}}"#,
             r#"{"timestamp":"2026-11-23T14:07:32.000Z","level":"error","service":"api","env":"production","version":"1.42.0","flow":"build_report","request_id":"req_2","method":"GET","path":"/r/1","status_code":500,"duration_ms":3412,"sample_reason":"error","request":{"headers":{}},"error":{"name":"ReportError","code":"X","message":"boom","details":{"renderer":"pdf"}}}"#,
             r#"{"timestamp":"2026-11-23T14:07:33.000Z","level":"error","service":"worker","env":"production","version":"1.42.0","flow":"deliver_order","job_id":"job_456","queue":"orders","request_id":"req_1","attempt":1,"duration_ms":350,"sample_reason":"error","error":{"code":"PROVIDER_UNAVAILABLE","message":"down","reason":"upstream_unavailable"}}"#,
-            r#"{"timestamp":"2026-11-23T14:07:38.000Z","level":"info","service":"worker","env":"production","version":"1.42.0","flow":"deliver_order","job_id":"job_456","queue":"orders","request_id":"req_1","attempt":2,"duration_ms":200,"sample_reason":"sampled"}"#,
+            r#"{"timestamp":"2026-11-23T14:07:38.000Z","level":"info","service":"worker","env":"production","version":"1.42.0","flow":"deliver_order","job_id":"job_456","queue":"orders","request_id":"req_1","attempt":2,"duration_ms":200,"sample_reason":"sampled","sample_rate":0.1}"#,
         ]));
         for check in &c {
             if check.id == "secrets" {
@@ -1244,6 +1277,31 @@ mod tests {
         }
         let empty = lint(&[]);
         assert!(empty.iter().all(|c| c.status == LintStatus::Na));
+    }
+
+    #[test]
+    fn sampled_lines_carry_their_rate() {
+        let line = |reason: &str, rate: &str| {
+            format!(
+                r#"{{"timestamp":"2026-12-05T17:47:08Z","level":"info","service":"api","version":"1","method":"GET","path":"/o","status_code":200,"duration_ms":3,"sample_reason":"{reason}"{rate}}}"#
+            )
+        };
+        let ok = [line("sampled", r#","sample_rate":0.1"#), line("error", "")];
+        let c = lint(&lines(&ok.iter().map(String::as_str).collect::<Vec<_>>()));
+        assert_eq!(get(&c, "sample_rate").status, LintStatus::Pass);
+        let missing = [line("sampled", ""), line("sampled", r#","sample_rate":10"#)];
+        let c = lint(&lines(
+            &missing.iter().map(String::as_str).collect::<Vec<_>>(),
+        ));
+        let rate = get(&c, "sample_rate");
+        assert_eq!(rate.status, LintStatus::Warn, "{}", rate.detail);
+        assert_eq!(
+            rate.failing.len(),
+            2,
+            "a rate over 1 is a weight, not a share"
+        );
+        let none = lint(&lines(&[&line("error", "")]));
+        assert_eq!(get(&none, "sample_rate").status, LintStatus::Na);
     }
 
     #[test]

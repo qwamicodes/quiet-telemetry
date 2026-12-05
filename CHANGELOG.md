@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
-
 ## 0.1.7 (2026-12-05)
 
-The stream, flows and sources read the quiet-logging skill's lines the way they are written, checked against real lines from apps set up with the skill.
+The stream, flows and sources read the quiet-logging skill's lines the way they are written, checked against real lines from apps set up with the skill. The skill now writes the rate on sampled lines, ready for v0.2 metrics.
 
+- **Sampled lines say their rate.** The quiet-logging skill writes `sample_rate` (the share kept, from 0 to 1) on every line kept by the sample draw, in all five frameworks, so v0.2 metrics can count each one as 1 ÷ `sample_rate` lines. The verify scripts and a new `sample_rate` lint check look for it; a source without it gets a warning, not a failure. The Guide's line shows it.
+- **Numbers carry their unit.** The skill's business-fields phase adds a naming rule: `_ms`, `_bytes`, `_minor` and `_count` in the key.
+- **The sidebar knows where you are on a source.** A source's page (and its upgrade page) marks Sources and that source's row as current, and lists the source even when it is hidden.
+- **A new boot splash.** It shows on every load and holds at least 3 seconds while the app gets ready under it, then the ring opens past the edges of the screen to show the app. With reduced motion it fades out instead.
 - **Request rows say it once.** A request with no flow reads `GET /orders → 200`, not `GET /orders 200 → 200`, and names its route template when the line has one.
 - **Retries show in the stream.** An attempt the queue will retry reads `attempt 1 · 2 retries left`, from the skill's `retry.retries_left`.
 - **Errors read by their message.** A generic type name (`Error`, `errors.errorString`, `panic`, `Exception`) gives way to the message: `create_order → 500 · paystack timeout`.

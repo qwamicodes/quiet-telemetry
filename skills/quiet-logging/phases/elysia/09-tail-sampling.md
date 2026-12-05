@@ -12,11 +12,15 @@ when the request ends (tail sampling), once its status, duration and errors are 
 | Failed (any 4xx or 5xx) or has an error, including one handled with `log.capture` | always | `error` |
 | Slow (`duration_ms` ≥ `SLOW_MS`) | always | `slow_request` |
 | A vital operation (the route's `keep: true`, or `log.keep()`) | always | `vital_operation_sampled` |
-| A clean, ordinary success | at `SAMPLE_RATE` | `sampled` |
-| No route matched (bots probing `/wp-admin`, `/.env`) | always, or at its own rate | `error` or `sampled` |
+| A clean, ordinary success | at `SAMPLE_RATE` | `sampled`, with `sample_rate` |
+| No route matched (bots probing `/wp-admin`, `/.env`) | always, or at its own rate | `error`, or `sampled` with `sample_rate` |
 
 A line that isn't kept is not written (`dropped`). Every written line says why it was
 kept in `sample_reason`, which quiet shows with the line.
+
+A `sampled` line also carries `sample_rate`: the share it was kept at (`0.1` keeps 10%).
+quiet counts it as 1 ÷ `sample_rate` lines, so request counts and error rates stay true
+however many lines are dropped.
 
 Dropped lines are gone: quiet can't show, search or count them. Only clean successes
 (and, if chosen, unmatched routes) can be dropped, so anything worth investigating is
@@ -103,18 +107,24 @@ export function evaluateSampling(
   if (forced) return 'vital_operation_sampled'
   return draw(random, SAMPLE_RATE)
 }
+
+/** The share a `sampled` line was kept at, written as its `sample_rate`; other lines were never drawn. */
+export function sampleRateFor(reason: SampleReason, unmatched: boolean): number | undefined {
+  if (reason !== 'sampled') return undefined
+  return unmatched ? UNMATCHED_SAMPLE_RATE : SAMPLE_RATE
+}
 ```
 
 Keep only what was selected: with "keep all" unmatched routes, remove `unmatched` and
-its line (they then reach the `error` rule); with "none" always kept, remove `forced`
-and its line.
+its line (they then reach the `error` rule), and `sampleRateFor` returns `SAMPLE_RATE`
+for every `sampled` line; with "none" always kept, remove `forced` and its line.
 
 Its test, next to it. `random` is passed in so the test controls the draw:
 
 ```ts
 import { expect, test } from 'bun:test'
 import { SAMPLE_RATE, SLOW_MS, UNMATCHED_SAMPLE_RATE } from '<constants path>'
-import { evaluateSampling } from '<sampling path>'
+import { evaluateSampling, sampleRateFor } from '<sampling path>'
 
 const clean = { status: 200, durationMs: 5, hasError: false, unmatched: false, forced: false }
 const lucky = () => 0           // a draw that is always kept
@@ -149,12 +159,18 @@ test('an unmatched route is kept at UNMATCHED_SAMPLE_RATE', () => {
 test.if(UNMATCHED_SAMPLE_RATE < 1)('an unmatched route can be dropped', () => {
   expect(evaluateSampling({ ...clean, status: 404, unmatched: true }, unlucky)).toBe('dropped')
 })
+
+test('a sampled line carries the rate it was kept at', () => {
+  expect(sampleRateFor('sampled', false)).toBe(SAMPLE_RATE)
+  expect(sampleRateFor('sampled', true)).toBe(UNMATCHED_SAMPLE_RATE)
+  expect(sampleRateFor('error', false)).toBeUndefined()
+})
 ```
 
 ## Step 5 — Use it in the request event
 The request event file after this phase, in full. Compared with before, it imports
 `evaluateSampling`, adds `keep` with a `kept` flag and a `keep` route option next to
-`flow`, and in `write` decides whether to write the line, adding `sample_reason` to it:
+`flow`, and in `write` decides whether to write the line, adding `sample_reason` to it (and `sample_rate` to a drawn line):
 
 ```ts
 import { Elysia } from 'elysia'
@@ -163,7 +179,7 @@ import { errorFields } from '<errors path>'
 import { addFields } from '<fields path>'
 import { levelFor } from '<level path>'
 import { redact } from '<redact path>'
-import { evaluateSampling } from '<sampling path>'
+import { evaluateSampling, sampleRateFor } from '<sampling path>'
 import { errorStatus, responseStatus } from '<status path>'
 import { logger } from '<logger path>'
 import { requestId } from '<request id path>'
@@ -207,16 +223,18 @@ function createLog(id: string, client: Client) {
       try {
         const duration_ms = Math.round(performance.now() - start)
         const level = levelFor({ status, durationMs: duration_ms, handledError: handled })
+        const unmatched = status === 404 && client.route === undefined
         const sample_reason = evaluateSampling({
           status,
           durationMs: duration_ms,
           hasError: 'error' in fields,
-          unmatched: status === 404 && client.route === undefined,
+          unmatched,
           forced: kept,
         })
         if (sample_reason === 'dropped') return
+        const sample_rate = sampleRateFor(sample_reason, unmatched)
         const { method, path, ...request } = client
-        logger[level](redact({ ...fields, request_id: id, method, path, request, status_code: status, duration_ms, sample_reason }))
+        logger[level](redact({ ...fields, request_id: id, method, path, request, status_code: status, duration_ms, sample_reason, sample_rate }))
       } catch {
         // A logging failure must never affect the response or the process.
       }
@@ -318,7 +336,7 @@ unmatched routes are handled, and the routes and handlers that keep their lines.
 ## Done when
 - The sampling test passes.
 - Send 200 requests to a clean route: about `SAMPLE_RATE` of them print a line, each
-  with `"sample_reason":"sampled"`.
+  with `"sample_reason":"sampled"` and `"sample_rate"` set to `SAMPLE_RATE`.
 - A failing request, a handled error and (if selected) a `keep: true` route and a
   `log.keep()` handler print a line every time, with `error` or
   `vital_operation_sampled`. A `keep: true` route that fails validation prints as `error`.

@@ -94,6 +94,9 @@ function checkCommon(event: LogLine, problems: string[]) {
   if (typeof event.service !== 'string') problems.push('no `service`')
   for (const key of LEGACY_KEYS) if (key in event) problems.push(`has the old \`${key}\` field`)
   if (typeof event.duration_ms !== 'number') problems.push('no numeric `duration_ms`')
+  const rate = event.sample_rate
+  if (event.sample_reason === 'sampled' && !(typeof rate === 'number' && rate > 0 && rate <= 1))
+    problems.push(`a \`sampled\` line needs a \`sample_rate\` from 0 to 1, has ${JSON.stringify(rate)}`)
 }
 
 function checkRequestLine(event: LogLine, status: number): string[] {

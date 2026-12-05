@@ -52,17 +52,23 @@ const NOTES: Omit<ReleaseNotes, 'url'>[] = [
         title: 'Retries show in the stream',
         text: 'An attempt the queue will retry reads `2 retries left`, from the skill’s `retry.retries_left`.',
       },
+      {
+        title: 'Sampled lines say their rate',
+        text: 'The skill writes `sample_rate` on lines kept by the sample draw; the lint warns when it is missing.',
+      },
     ],
     improved: [
       { title: 'Request rows name their route once', text: '`GET /orders → 200`, not `GET /orders 200 → 200`.' },
       { title: 'Errors read by their message when the type name says nothing' },
       { title: 'Flows are titled by route template', text: '`POST /orders/:user`, not one user’s path.' },
       { title: 'Logging setup reads the language and body capture off your lines' },
+      { title: 'A boot splash that opens onto the app' },
     ],
     fixed: [
       { title: 'A worker’s Overview names job_id, like its stream' },
       { title: 'Route mutes read `request.route`' },
       { title: 'The lint no longer flags boot lines or scheduled runs' },
+      { title: 'A source’s page marks Sources and its row in the sidebar' },
     ],
   },
   {

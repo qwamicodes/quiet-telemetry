@@ -166,7 +166,7 @@ line:
       …
         const request = { ...matched, ...arrived, body: exchange.requestBody }
         const response = exchange.response
-        logger[level](redact({ ...fields, request_id: id, method, path, request, response, status_code: status, duration_ms, sample_reason }))
+        logger[level](redact({ ...fields, request_id: id, method, path, request, response, status_code: status, duration_ms, sample_reason, sample_rate }))
 ```
 
 And the middleware reads it once the handler has run:

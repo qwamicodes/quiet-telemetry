@@ -17,7 +17,8 @@ dependencies). They check, for every request:
   `status_code` matching what the client got, `duration_ms`, a `request` object;
 - `level` is `error` for any 4xx or 5xx, and a 5xx has an `error`;
 - no old `wideEvents` or `status` fields;
-- every job line has `queue`, `flow`, `attempt` and `duration_ms`.
+- every job line has `queue`, `flow`, `attempt` and `duration_ms`;
+- a line kept by the sample draw (`sample_reason` `sampled`) has its `sample_rate`.
 
 ## Step 1 — Choose
 Ask the user to select one:
@@ -72,6 +73,7 @@ Each problem prints as `FAIL` with the probe's name. Fix it in the phase it belo
 | more than one line, `status_code` differs, `path` has the query | Request event |
 | no `error` on a 5xx | Error shape |
 | `level` is wrong | Levels |
+| a `sampled` line has no `sample_rate` | Tail sampling |
 | a fake secret reached the output | Redaction (add the key to `REDACT_KEYS`), or a server's own access log printing the URL: turn it off |
 | a job line is missing a field | Job event |
 | old `wideEvents` or `status` field | Layout, logger and constants |

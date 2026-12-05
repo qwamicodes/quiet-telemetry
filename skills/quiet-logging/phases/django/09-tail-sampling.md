@@ -12,11 +12,15 @@ when the request ends (tail sampling), once its status, duration and errors are 
 | Failed (any 4xx or 5xx) or has an error, including one handled with `log.capture` | always | `error` |
 | Slow (`duration_ms` ≥ `SLOW_MS`) | always | `slow_request` |
 | A vital operation (the view's `keep`, or `log.keep()`) | always | `vital_operation_sampled` |
-| A clean, ordinary success | at `SAMPLE_RATE` | `sampled` |
-| No route matched (bots probing `/wp-admin`, `/.env`) | always, or at its own rate | `error` or `sampled` |
+| A clean, ordinary success | at `SAMPLE_RATE` | `sampled`, with `sample_rate` |
+| No route matched (bots probing `/wp-admin`, `/.env`) | always, or at its own rate | `error`, or `sampled` with `sample_rate` |
 
 A line that isn't kept is not written (`dropped`). Every written line says why it was
 kept in `sample_reason`, which quiet shows with the line.
+
+A `sampled` line also carries `sample_rate`: the share it was kept at (`0.1` keeps 10%).
+quiet counts it as 1 ÷ `sample_rate` lines, so request counts and error rates stay true
+however many lines are dropped.
 
 Dropped lines are gone: quiet can't show, search or count them. Only clean successes
 (and, if chosen, unmatched routes) can be dropped, so anything worth investigating is
@@ -96,11 +100,19 @@ def evaluate_sampling(status: int | None, duration_ms: int, has_error: bool, unm
     if forced:
         return "vital_operation_sampled"
     return draw(random, SAMPLE_RATE)
+
+
+def sampling_fields(sample_reason: str, unmatched: bool) -> dict:
+    """`sample_reason` for a written line, plus `sample_rate` on a drawn (`sampled`) one: the share it
+    was kept at, so quiet can count it as 1 ÷ `sample_rate` lines."""
+    if sample_reason != "sampled":
+        return {"sample_reason": sample_reason}
+    return {"sample_reason": sample_reason, "sample_rate": UNMATCHED_SAMPLE_RATE if unmatched else SAMPLE_RATE}
 ```
 
 Keep only what was selected: with "keep all" unmatched routes, remove `unmatched` and
-its line (they then reach the `error` rule); with "none" always kept, remove `forced`
-and its line.
+its line (they then reach the `error` rule), and `sampling_fields` writes `SAMPLE_RATE`
+for every sampled line; with "none" always kept, remove `forced` and its line.
 
 Its test, next to it. `random` is passed in so the test controls the draw:
 
@@ -108,7 +120,7 @@ Its test, next to it. `random` is passed in so the test controls the draw:
 import pytest
 
 from <constants module> import SAMPLE_RATE, SLOW_MS, UNMATCHED_SAMPLE_RATE
-from <sampling module> import evaluate_sampling
+from <sampling module> import evaluate_sampling, sampling_fields
 
 CLEAN = {"status": 200, "duration_ms": 5, "has_error": False, "unmatched": False, "forced": False}
 
@@ -152,6 +164,12 @@ def test_an_unmatched_route_is_kept_at_its_own_rate():
 @pytest.mark.skipif(UNMATCHED_SAMPLE_RATE >= 1, reason="every line is kept at 100%")
 def test_an_unmatched_route_can_be_dropped():
     assert evaluate_sampling(**{**CLEAN, "status": 404, "unmatched": True}, random=unlucky) == "dropped"
+
+
+def test_a_sampled_line_carries_the_rate_it_was_kept_at():
+    assert sampling_fields("sampled", unmatched=False) == {"sample_reason": "sampled", "sample_rate": SAMPLE_RATE}
+    assert sampling_fields("sampled", unmatched=True)["sample_rate"] == UNMATCHED_SAMPLE_RATE
+    assert sampling_fields("error", unmatched=False) == {"sample_reason": "error"}
 ```
 
 ## Step 5 — Use it in the request event
@@ -170,7 +188,7 @@ from <fields module> import add_fields
 from <level module> import level_for
 from <logger module> import write as write_line
 from <redact module> import redact
-from <sampling module> import evaluate_sampling
+from <sampling module> import evaluate_sampling, sampling_fields
 from <request context module> import matched_route, read_request
 
 
@@ -230,10 +248,11 @@ class RequestLog:
         try:
             duration_ms = round((time.perf_counter() - self._start) * 1000)
             level = level_for(status, duration_ms, self._handled)
+            unmatched = status == 404 and "route" not in matched
             sample_reason = evaluate_sampling(
                 status, duration_ms,
                 has_error="error" in self._fields,
-                unmatched=status == 404 and "route" not in matched,
+                unmatched=unmatched,
                 forced=self._kept,
             )
             if sample_reason == "dropped":
@@ -244,7 +263,7 @@ class RequestLog:
             write_line(level, redact({
                 **self._fields, "request_id": self._request_id, "method": method, "path": path,
                 "request": request, "status_code": status, "duration_ms": duration_ms,
-                "sample_reason": sample_reason,
+                **sampling_fields(sample_reason, unmatched),
             }))
         except Exception:
             pass  # A logging failure must never affect the response.
@@ -372,7 +391,7 @@ unmatched routes are handled, and the views that keep their lines.
 - The sampling test passes, and the request event tests still pass (they keep every
   line with a draw of 0).
 - Send 200 requests to a clean route: about `SAMPLE_RATE` of them print a line, each
-  with `"sample_reason": "sampled"`.
+  with `"sample_reason": "sampled"` and `"sample_rate"` set to `SAMPLE_RATE`.
 - A failing request, a handled error and (if selected) a kept view and a `log.keep()`
   view print a line every time, with `error` or `vital_operation_sampled`. A kept view
   whose input is rejected prints as `error`.

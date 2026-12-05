@@ -143,7 +143,8 @@ export function TheLine() {
             </div>
           ))}
           <p className="mt-2 rounded-[11px] bg-hover px-3 py-2.5 text-muted-foreground text-xs leading-[18px]">
-            Dropped lines are never written, so quiet can't show or count them. Only clean successes can be dropped.
+            A sampled line also carries sample_rate, the share it was kept at, so quiet counts it as 1 ÷ sample_rate
+            lines. Dropped lines are never written, so quiet can't show them. Only clean successes can be dropped.
           </p>
         </section>
         <section aria-label="Job attempts and scheduled runs" className="flex flex-col gap-2.5 rounded-2xl bg-card p-4">
