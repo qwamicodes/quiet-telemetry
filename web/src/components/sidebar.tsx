@@ -37,7 +37,7 @@ function NavItem({
   dot?: string
   /** `new` / `updated` from What's new, rolled up (00.4). */
   marker?: ChangeKind | null
-  /** Where you are without being on the route itself: a flow belongs to Stream. */
+  /** Where you are without being on the route itself: a flow belongs to Stream, a source page to Sources. */
   current?: boolean
   children: ReactNode
 }) {
@@ -86,9 +86,18 @@ export function Sidebar({
   // A flow (or a line opened as one) lives under Stream, in the source it came from.
   const onFlow = useRouterState({ select: (s) => /^\/(flow|line)\//.test(s.location.pathname) })
   const flowSource = useFlowSource()
-  const here = onFlow ? flowSource : onStream ? activeSource : null
+  // A source's own page (and its upgrade page) lives under Sources, on that source's row.
+  const pageSource = useRouterState({
+    select: (s) => {
+      const m = /^\/sources\/([^/]+)/.exec(s.location.pathname)
+      return m ? decodeURIComponent(m[1]) : null
+    },
+  })
+  const here = onFlow ? flowSource : onStream ? activeSource : pageSource
   // Hidden sources stay under Sources and in search, not here (unless open now).
-  const listed = sources?.filter((s) => !s.hidden || s.name === activeSource || s.name === flowSource)
+  const listed = sources?.filter(
+    (s) => !s.hidden || s.name === activeSource || s.name === flowSource || s.name === pageSource,
+  )
   // Custom groups first, in their order (06.9).
   const custom = useCustomGroups()
   const groups = groupSources(listed ?? [], listed ?? [], undefined, custom)
@@ -149,7 +158,12 @@ export function Sidebar({
         <NavItem to="/search" badge={health ? fmtWindow(health.retention_ms) : undefined}>
           Search
         </NavItem>
-        <NavItem to="/sources" marker={whatsNew.marker('sources')} badge={sources ? String(sources.length) : undefined}>
+        <NavItem
+          to="/sources"
+          marker={whatsNew.marker('sources')}
+          current={pageSource !== null}
+          badge={sources ? String(sources.length) : undefined}
+        >
           Sources
         </NavItem>
         <NavItem to="/settings" marker={whatsNew.marker('settings')}>
