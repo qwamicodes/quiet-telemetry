@@ -149,14 +149,13 @@ describe("What's new", () => {
     expect(within(sidebar).getByRole('link', { name: /Settings/ })).toHaveTextContent('new in v0.1.5')
     expect(within(sidebar).getByRole('link', { name: /Guide/ })).not.toHaveTextContent('in v0.1.5')
 
+    // What changed opens the changelog on this release; reading it clears the markers.
     await user.click(within(banner).getByRole('button', { name: 'What changed' }))
     const sheet = await screen.findByRole('dialog')
-    expect(within(sheet).getByRole('heading', { name: "What's new in v0.1.5" })).toBeInTheDocument()
-    expect(within(sheet).queryByText('Changes to your logs')).not.toBeInTheDocument()
-    expect(within(sheet).getByText('Changes to quiet')).toBeInTheDocument()
+    expect(within(sheet).getByRole('heading', { name: 'Changelog' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('article', { name: 'v0.1.5' })).toBeInTheDocument()
     expect(within(sheet).getByText('1 source still logs in the v0.1.0 format')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Upgrade legacy-api' })).toBeInTheDocument()
-    await user.click(within(sheet).getByRole('button', { name: 'Mark all as seen' }))
     await waitFor(() => expect(puts).toContainEqual({ seen: CHANGES.map((c) => c.id) }))
     await user.keyboard('{Escape}')
     await waitFor(() =>

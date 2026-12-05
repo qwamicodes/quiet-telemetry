@@ -2,8 +2,9 @@ import { useNavigate } from '@tanstack/react-router'
 import { XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useSources } from '@/lib/api'
+import { openChangelog } from '@/lib/releases'
 import { cn } from '@/lib/utils'
-import { OLD_FORMAT, RELEASE, setWhatsNewOpen, useWhatsNew } from '@/lib/whats-new'
+import { OLD_FORMAT, RELEASE, useWhatsNew } from '@/lib/whats-new'
 
 /**
  * The one-time banner after an upgrade (v0.1.1-00.1): logs already sent keep
@@ -20,7 +21,8 @@ export function WhatsNewBanner({ className }: { className?: string }) {
     <section
       aria-label="What's new"
       className={cn(
-        'flex shrink-0 items-center gap-4 border-brand border-l-2 bg-level-info-muted px-4 py-3.5',
+        // soft: a brand-tinted card at radius 16, no rail.
+        'flex shrink-0 items-center gap-4 rounded-2xl bg-brand-tint px-4 py-3.5',
         className,
       )}
     >
@@ -46,7 +48,7 @@ export function WhatsNewBanner({ className }: { className?: string }) {
       >
         Check my sources
       </Button>
-      <Button size="sm" onClick={() => setWhatsNewOpen(true)}>
+      <Button size="sm" onClick={() => openChangelog(RELEASE)}>
         What changed
       </Button>
       <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={w.dismissBanner}>
