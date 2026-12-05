@@ -42,6 +42,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import type {
   DroppedRecords as DroppedRecordsT,
+  IdCoverage,
   Level,
   PiiKind,
   RemovedSource,
@@ -362,7 +363,13 @@ function Overview({ info, name, saved }: { info?: SourceInfo; name: string; save
   const windowMs = saved.retention_ms ?? settings?.storage.retention_ms ?? health?.retention_ms ?? 24 * HOUR
   const total = stats?.total ?? info.lines
   const coverage = new Map((fields?.ids ?? []).map((c) => [c.key, c.coverage]))
-  const shownId = order.find((k) => (coverage.get(k) ?? 0) > 0)
+  // The id most stream rows show (the stream's "correlated by"), so both
+  // screens agree: a worker whose jobs only sometimes carry request_id reads job_id.
+  const mostShown = (fields?.ids ?? []).reduce<IdCoverage | undefined>(
+    (best, c) => (c.shown > 0 && c.shown > (best?.shown ?? 0) ? c : best),
+    undefined,
+  )
+  const shownId = mostShown?.key ?? order.find((k) => (coverage.get(k) ?? 0) > 0)
   const sampled = fields ? `${fmtCount(fields.sampled)} stored records` : ''
   const hourAvg = stats ? stats.histogram.reduce((n, b) => n + b.count, 0) / 3600 : null
   const peak = stats ? Math.max(0, ...stats.histogram.map((b) => b.count)) / 60 : null

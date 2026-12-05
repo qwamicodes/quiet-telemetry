@@ -3,8 +3,9 @@ import type { ReactNode } from 'react'
 import { Card } from '@/components/sources/redaction'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { SourceSettings } from '@/gen'
-import { type Goal, SAMPLE_RATES, STACKS, stackById, useSetup, useStack } from '@/lib/guide'
+import type { DetectedField, SourceSettings } from '@/gen'
+import { type Goal, SAMPLE_RATES, STACKS, type StackId, stackById, useSetup, useStack } from '@/lib/guide'
+import { useSourceFields } from '@/lib/stream-api'
 import { cn } from '@/lib/utils'
 
 const box = 'flex min-h-8 items-center rounded-[11px] bg-canvas px-2.5 py-[7px] font-mono text-xs leading-[18px]'
@@ -45,6 +46,49 @@ function CaptureRow({ title, sub, children }: { title: string; sub: string; chil
 
 const fixed = cn(box, 'w-[130px] shrink-0 justify-center py-1')
 
+/** What this source's own lines show, so the setup can say so (not only the example). */
+export interface Seen {
+  /** The runtime its error stacks and type names point at. */
+  stack?: { id: StackId; language: string }
+  /** Share of lines carrying a captured body, 0–1. */
+  requestBody: number
+  responseBody: number
+}
+
+const under = (fields: DetectedField[], prefix: string) =>
+  Math.max(0, ...fields.filter((f) => f.key === prefix || f.key.startsWith(`${prefix}.`)).map((f) => f.coverage))
+
+/** Read the runtime and body capture off a source's detected fields. */
+export function seenOnLines(fields: DetectedField[] | undefined): Seen {
+  const list = fields ?? []
+  const sample = (key: string) => list.find((f) => f.key === key)?.sample ?? ''
+  const stack = sample('error.stack')
+  const name = sample('error.name')
+  let seen: Seen['stack']
+  if (/goroutine \d+ \[|\.go:\d+/.test(stack)) seen = { id: 'go', language: 'Go' }
+  else if (/Traceback \(most recent call last\)|File ".+\.py"/.test(stack)) seen = { id: 'python', language: 'Python' }
+  else if (/\n\s+at .+\.(?:[cm]?[jt]s|tsx?):\d+/.test(stack)) seen = { id: 'node', language: 'TypeScript / JavaScript' }
+  else if (/\.rs:\d+/.test(stack)) seen = { id: 'rust', language: 'Rust' }
+  // No stack: Go's error type names carry their package (`errors.errorString`).
+  else if (/^\*?(?:errors|fmt|runtime|net|http|os|io|context)\.[A-Za-z]/.test(name)) seen = { id: 'go', language: 'Go' }
+  // Bodies: `request.body` itself, never the `body_capture` marker.
+  const bodies = (side: string) =>
+    under(
+      list.filter((f) => f.key !== `${side}.body_capture`),
+      `${side}.body`,
+    )
+  return { stack: seen, requestBody: bodies('request'), responseBody: bodies('response') }
+}
+
+const LANGUAGE: Record<StackId, string> = {
+  node: 'TypeScript / JavaScript',
+  bun: 'TypeScript / JavaScript',
+  python: 'Python',
+  go: 'Go',
+  rust: 'Rust',
+  other: '',
+}
+
 const unit = (g: Goal) => ({ ms: 'ms', seconds: 's', minutes: 'min' })[g.unit]
 
 /** "status < 400 · no error · duration < 500 ms" for a goal's success rule. */
@@ -64,6 +108,9 @@ export function goodLine(g: Goal): string {
 export function LoggingSetup({ name, saved }: { name: string; saved: SourceSettings }) {
   const [setup, update] = useSetup()
   const [stack, setStack] = useStack()
+  const seen = seenOnLines(useSourceFields(name).data?.fields)
+  const otherLanguage = seen.stack && stack !== 'other' && LANGUAGE[stack] !== seen.stack.language ? seen.stack : null
+  const pct = (n: number) => `${Math.max(1, Math.round(n * 100))}%`
   const goal = setup.goals.find((g) => g.scope.includes(name)) ?? setup.goals[0]
   const more = setup.goals.length - (goal ? 1 : 0)
   const hidden = saved.redact_pii.filter((k) => k === 'email' || k === 'phone')
@@ -84,7 +131,14 @@ export function LoggingSetup({ name, saved }: { name: string; saved: SourceSetti
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div className="flex flex-col gap-4">
         <Card title="Your runtime">
-          <Field label="Language / framework" hint="Example selection. Use the framework already in your codebase.">
+          <Field
+            label="Language / framework"
+            hint={
+              seen.stack && !otherLanguage
+                ? `This source's errors look like ${seen.stack.language}.`
+                : 'Example selection. Use the framework already in your codebase.'
+            }
+          >
             <Select value={stack} onValueChange={(v) => v && setStack(v as typeof stack)}>
               <SelectTrigger aria-label="Language / framework" className="h-8 w-full font-mono text-[13px]">
                 <SelectValue>{(v: string) => stackById(v).label}</SelectValue>
@@ -97,6 +151,15 @@ export function LoggingSetup({ name, saved }: { name: string; saved: SourceSetti
                 ))}
               </SelectContent>
             </Select>
+            {otherLanguage && (
+              <button
+                type="button"
+                onClick={() => setStack(otherLanguage.id)}
+                className="self-start font-medium text-brand text-xs leading-[18px] hover:underline"
+              >
+                Its lines look like {otherLanguage.language}: use {stackById(otherLanguage.id).label}
+              </button>
+            )}
           </Field>
           <Field label="Queue / worker" hint="One completion event per request or job attempt.">
             <Input
@@ -178,11 +241,25 @@ export function LoggingSetup({ name, saved }: { name: string; saved: SourceSetti
                 </SelectContent>
               </Select>
             </CaptureRow>
-            <CaptureRow title="Request body" sub="Enable only for selected routes">
-              <span className={fixed}>Off</span>
+            <CaptureRow
+              title="Request body"
+              sub={
+                seen.requestBody > 0
+                  ? `Captured on ${pct(seen.requestBody)} of its recent lines`
+                  : 'Enable only for selected routes'
+              }
+            >
+              <span className={fixed}>{seen.requestBody > 0 ? 'On in your app' : 'Off'}</span>
             </CaptureRow>
-            <CaptureRow title="Response body" sub="Choose safe fields when enabling capture">
-              <span className={fixed}>Off</span>
+            <CaptureRow
+              title="Response body"
+              sub={
+                seen.responseBody > 0
+                  ? `Captured on ${pct(seen.responseBody)} of its recent lines`
+                  : 'Choose safe fields when enabling capture'
+              }
+            >
+              <span className={fixed}>{seen.responseBody > 0 ? 'On in your app' : 'Off'}</span>
             </CaptureRow>
             <CaptureRow title="Body / event limits" sub="Serialized UTF-8 · edit in the guide prompt">
               <span className={fixed}>8 KB / 32 KB</span>

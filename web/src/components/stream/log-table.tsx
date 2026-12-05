@@ -211,7 +211,8 @@ const LogRow = memo(function LogRow({
         <span
           className={cn(
             'font-medium text-foreground',
-            !wrap && 'truncate',
+            // The flow name stays readable; the extras after it clip first.
+            !wrap && 'max-w-[50%] shrink-0 truncate',
             !line.fields && 'font-normal text-ink-2',
             low && 'font-normal text-muted-foreground',
           )}
@@ -231,14 +232,18 @@ const LogRow = memo(function LogRow({
             </Pick>
           </>
         )}
-        {p.extra.map((x, i) => (
-          <span
-            key={x}
-            className={cn('shrink-0', i === 0 && p.extraTone ? TONE[p.extraTone] : 'text-muted-foreground')}
-          >
-            <span className="text-muted-foreground">·</span> {x}
+        {p.extra.length > 0 && (
+          <span className={cn('flex min-w-0 items-baseline gap-2', !wrap && 'truncate')}>
+            {p.extra.map((x, i) => (
+              <span
+                key={x}
+                className={cn('shrink-0', i === 0 && p.extraTone ? TONE[p.extraTone] : 'text-muted-foreground')}
+              >
+                <span className="text-muted-foreground">·</span> {x}
+              </span>
+            ))}
           </span>
-        ))}
+        )}
         {mutedBy && <MutedTag rule={mutedBy} />}
         {hiding && <span className="shrink-0 font-mono text-[10px] text-muted-foreground">hiding</span>}
       </span>
@@ -543,8 +548,9 @@ export function LogTable({
     return { rows: out, repeats: counts }
   }, [lines, top])
   const [widths, setWidth] = useColumnWidths()
-  // A worker source reads JOB: most recent rows have a job name and no HTTP request.
-  const jobs = useMemo(() => {
+  // A worker source reads JOB, an API REQUEST, and a source with both (an API
+  // that also runs its queue) REQUEST · JOB.
+  const kindLabel = useMemo(() => {
     let job = 0
     let req = 0
     for (const l of lines.slice(-200)) {
@@ -552,7 +558,8 @@ export function LogTable({
       if (p.path) req++
       else if (p.name) job++
     }
-    return job > req
+    if (job > 0 && req > 0) return 'Request · job'
+    return job > req ? 'Job' : 'Request'
   }, [lines])
   /** The column being dragged and its handle, for the full-height guide and the footer. */
   const [resizing, setResizing] = useState<{ key: ColKey; label: string; el: HTMLElement } | null>(null)
@@ -736,14 +743,14 @@ export function LogTable({
             />
           </span>
           <span className="relative flex h-full items-center">
-            <span aria-hidden>{jobs ? 'Job' : 'Request'}</span>
+            <span aria-hidden>{kindLabel}</span>
             <ColumnResize
-              label={jobs ? 'Job' : 'Request'}
+              label={kindLabel}
               spec={COL_SPEC.request}
               width={widths.request}
               onWidth={(w) => setWidth('request', w)}
               onFit={() => setWidth('request', fitWidth(rows))}
-              onDrag={dragFor('request', jobs ? 'Job' : 'Request')}
+              onDrag={dragFor('request', kindLabel)}
             />
           </span>
           <span aria-hidden>Flow · result</span>

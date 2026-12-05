@@ -98,6 +98,52 @@ describe('rowParts (v0.1.1-03.x)', () => {
     expect(ok).toMatchObject({ outcome: 'ok', tone: 'ok' })
   })
 
+  it('a request line with no flow names its route, not "GET /orders 200" again', () => {
+    const f = { method: 'POST', path: '/orders/u107', status_code: 500, request: { route: '/orders/:user' } }
+    const p = rowParts(line('error', f, 'POST /orders/u107 500'))
+    expect(p).toMatchObject({ method: 'POST', path: '/orders/u107', event: 'POST /orders/:user', outcome: '500' })
+    const bare = rowParts(line('info', { method: 'GET', path: '/health', status_code: 200 }, 'GET /health 200'))
+    expect(bare.event).toBe('GET /health')
+  })
+
+  it('a generic error type gives way to the message', () => {
+    const go = { flow: 'create_order', method: 'POST', path: '/o', status_code: 500 }
+    const errorString = rowParts(
+      line('error', { ...go, error: { name: 'errors.errorString', message: 'paystack timeout' } }),
+    )
+    expect(errorString.extra).toEqual(['paystack timeout'])
+    const js = rowParts(
+      line('error', {
+        flow: 'settle',
+        queue: 'payouts',
+        attempt: 1,
+        error: { name: 'Error', message: 'bank timeout' },
+      }),
+    )
+    expect(js.outcome).toBe('bank timeout')
+    expect(js.outcomeKey).toBe('error.message')
+    const named = rowParts(
+      line('error', { flow: 'settle', queue: 'payouts', error: { name: 'TimeoutError', message: 'x' } }),
+    )
+    expect(named.outcome).toBe('TimeoutError')
+    const long = rowParts(
+      line('error', { flow: 'settle', queue: 'q', error: { name: 'panic', message: 'x'.repeat(80) } }),
+    )
+    expect(long.outcome).toHaveLength(60)
+  })
+
+  it('an attempt the queue will retry says so: attempt 1 · 2 retries left', () => {
+    const job = { flow: 'settle_dealer_payout', queue: 'payouts', job_id: 'j1', attempt: 1, duration_ms: 3 }
+    const retried = rowParts(
+      line('error', { ...job, retry: { retries_left: 2 }, error: { name: 'TimeoutError', message: 'x' } }),
+    )
+    expect(retried.extra).toEqual(['attempt 1', '2 retries left'])
+    const one = rowParts(line('error', { ...job, retry: { retries_left: 1 }, error: { code: 'X' } }))
+    expect(one.extra).toEqual(['attempt 1', '1 retry left'])
+    const last = rowParts(line('error', { ...job, attempt: 3, final: true, error: { code: 'X' } }))
+    expect(last.extra).toEqual(['attempt 3', 'final'])
+  })
+
   it('still reads v0.1.0 lines', () => {
     const p = rowParts(
       line('error', {

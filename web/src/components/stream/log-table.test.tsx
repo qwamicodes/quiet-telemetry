@@ -54,8 +54,11 @@ describe('LogTable columns (v0.1.1-03.x)', () => {
     expect(screen.getByText('Request')).toBeInTheDocument()
     expect(screen.getByText('Flow · result')).toBeInTheDocument()
     unmount()
-    renderTable(worker)
+    const { unmount: unmountWorker } = renderTable(worker)
     expect(screen.getByText('Job')).toBeInTheDocument()
+    unmountWorker()
+    renderTable([...api, ...worker])
+    expect(screen.getByText('Request · job')).toBeInTheDocument()
   })
 
   it('resizes the REQUEST column from the keyboard, remembers it and resets', () => {
