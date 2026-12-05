@@ -72,9 +72,9 @@ const label = (s: SourceInfo) => s.display_name ?? s.name
 /** The dashed hint under the table (06.9). */
 export function GroupRulesHint() {
   return (
-    <p className="flex items-center gap-2 border border-dashed px-3 py-2.5 text-xs" data-testid="group-rules-hint">
-      <FolderIcon className="size-3.5 shrink-0 text-brand" />
-      <span>A group you make wins over Compose / Stack.</span>
+    <p className="flex h-8 items-center gap-2 rounded-[11px] bg-hover px-3 text-[11px]" data-testid="group-rules-hint">
+      <FolderIcon className="size-3 shrink-0 text-brand" />
+      <span className="shrink-0 font-medium">A group you make wins over Compose / Stack.</span>
       <span className="truncate font-mono text-[11px] text-muted-foreground max-md:hidden">
         · ⋯ on a source → Move to group · Automatic puts it back · owners can edit groups
       </span>
@@ -232,8 +232,8 @@ function NewGroupForm({
           <span className="font-medium text-xs">
             Pick sources <span className="font-normal font-mono text-[11px] text-muted-foreground">optional</span>
           </span>
-          <div className="w-full min-w-0 border">
-            <div className="flex min-w-0 items-center gap-2 border-b px-2.5">
+          <div className="w-full min-w-0 overflow-clip rounded-[11px] bg-hover">
+            <div className="flex min-w-0 items-center gap-2 px-2.5">
               <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
               <input
                 aria-label="Filter sources to pick"
@@ -257,7 +257,7 @@ function NewGroupForm({
                 sec.rows.length === 0 ? null : (
                   <Fragment key={sec.key}>
                     {sec.title && sec.kind && (
-                      <div className="flex h-7 min-w-0 items-center gap-2 bg-muted/30 px-2.5 font-mono font-semibold text-[11px]">
+                      <div className="flex h-7 min-w-0 items-center gap-2 bg-canvas px-2.5 font-mono font-semibold text-[11px]">
                         <GroupIcon kind={sec.kind} className="size-3 shrink-0" />
                         <span className="min-w-0 flex-1 truncate" title={sec.title}>
                           {sec.title}
@@ -274,8 +274,8 @@ function NewGroupForm({
                         <label
                           key={s.name}
                           className={cn(
-                            'flex h-7.5 min-w-0 cursor-pointer items-center gap-2.5 pr-2.5 pl-6 text-[13px] hover:bg-row-hover',
-                            on && 'bg-brand/5',
+                            'flex h-7.5 min-w-0 cursor-pointer items-center gap-2.5 rounded-[9px] pr-2.5 pl-6 text-[13px] hover:bg-canvas',
+                            on && 'bg-row-selected hover:bg-row-selected',
                           )}
                         >
                           <Checkbox
@@ -287,7 +287,7 @@ function NewGroupForm({
                           <span className="min-w-0 flex-1 truncate" title={label(s)}>
                             {label(s)}
                           </span>
-                          <span className="shrink-0 whitespace-nowrap border px-1 font-mono text-[10px] text-muted-foreground">
+                          <span className="inline-flex h-[18px] shrink-0 items-center whitespace-nowrap rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
                             {kindLabel(s.kind)}
                           </span>
                         </label>
@@ -464,10 +464,7 @@ export function CustomGroupMenu({
           }
         }}
       >
-        <DropdownMenuHeader
-          className="min-w-0 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]"
-          title={group.name}
-        >
+        <DropdownMenuHeader className="min-w-0 font-mono text-[11px] text-muted-foreground" title={group.name}>
           <span className="truncate">{group.name}</span>
         </DropdownMenuHeader>
         <DropdownMenuItem onClick={onRename}>
@@ -555,7 +552,7 @@ export function SourceMenu({
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-75" aria-label={`Move ${s.name} to`}>
               <DropdownMenuHeader
-                className="min-w-0 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]"
+                className="min-w-0 font-mono text-[11px] text-muted-foreground"
                 title={`Move ${s.name} to`}
               >
                 <span className="truncate">Move {s.name} to</span>

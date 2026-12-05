@@ -7,13 +7,12 @@ import type { SourceSettings } from '@/gen'
 import { type Goal, SAMPLE_RATES, STACKS, stackById, useSetup, useStack } from '@/lib/guide'
 import { cn } from '@/lib/utils'
 
-const box =
-  'flex min-h-8 items-center border border-input bg-background px-2.5 py-[7px] font-mono text-xs leading-[18px]'
+const box = 'flex min-h-8 items-center rounded-[11px] bg-canvas px-2.5 py-[7px] font-mono text-xs leading-[18px]'
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-[13px] leading-4">{label}</span>
+      <span className="font-medium text-xs leading-4">{label}</span>
       {children}
       {hint && <span className="text-muted-foreground text-xs leading-[18px]">{hint}</span>}
     </div>
@@ -23,8 +22,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 /** A read-only value in the board's input box. */
 function Shown({ label, children, example }: { label: string; children: ReactNode; example?: boolean }) {
   return (
-    <div className="flex flex-col gap-1.5 border-b py-2.5">
-      <span className="text-xs leading-4">{label}</span>
+    <div className="flex flex-col gap-1.5 py-2">
+      <span className="font-medium text-xs leading-4">{label}</span>
       <output aria-label={label} className={cn(box, example && 'text-muted-foreground')}>
         {children}
       </output>
@@ -34,7 +33,7 @@ function Shown({ label, children, example }: { label: string; children: ReactNod
 
 function CaptureRow({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 border-b py-3">
+    <div className="flex items-center gap-3 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-[13px] leading-[18px]">{title}</span>
         <span className="text-muted-foreground text-xs leading-[18px]">{sub}</span>
@@ -134,8 +133,8 @@ export function LoggingSetup({ name, saved }: { name: string; saved: SourceSetti
             <Shown label="Target & window" example={!goal}>
               {goal ? `${goal.target}% · rolling ${goal.period} days` : '99.9% · rolling 30 days'}
             </Shown>
-            <div className="flex flex-col gap-1.5 border-b py-2.5">
-              <span className="text-xs leading-4">Sample other completion events</span>
+            <div className="flex flex-col gap-1.5 py-2">
+              <span className="font-medium text-xs leading-4">Sample other completion events</span>
               <Select value={String(setup.sample)} onValueChange={(v) => v && update({ sample: Number(v) })}>
                 <SelectTrigger aria-label="Sample other completion events" className="h-8 w-full font-mono text-xs">
                   <SelectValue>{(v: string) => `${v}%${v === '100' ? ' · keep every event' : ''}`}</SelectValue>
@@ -193,7 +192,7 @@ export function LoggingSetup({ name, saved }: { name: string; saved: SourceSetti
                 to="/sources/$name"
                 params={{ name }}
                 search={{ tab: 'settings' }}
-                className={cn(fixed, 'hover:bg-accent')}
+                className={cn(fixed, 'hover:bg-track')}
               >
                 Use policy
               </Link>
@@ -204,6 +203,7 @@ export function LoggingSetup({ name, saved }: { name: string; saved: SourceSetti
           </p>
         </Card>
         <Card
+          className="bg-hover"
           title="Apply through the guide"
           sub="These choices fill the setup prompt. Review it in Guide, then apply it in your codebase. Nothing changes in the app yet."
         />

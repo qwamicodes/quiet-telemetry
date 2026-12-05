@@ -127,30 +127,28 @@ export function SourceDetailPage() {
   ]
 
   return (
-    <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
-      <nav className="flex items-center gap-3 text-sm">
-        <Link to="/sources" className="flex items-center gap-1.5 hover:underline">
+    <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-8 py-6">
+      <nav className="flex items-center gap-3 text-xs">
+        <Link to="/sources" className="flex items-center gap-1.5 font-medium hover:underline">
           <ArrowLeftIcon className="size-3.5" /> Sources
         </Link>
         <span className="text-muted-foreground">/</span>
-        <span className="font-mono text-muted-foreground">{name}</span>
+        <span className="font-mono text-ink-2">{name}</span>
       </nav>
       <header className="flex items-center gap-3">
-        <StatusDot status={rejecting ? 'err' : saved.paused ? 'warn' : live ? 'ok' : 'idle'} />
-        <h1 className="font-semibold text-2xl">{saved.display_name ?? info?.display_name ?? name}</h1>
-        {info && (
-          <span className="border px-1.5 py-0.5 font-mono text-muted-foreground text-xs">{kindLabel(info.kind)}</span>
-        )}
+        <StatusDot halo status={rejecting ? 'err' : saved.paused ? 'warn' : live ? 'ok' : 'idle'} className="size-2" />
+        <h1 className="font-semibold text-[24px] leading-[30px] tracking-tight">
+          {saved.display_name ?? info?.display_name ?? name}
+        </h1>
+        {info && <span className={cn(PILL, 'bg-track text-muted-foreground')}>{kindLabel(info.kind)}</span>}
         {rejecting ? (
-          <span className="bg-status-err/15 px-1.5 py-0.5 font-mono text-status-err text-xs">rejecting</span>
+          <span className={cn(PILL, 'bg-err-bg text-err-ink')}>rejecting</span>
         ) : saved.paused ? (
-          <span className="bg-status-warn/15 px-1.5 py-0.5 font-mono text-status-warn text-xs">paused</span>
+          <span className={cn(PILL, 'bg-warn-bg text-warn-ink')}>paused</span>
         ) : live ? (
-          <span className="bg-status-ok/15 px-1.5 py-0.5 font-mono text-status-ok text-xs">live</span>
+          <span className={cn(PILL, 'bg-status-ok/14 text-status-ok')}>live</span>
         ) : null}
-        {saved.hidden && (
-          <span className="border border-dashed px-1.5 py-0.5 font-mono text-muted-foreground text-xs">hidden</span>
-        )}
+        {saved.hidden && <span className={cn(PILL, 'bg-track text-muted-foreground')}>hidden</span>}
         <span className="flex-1" />
         {tab === 'settings' || tab === 'redaction' ? (
           <span ref={setActionSlot} className="flex items-center gap-2" />
@@ -205,7 +203,7 @@ export function SourceDetailPage() {
           </>
         )}
       </header>
-      <div className="flex gap-1 border-b" role="tablist" aria-label="Source">
+      <div className="flex gap-1 border-line border-b" role="tablist" aria-label="Source">
         {tabs.map(([t, label]) => (
           <button
             key={t}
@@ -216,7 +214,7 @@ export function SourceDetailPage() {
               navigate({ search: (x) => ({ ...x, tab: t === 'overview' ? undefined : t }), replace: true })
             }
             className={cn(
-              '-mb-px border-transparent border-b-2 px-2.5 py-2 font-medium text-muted-foreground text-xs leading-4 hover:text-foreground',
+              '-mb-px border-transparent border-b-2 px-2.5 py-2 font-medium text-ink-2 text-xs leading-4 hover:text-foreground',
               tab === t && 'border-foreground text-foreground',
             )}
           >
@@ -225,7 +223,7 @@ export function SourceDetailPage() {
         ))}
       </div>
       {saved.paused && (
-        <div role="status" className="border border-status-warn/40 bg-status-warn/10 px-4 py-2.5 text-sm">
+        <div role="status" className="rounded-[11px] bg-warn-tint px-3 py-2.5 text-warn-ink text-xs">
           Ingest is paused: new lines from {name} are dropped
           {activity ? ` (${fmtCount(activity.paused_dropped)} since the server started)` : ''}. Stored lines stay until
           they expire.
@@ -262,16 +260,19 @@ export function SourceDetailPage() {
   )
 }
 
+/** soft · 06.2 stat card and pills. */
+const STAT = 'flex min-w-0 flex-1 flex-col gap-1.5 overflow-clip rounded-2xl bg-card px-4 py-3.5'
+const STAT_VALUE = 'font-medium font-mono text-[24px] leading-7 tracking-tight'
+const PILL = 'inline-flex h-5 shrink-0 items-center rounded-full px-1.5 font-medium font-mono text-[11px]'
+
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'err' | 'warn' }) {
   return (
-    <div className="flex flex-1 flex-col gap-1 border bg-card px-4 py-3.5">
+    <div className={STAT}>
       <Caps>{label}</Caps>
-      <span
-        className={cn('font-mono text-2xl', tone === 'err' && 'text-status-err', tone === 'warn' && 'text-status-warn')}
-      >
+      <span className={cn(STAT_VALUE, tone === 'err' && 'text-err-ink', tone === 'warn' && 'text-warn-ink')}>
         {value}
       </span>
-      {sub && <span className="font-mono text-[11px] text-muted-foreground">{sub}</span>}
+      {sub && <span className="font-mono text-[11px] text-muted-foreground leading-[14px]">{sub}</span>}
     </div>
   )
 }
@@ -387,12 +388,12 @@ function Overview({ info, name, saved }: { info?: SourceInfo; name: string; save
               : undefined
           }
         />
-        <div className="flex flex-1 flex-col gap-1 border bg-card px-4 py-3.5">
+        <div className={STAT}>
           <Caps>Correlation</Caps>
-          <span className={cn('font-mono text-2xl', shownId ? 'text-brand' : 'text-muted-foreground')}>
+          <span className={cn(STAT_VALUE, 'truncate', shownId ? 'text-brand' : 'text-muted-foreground')}>
             {shownId ?? (fields ? 'none found' : '…')}
           </span>
-          <span className="font-mono text-[11px] text-muted-foreground">
+          <span className="font-mono text-[11px] text-muted-foreground leading-[14px]">
             {shownId ? `in the last ${sampled}` : 'no id key on its lines'}
           </span>
         </div>
@@ -409,18 +410,21 @@ function Overview({ info, name, saved }: { info?: SourceInfo; name: string; save
               No JSON fields in the last {fmtCount(fields.sampled)} lines: they are kept as raw text.
             </p>
           ) : (
-            <table className="w-full font-mono text-xs">
+            <table className="mb-3 w-full font-mono text-xs">
               <tbody>
                 {fields.fields.map((f) => (
-                  <tr key={f.key} className="h-7 border-border/60 border-b last:border-b-0">
-                    <td className="max-w-48 truncate px-4 text-brand">{f.key}</td>
-                    <td className="w-14 text-muted-foreground">{f.kind}</td>
+                  <tr key={f.key} className="h-7">
+                    <td className="max-w-48 truncate px-4 text-syntax-key">{f.key}</td>
+                    <td className="w-14 text-[11px] text-muted-foreground">{f.kind}</td>
                     <td className="w-32">
-                      <span className="flex items-center gap-2">
-                        <span className="h-1 w-12 bg-muted">
-                          <span className="block h-full bg-brand" style={{ width: `${f.coverage * 100}%` }} />
+                      <span className="flex items-center gap-1.5">
+                        <span className="flex h-1 w-12 overflow-clip rounded-full bg-canvas">
+                          <span
+                            className="block h-full rounded-full bg-chart-1"
+                            style={{ width: `${f.coverage * 100}%` }}
+                          />
                         </span>
-                        <span className="text-muted-foreground">{fmtPct(f.coverage)}</span>
+                        <span className="text-[11px] text-muted-foreground">{fmtPct(f.coverage)}</span>
                       </span>
                     </td>
                     <td className="max-w-64 truncate pr-4">{f.sample}</td>
@@ -434,25 +438,31 @@ function Overview({ info, name, saved }: { info?: SourceInfo; name: string; save
         <div className="flex flex-col gap-4">
           <Panel
             title="Correlation detected"
-            aside={<span className="border px-1.5 py-0.5">{saved.id_keys ? 'source order' : 'default order'}</span>}
+            aside={
+              <span className={cn(PILL, 'h-[18px] bg-track')}>{saved.id_keys ? 'source order' : 'default order'}</span>
+            }
           >
-            <p className="px-4 pt-3 text-muted-foreground text-xs">
+            <p className="px-4 text-muted-foreground text-xs leading-[18px]">
               {shownId
                 ? 'IDs relate observed events. They do not prove delivery, parentage or SLO coverage.'
                 : 'None of the id keys appear on its lines, so each line opens as a one-node flow.'}
             </p>
-            <ol className="px-4 py-2 font-mono text-xs">
+            <ol className="px-4 pt-1.5 pb-3 font-mono text-xs">
               {order.map((k, i) => (
-                <li key={k} className="flex h-7 items-center gap-3 border-border/60 border-b last:border-b-0">
-                  <span className="w-3 text-muted-foreground">{i + 1}</span>
-                  <span className={cn('flex-1', (coverage.get(k) ?? 0) > 0 ? 'text-brand' : 'text-muted-foreground')}>
+                <li key={k} className="flex h-7 items-center gap-2">
+                  <span className="w-3 text-[11px] text-muted-foreground">{i + 1}</span>
+                  <span
+                    className={cn('flex-1', (coverage.get(k) ?? 0) > 0 ? 'text-syntax-key' : 'text-muted-foreground')}
+                  >
                     {k}
                   </span>
-                  <span className="text-muted-foreground">{fields ? fmtPct(coverage.get(k) ?? 0) : ''}</span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {fields ? fmtPct(coverage.get(k) ?? 0) : ''}
+                  </span>
                   {k === shownId ? (
-                    <CheckIcon className="size-3.5 text-status-ok" aria-label="used" />
+                    <CheckIcon className="size-3 text-status-ok" aria-label="used" />
                   ) : (
-                    <span className="size-3.5" />
+                    <span className="size-3" />
                   )}
                 </li>
               ))}
@@ -460,18 +470,20 @@ function Overview({ info, name, saved }: { info?: SourceInfo; name: string; save
           </Panel>
 
           <Panel title="Connection">
-            <dl className="grid grid-cols-[6rem_1fr] gap-y-2 px-4 py-3 font-mono text-xs">
-              <dt className="text-brand">via</dt>
-              <dd>{info.kind === 'docker' ? 'docker.sock · this host' : kindLabel(info.kind)}</dd>
+            <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-2 px-5 pt-1 pb-4 font-mono text-[13px] leading-[18px]">
+              <dt className="text-syntax-key">via</dt>
+              <dd className="text-muted-foreground">
+                {info.kind === 'docker' ? 'docker.sock · this host' : kindLabel(info.kind)}
+              </dd>
               {info.containers.length > 0 && (
                 <>
-                  <dt className="text-brand">container</dt>
+                  <dt className="text-syntax-key">container</dt>
                   <dd className="truncate">{info.containers.join(', ')}</dd>
                 </>
               )}
               {info.group && (
                 <>
-                  <dt className="text-brand">service</dt>
+                  <dt className="text-syntax-key">service</dt>
                   <dd>{info.group}</dd>
                 </>
               )}
@@ -479,20 +491,26 @@ function Overview({ info, name, saved }: { info?: SourceInfo; name: string; save
           </Panel>
 
           <Panel title="Logging setup">
-            <div className="flex flex-col gap-3 px-4 py-3">
-              <p className="text-muted-foreground text-xs">
+            <div className="flex flex-col gap-2 px-4 pb-3">
+              <p className="text-muted-foreground text-xs leading-[18px]">
                 Configure request and job events in your app. Choose capture, sampling and your SLOs.
               </p>
               <span className="flex items-center gap-2">
                 <Button
-                  variant="outline"
-                  size="sm"
+                  variant="secondary"
+                  size="xs"
                   nativeButton={false}
                   render={<Link to="/sources/$name" params={{ name }} search={{ tab: 'setup' }} />}
                 >
                   Open setup
                 </Button>
-                <Button variant="ghost" size="sm" nativeButton={false} render={<Link to="/guide" />}>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="text-muted-foreground"
+                  nativeButton={false}
+                  render={<Link to="/guide" />}
+                >
                   Read guide <ArrowUpRightIcon />
                 </Button>
               </span>
@@ -617,21 +635,19 @@ function MalformedRows({ name, max }: { name: string; max?: number }) {
   if (rows.length === 0)
     return <p className="px-4 py-6 text-center text-muted-foreground text-sm">No malformed lines from {name}.</p>
   return (
-    <ul>
+    <ul className="pb-2">
       {rows.map((m) => (
-        <li key={m.id} className="border-border/60 border-b last:border-b-0">
+        <li key={m.id}>
           <Link
             to="/line/$lineId"
             params={{ lineId: m.id }}
-            className="flex h-8 items-center gap-3 px-4 font-mono text-xs hover:bg-row-hover"
+            className="mx-2 flex h-8 items-center gap-3 rounded-[10px] px-2 font-mono text-xs hover:bg-row-hover"
           >
             <span className="w-16 shrink-0 text-muted-foreground tabular-nums">{fmtClock(m.ts)}</span>
             <span
               className={cn(
-                'shrink-0 px-1.5',
-                m.reason.startsWith('duplicate')
-                  ? 'border text-muted-foreground'
-                  : 'bg-status-warn/15 text-status-warn',
+                'inline-flex h-5 shrink-0 items-center rounded-full px-1.5 font-medium text-[11px]',
+                m.reason.startsWith('duplicate') ? 'bg-track text-muted-foreground' : 'bg-warn-bg text-warn-ink',
               )}
             >
               {m.reason}
@@ -695,11 +711,11 @@ function DroppedRecords({ name, dropped }: { name: string; dropped: DroppedRecor
           JSON past the parse limit and duplicate keys show up here.
         </p>
       ) : (
-        <table className="w-full text-sm">
+        <table className="mb-2 w-full text-xs">
           <thead>
-            <tr className="border-b text-left">
+            <tr className="text-left">
               {['Time', 'Reason', 'Stored', 'Size', 'Count'].map((h) => (
-                <th key={h} className="px-4 py-2 font-normal">
+                <th key={h} className="px-4 pt-0.5 pb-1.5 font-normal">
                   <Caps>{h}</Caps>
                 </th>
               ))}
@@ -707,21 +723,24 @@ function DroppedRecords({ name, dropped }: { name: string; dropped: DroppedRecor
           </thead>
           <tbody>
             {rows.map((d) => (
-              <tr key={`${d.minute}-${d.reason}-${d.stored}`} className="border-b last:border-b-0">
-                <td className="px-4 py-2 font-mono">{fmtClock(d.minute)}</td>
-                <td className="px-4 py-2">
+              <tr key={`${d.minute}-${d.reason}-${d.stored}`} className="h-8">
+                <td className="px-4 py-1 font-mono">{fmtClock(d.minute)}</td>
+                <td className="px-4 py-1">
                   <span
                     title={DROP_REASON[d.reason].help}
-                    className="border bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
+                    className={cn(
+                      'inline-flex h-5 items-center rounded-full px-1.5 font-medium font-mono text-[11px]',
+                      d.reason === 'duplicate_key' ? 'bg-track text-muted-foreground' : 'bg-warn-bg text-warn-ink',
+                    )}
                   >
                     {DROP_REASON[d.reason].label}
                   </span>
                 </td>
-                <td className="px-4 py-2 text-muted-foreground text-xs">
+                <td className="px-4 py-1 text-muted-foreground">
                   {d.stored ? (d.reason === 'size_limit' ? 'cut' : 'kept') : 'not stored'}
                 </td>
-                <td className="px-4 py-2 font-mono text-muted-foreground text-xs">{fmtBytes(d.bytes)}</td>
-                <td className="px-4 py-2 font-mono">{d.count}</td>
+                <td className="px-4 py-1 font-mono text-muted-foreground">{fmtBytes(d.bytes)}</td>
+                <td className="px-4 py-1 font-mono">{d.count}</td>
               </tr>
             ))}
           </tbody>
@@ -744,10 +763,10 @@ function Rejected({ name, info, rejecting }: { name: string; info?: SourceInfo; 
   return (
     <div className="flex flex-col gap-4">
       {rejecting && newest && (
-        <div role="alert" className="flex items-start gap-3 border border-status-err/40 bg-status-err/10 px-4 py-3">
-          <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-status-err" />
-          <span className="flex flex-col gap-0.5">
-            <span className="font-medium text-sm">
+        <div role="alert" className="flex items-start gap-2.5 rounded-[11px] bg-row-error px-3.5 py-3">
+          <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0 text-status-err" />
+          <span className="flex flex-col gap-1">
+            <span className="font-semibold text-xs">
               Ingest is rejecting requests · {newest.status} {newest.reason}
             </span>
             <span className="text-muted-foreground text-xs">
@@ -790,11 +809,11 @@ function Rejected({ name, info, rejecting }: { name: string; info?: SourceInfo; 
             Nothing refused for {name}. Requests that name this source (token or X-Quiet-Source) show up here.
           </p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="mb-2 w-full text-xs">
             <thead>
-              <tr className="border-b text-left">
+              <tr className="text-left">
                 {['Time', 'Status', 'Reason', 'Endpoint', 'Token ID', 'Count'].map((h) => (
-                  <th key={h} className="px-4 py-2 font-normal">
+                  <th key={h} className="px-4 pt-0.5 pb-1.5 font-normal">
                     <Caps>{h}</Caps>
                   </th>
                 ))}
@@ -802,26 +821,24 @@ function Rejected({ name, info, rejecting }: { name: string; info?: SourceInfo; 
             </thead>
             <tbody>
               {a.rejections.map((r) => (
-                <tr key={`${r.minute}-${r.status}-${r.reason}-${r.token}`} className="border-b last:border-b-0">
-                  <td className="px-4 py-2 font-mono">{fmtClock(r.minute)}</td>
-                  <td className="px-4 py-2">
+                <tr key={`${r.minute}-${r.status}-${r.reason}-${r.token}`} className="h-8">
+                  <td className="px-4 py-1 font-mono">{fmtClock(r.minute)}</td>
+                  <td className="px-4 py-1">
                     <span
                       className={cn(
-                        'px-1.5 font-mono text-xs',
-                        r.status === 401 || r.status >= 500
-                          ? 'bg-status-err/15 text-status-err'
-                          : 'bg-status-warn/15 text-status-warn',
+                        'inline-flex h-5 items-center rounded-full px-1.5 font-medium font-mono text-[11px]',
+                        r.status === 401 || r.status >= 500 ? 'bg-err-bg text-err-ink' : 'bg-warn-bg text-warn-ink',
                       )}
                     >
                       {r.status}
                     </span>
                   </td>
-                  <td className="px-4 py-2">{r.reason}</td>
-                  <td className="px-4 py-2 font-mono text-muted-foreground text-xs">/{r.endpoint}</td>
-                  <td className="px-4 py-2 font-mono text-xs">
-                    {r.token ?? <span className="text-status-warn">missing</span>}
+                  <td className="px-4 py-1">{r.reason}</td>
+                  <td className="px-4 py-1 font-mono text-muted-foreground">/{r.endpoint}</td>
+                  <td className="px-4 py-1 font-mono text-muted-foreground">
+                    {r.token ?? <span className="text-warn-ink">missing</span>}
                   </td>
-                  <td className="px-4 py-2 font-mono">{r.count}</td>
+                  <td className="px-4 py-1 font-mono">{r.count}</td>
                 </tr>
               ))}
             </tbody>
@@ -894,10 +911,12 @@ function SourceIdOrder({
   return (
     <ol className="flex flex-col gap-1.5" aria-label="Correlation id order">
       {value.map((k, i) => (
-        <li key={k} className="flex h-9 items-center gap-3 border bg-background px-3 font-mono text-xs">
+        <li key={k} className="flex h-9 items-center gap-3 rounded-[11px] bg-hover px-3 font-mono text-xs">
           <GripVerticalIcon className="size-3.5 text-muted-foreground" aria-hidden />
           <span className="w-3 text-muted-foreground">{i + 1}</span>
-          <span className="bg-brand/15 px-1.5 py-0.5 text-brand">{k}</span>
+          <span className="inline-flex h-5 items-center rounded-full bg-brand-tint px-1.5 font-medium text-[11px] text-brand">
+            {k}
+          </span>
           <span className="flex-1" />
           <span className="text-[11px] text-muted-foreground">
             {fields ? `${fmtPct(coverage.get(k) ?? 0)} of sample` : ''}
@@ -1035,7 +1054,7 @@ export function SourceSettingsForm({
         <div className="flex flex-col gap-4">
           <Panel flush title="Identity">
             <div className="flex flex-col gap-2 p-4">
-              <label htmlFor="display-name" className="text-sm">
+              <label htmlFor="display-name" className="font-medium text-[13px]">
                 Display name
               </label>
               <Input
@@ -1048,7 +1067,7 @@ export function SourceSettingsForm({
               <span className="text-muted-foreground text-xs">
                 Shown in the sidebar, stream and flows. Stored lines keep the original name.
               </span>
-              <label htmlFor="matched-by" className="mt-2 text-sm">
+              <label htmlFor="matched-by" className="mt-2 font-medium text-[13px]">
                 Matched by
               </label>
               <Input id="matched-by" readOnly value={matched.value} className="font-mono text-xs" />
@@ -1094,7 +1113,7 @@ export function SourceSettingsForm({
               </span>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => navigate({ search: (x) => ({ ...x, edit: 'muted' }), replace: true })}
               >
@@ -1177,7 +1196,7 @@ export function SourceSettingsForm({
         </div>
         <div className="flex flex-col gap-4">
           <RedactPanel draft={draft} set={set} disabled={!owner} onPreview={() => onMode?.('redaction')} />
-          <Panel className="border-status-warn/40">
+          <Panel>
             <div className="flex items-center justify-between gap-4 p-4 text-sm">
               <span className="flex flex-col">
                 <span className="font-medium">Ignore this source</span>
@@ -1202,7 +1221,7 @@ export function SourceSettingsForm({
               {PII_KINDS.map((k) => {
                 const on = !draft.unmasked.includes(k)
                 return (
-                  <div key={k} className="flex items-center gap-3 border-b py-2.5">
+                  <div key={k} className="flex items-center gap-3 py-2">
                     <span className="flex flex-1 flex-col">
                       <span className="font-mono text-sm">
                         {PII_LABEL[k].label} <span className="text-muted-foreground">→ {PII_LABEL[k].sample}</span>
@@ -1215,7 +1234,7 @@ export function SourceSettingsForm({
                 )
               })}
               {draft.mask_fields.map((f) => (
-                <div key={f} className="flex items-center gap-3 border-b py-2.5">
+                <div key={f} className="flex items-center gap-3 py-2">
                   <span className="flex-1 font-mono text-sm">{f}</span>
                   <span className="font-mono text-muted-foreground text-xs">masked</span>
                   <Button
@@ -1243,14 +1262,14 @@ export function SourceSettingsForm({
                     }
                   }}
                 />
-                <Button type="button" variant="outline" onClick={addField} disabled={!field.trim()}>
+                <Button type="button" variant="secondary" onClick={addField} disabled={!field.trim()}>
                   <PlusIcon /> Add
                 </Button>
               </div>
             </div>
           </Panel>
           {owner && (
-            <Panel className="border-destructive/40">
+            <Panel>
               <div className="flex items-center justify-between gap-4 p-4 text-sm">
                 <span className="flex flex-col">
                   <span className="font-medium">Purge this source's lines</span>

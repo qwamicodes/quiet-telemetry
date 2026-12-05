@@ -74,7 +74,7 @@ export function EditRulePanel({
       className="flex flex-col gap-2 bg-row-selected px-2.5 py-3 shadow-[inset_2px_0_0_var(--brand)]"
     >
       <div className="flex items-center justify-between gap-3 pl-0.5">
-        <span className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">Edit rule</span>
+        <span className="font-medium font-mono text-[11px] text-muted-foreground">Edit rule</span>
         <Meta>
           <WhoWhen rule={rule} />
         </Meta>
@@ -143,7 +143,9 @@ export function EditRulePanel({
             placeholder="user_agent"
             className="font-mono"
           />
-          <span className="flex h-9 items-center justify-center border font-mono text-muted-foreground">=</span>
+          <span className="flex h-9 items-center justify-center rounded-[11px] bg-canvas font-mono text-muted-foreground">
+            =
+          </span>
           <Input
             aria-label="Value"
             value={d.value}

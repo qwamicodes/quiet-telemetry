@@ -31,7 +31,7 @@ export function HitsBySource({ hits, off }: { hits: Record<string, number>; off:
         <span>Hits by source · 24h</span>
         <span>{names.length} sources</span>
       </div>
-      <ul className="flex flex-col divide-y border-y" aria-label="Hits by source">
+      <ul className="flex flex-col gap-0.5" aria-label="Hits by source">
         {names.map((n) => {
           const info = sources?.find((s) => s.name === n)
           const o = off.get(n)
@@ -44,9 +44,9 @@ export function HitsBySource({ hits, off }: { hits: Record<string, number>; off:
                   <span className="truncate">{n}</span>
                 </span>
                 <span className="font-mono text-[11px] text-muted-foreground">{info ? kindLabel(info.kind) : ''}</span>
-                <span className="h-1.5 bg-muted">
+                <span className="h-1.5 overflow-clip rounded-full bg-canvas">
                   <span
-                    className={o ? 'block h-full bg-muted-foreground' : 'block h-full bg-brand'}
+                    className={o ? 'block h-full rounded-full bg-faint' : 'block h-full rounded-full bg-brand'}
                     style={{ width: `${Math.round((c / max) * 100)}%` }}
                   />
                 </span>
@@ -54,7 +54,7 @@ export function HitsBySource({ hits, off }: { hits: Record<string, number>; off:
                 <span
                   className={
                     o
-                      ? 'text-right font-mono text-[11px] text-status-warn'
+                      ? 'text-right font-mono text-[11px] text-warn-ink'
                       : 'text-right font-mono text-[11px] text-muted-foreground'
                   }
                 >

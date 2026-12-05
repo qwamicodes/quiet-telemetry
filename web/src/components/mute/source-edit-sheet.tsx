@@ -52,7 +52,7 @@ export function SourceEditSheet({
                 aria-selected={tab === t}
                 onClick={() => onTab(t)}
                 className={cn(
-                  '-mb-px border-transparent border-b-2 px-2.5 py-2 text-muted-foreground text-sm hover:text-foreground',
+                  '-mb-px border-transparent border-b-2 px-2.5 py-2 font-medium text-ink-2 text-[13px] hover:text-foreground',
                   tab === t && 'border-foreground text-foreground',
                 )}
               >

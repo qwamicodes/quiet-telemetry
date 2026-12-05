@@ -76,15 +76,10 @@ export function Panel({
   flush?: boolean
 }) {
   return (
-    <section className={cn('border bg-card', className)}>
+    <section className={cn('overflow-clip rounded-2xl bg-card', className)}>
       {(title || aside) && (
-        <div
-          className={cn(
-            'flex items-center justify-between gap-4 px-4',
-            flush ? '-mb-1 pt-4 text-[13px] leading-[18px]' : 'border-b py-3',
-          )}
-        >
-          <span className={flush ? 'font-semibold' : 'font-medium'}>{title}</span>
+        <div className={cn('flex items-center justify-between gap-4 px-4', flush ? '-mb-1 pt-4' : 'h-10')}>
+          <span className="font-semibold text-[13px] leading-[18px]">{title}</span>
           {aside && <span className="font-mono text-[11px] text-muted-foreground">{aside}</span>}
         </div>
       )}
@@ -96,7 +91,7 @@ export function Panel({
 /** Shown to members on pages they can read but not change. */
 export function ReadOnlyNote() {
   return (
-    <p className="border border-dashed px-3 py-2 text-muted-foreground text-xs">
+    <p className="rounded-[11px] bg-hover px-3 py-2 text-muted-foreground text-xs">
       Only an owner can change these settings. You can see what is in effect.
     </p>
   )
@@ -105,7 +100,7 @@ export function ReadOnlyNote() {
 /** A small mono caps label. */
 export function Caps({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn('font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]', className)}>
+    <span className={cn('font-medium font-mono text-[11px] text-muted-foreground leading-[14px]', className)}>
       {children}
     </span>
   )

@@ -31,14 +31,14 @@ export function Card({
   className?: string
 }) {
   return (
-    <section className={cn('flex flex-col gap-2.5 border bg-card p-4', className)}>
+    <section className={cn('flex flex-col gap-2.5 rounded-2xl bg-card p-4', className)}>
       <div className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h3 className="font-semibold text-[13px] leading-[18px]">{title}</h3>
           {sub && <p className="text-muted-foreground text-xs leading-[18px]">{sub}</p>}
         </div>
         {chip && (
-          <span className="flex h-[18px] shrink-0 items-center border px-1.5 font-medium font-mono text-[11px] text-muted-foreground leading-3">
+          <span className="flex h-[18px] shrink-0 items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground leading-3">
             {chip}
           </span>
         )}
@@ -74,7 +74,7 @@ function Row({
   control: ReactNode
 }) {
   return (
-    <div className="flex items-center gap-3 border-b py-2.5">
+    <div className="flex items-center gap-3 py-2">
       <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
         <div className="flex items-center gap-2">
           <span className="font-medium font-mono text-[13px] leading-[18px]">{name}</span>
@@ -227,7 +227,7 @@ export function RedactPanel({
           />
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             className="h-8"
             aria-label="Add sensitive key"
             onClick={add}
@@ -243,7 +243,7 @@ export function RedactPanel({
       </p>
       {onPreview && (
         <div>
-          <Button type="button" variant="outline" size="sm" onClick={onPreview}>
+          <Button type="button" variant="secondary" size="xs" onClick={onPreview}>
             Preview with sample data
           </Button>
         </div>
@@ -299,7 +299,7 @@ export function SanitizedSample({ preview }: { preview?: RedactionPreview }) {
         {(p) => (
           <pre
             data-testid="sanitized-sample"
-            className="overflow-x-auto border bg-code px-3 py-3 font-mono text-xs leading-5 whitespace-pre-wrap"
+            className="overflow-x-auto rounded-xl bg-code px-3 py-3 font-mono text-xs leading-5 whitespace-pre-wrap"
           >
             {compactJson(p.event)}
           </pre>

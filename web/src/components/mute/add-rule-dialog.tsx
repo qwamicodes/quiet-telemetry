@@ -277,7 +277,7 @@ function Form({
       aria-label={edit ? 'Edit rule' : 'Add rule'}
     >
       {sheet ? (
-        <div className="flex h-14 shrink-0 items-center gap-3 border-b px-5">
+        <div className="flex h-14 shrink-0 items-center gap-3 px-5">
           <DialogTitle className="font-semibold text-lg">{title}</DialogTitle>
           <SheetClose render={<Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Close" />}>
             <XIcon />
@@ -286,7 +286,7 @@ function Form({
       ) : (
         <div className="flex items-center gap-2 pr-8">
           <DialogTitle className="font-semibold text-lg">{title}</DialogTitle>
-          <span className="border px-1.5 py-px font-mono text-[11px] text-muted-foreground">
+          <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
             {scope === 'global' ? 'all sources' : source}
           </span>
         </div>
@@ -411,7 +411,9 @@ function Form({
                   className="font-mono [&::-webkit-calendar-picker-indicator]:hidden"
                 />
               </div>
-              <span className="flex h-9 items-center justify-center border font-mono text-muted-foreground">=</span>
+              <span className="flex h-9 items-center justify-center rounded-[11px] bg-canvas font-mono text-muted-foreground">
+                =
+              </span>
               <div className="flex flex-col gap-1.5 text-sm">
                 <label htmlFor={`${id}-value`}>Value</label>
                 <Input
@@ -510,7 +512,7 @@ function Form({
           </p>
         )}
       </div>
-      <div className={cn('flex items-center gap-2', sheet ? 'shrink-0 border-t px-5 py-3' : 'pt-1')}>
+      <div className={cn('flex items-center gap-2', sheet ? 'shrink-0 border-line border-t px-5 py-3' : 'pt-1')}>
         <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">{stored}</span>
         <span className="flex-1" />
         <Button type="button" variant="ghost" onClick={onDone}>
@@ -570,8 +572,8 @@ export function WillHide({
   const fresh = p ? hit.filter((s) => !copies.includes(s)) : []
   const newly = p ? Math.max(0, p.total - p.already_hidden) : 0
   return (
-    <section aria-label="Will hide" aria-live="polite" className="flex flex-col gap-1.5 bg-muted/40 px-3 py-3">
-      <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+    <section aria-label="Will hide" aria-live="polite" className="flex flex-col gap-1.5 rounded-xl bg-hover px-3 py-3">
+      <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
         <span>Will hide</span>
         <span className="flex items-center gap-1.5 normal-case tracking-normal">
           <span className={cn('size-1.5 rounded-full', loading ? 'animate-pulse bg-status-warn' : 'bg-status-ok')} />
