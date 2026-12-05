@@ -44,8 +44,8 @@ export interface Change {
   open?: { label: string; to: '/' | '/guide' | '/search' | '/sources' | 'changelog'; tab?: GuideTab }
 }
 
-export const RELEASE = '0.1.6'
-export const PREVIOUS = '0.1.5'
+export const RELEASE = '0.1.7'
+export const PREVIOUS = '0.1.6'
 /** Release date, shown in the sheet header. */
 export const RELEASED = '5 Dec 2026'
 export const CHANGELOG_URL = 'https://github.com/qwamicodes/quiet-telemetry/blob/main/CHANGELOG.md'
@@ -54,50 +54,35 @@ export const OLD_FORMAT = 'v0.1.0'
 
 export const CHANGES: Change[] = [
   {
-    id: 'column-resize',
+    id: 'stream-retries',
     kind: 'new',
     target: 'stream',
     area: 'app',
-    title: 'Drag the edge of any stream column to resize it',
+    title: 'An attempt the queue will retry says how many retries are left',
     open: { label: 'Stream', to: '/' },
   },
   {
-    id: 'password-checklist',
-    kind: 'new',
-    target: 'settings',
-    area: 'app',
-    title: 'Changing your password ticks each rule as you type',
-  },
-  {
-    id: 'soft-settings',
-    kind: 'updated',
-    target: 'settings',
-    area: 'app',
-    title: 'Settings and muted lines in the soft look; include muted lines moved to Muted lines',
-  },
-  {
-    id: 'soft-storage',
-    kind: 'updated',
-    target: 'settings',
-    area: 'app',
-    title: 'Storage, connectors and history search in the soft look',
-    open: { label: 'Search', to: '/search' },
-  },
-  {
-    id: 'soft-guide',
-    kind: 'updated',
-    target: 'guide',
-    area: 'app',
-    title: 'The guide in the soft look, with Copy on commands and snippets',
-    open: { label: 'Guide', to: '/guide' },
-  },
-  {
-    id: 'whats-new-changelog',
+    id: 'stream-error-message',
     kind: 'updated',
     target: 'stream',
     area: 'app',
-    title: 'What’s new opens the changelog on your release',
-    open: { label: 'Changelog', to: 'changelog' },
+    title: 'Errors read by their message when the type name says nothing; request rows name their route once',
+    open: { label: 'Stream', to: '/' },
+  },
+  {
+    id: 'flow-route-title',
+    kind: 'updated',
+    target: 'flow',
+    area: 'app',
+    title: 'Flows are titled by route template, not one user’s path',
+  },
+  {
+    id: 'setup-reads-lines',
+    kind: 'updated',
+    target: 'sources',
+    area: 'app',
+    title: 'Logging setup reads the language and body capture off your lines; Overview names the id rows show',
+    open: { label: 'Sources', to: '/sources' },
   },
 ]
 

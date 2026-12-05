@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.1.7 (2026-12-05)
+
+The stream, flows and sources read the quiet-logging skill's lines the way they are written, checked against real lines from apps set up with the skill.
+
+- **Request rows say it once.** A request with no flow reads `GET /orders → 200`, not `GET /orders 200 → 200`, and names its route template when the line has one.
+- **Retries show in the stream.** An attempt the queue will retry reads `attempt 1 · 2 retries left`, from the skill's `retry.retries_left`.
+- **Errors read by their message.** A generic type name (`Error`, `errors.errorString`, `panic`, `Exception`) gives way to the message: `create_order → 500 · paystack timeout`.
+- **Flows are titled by route.** `POST /orders/:user`, not one user's `POST /orders/u107`. Route mutes and picks read `request.route` too.
+- **Sources agree with the stream.** A source's Overview names the id most rows show, so a worker reads `job_id` like its stream does.
+- **Logging setup reads your lines.** It says when a source's errors look like another language than the one picked, with a one-click switch, and shows request and response bodies as on when the lines carry them.
+- **Fewer false flags.** The lint no longer flags the skill's boot line for a missing `sample_reason`, or scheduled runs for a missing parent `request_id`.
+- **Mixed sources.** The stream's first column reads `Request · job` on a source with both, and the flow name keeps its width while the details after it clip.
+- **What's new** lists the 0.1.7 changes.
+
 ## 0.1.6 (2026-12-05)
 
 Settings, storage, the guide and the system screens finish the move to the soft look; every stream column resizes, and What's new opens the changelog.

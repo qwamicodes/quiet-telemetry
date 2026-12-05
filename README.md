@@ -46,7 +46,7 @@ Most log tools hand you a firehose and a query language. quiet assumes your app 
 - **Private by default.** Secrets are redacted before anything is stored, every page needs sign-in, and your data stays on your host or your own bucket.
 
 > [!NOTE]
-> **Latest:** [v0.1.6](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.1.6) moves settings, storage, the guide and the system screens to the new soft look, makes every stream column resizable, and opens the in-app changelog from What's new. See the [CHANGELOG](CHANGELOG.md).
+> **Latest:** [v0.1.7](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.1.7) reads the quiet-logging skill's lines the way they are written: retries in the stream, flows titled by route, errors by their message, and sources that agree with the stream on correlation. See the [CHANGELOG](CHANGELOG.md).
 
 ## Quick start
 
