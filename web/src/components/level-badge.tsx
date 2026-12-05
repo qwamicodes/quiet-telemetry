@@ -11,13 +11,32 @@ const styles: Record<Level, { pill: string; dot: string }> = {
   fatal: { pill: 'bg-level-error-muted text-level-error', dot: 'bg-err' },
 }
 
-export function LevelBadge({ level, className }: { level: Level | null; className?: string }) {
+const QUIET = new Set<Level>(['trace', 'debug', 'info'])
+
+/**
+ * `row` (stream table, 03.1): only warn and error get the pill, hung 9px left so the
+ * dot lines up with the column; info and debug are a plain dot and muted word.
+ */
+export function LevelBadge({ level, row, className }: { level: Level | null; row?: boolean; className?: string }) {
   if (!level) return null
+  if (row && QUIET.has(level))
+    return (
+      <span
+        className={cn(
+          'inline-flex h-[22px] items-center gap-1.5 text-muted-foreground text-small leading-none',
+          className,
+        )}
+      >
+        <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', styles[level].dot)} />
+        {level}
+      </span>
+    )
   return (
     <span
       className={cn(
         'inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-small font-medium leading-none',
         styles[level].pill,
+        row && '-ml-[9px] px-[9px]',
         className,
       )}
     >

@@ -65,7 +65,7 @@ function Marked({ text, words }: { text: string; words: string[] }) {
       {highlight(text, words).map((p, i) =>
         p.hit ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: parts of one string, never reordered
-          <mark key={i} className="bg-status-warn/25 text-foreground">
+          <mark key={i} className="rounded-[4px] bg-status-warn/28 px-0.5 font-medium text-foreground">
             {p.s}
           </mark>
         ) : (
@@ -88,8 +88,8 @@ function FieldChip({ k, v, words, onPick }: { k: string; v: string; words: strin
         onPick(`${k}:${/\s/.test(v) ? `"${v}"` : v}`)
       }}
       className={cn(
-        'min-w-0 max-w-full truncate px-1 font-mono text-xs hover:bg-accent hover:text-foreground',
-        hit ? 'bg-status-warn/20 text-foreground' : 'text-muted-foreground',
+        'min-w-0 max-w-full truncate rounded-[4px] px-0.5 font-mono text-xs hover:bg-hover hover:text-foreground',
+        hit ? 'bg-status-warn/28 font-medium text-foreground' : 'text-muted-foreground',
       )}
     >
       {k}:{v}
@@ -181,17 +181,17 @@ function LineRow({
   return (
     <div
       className={cn(
-        'flex h-full items-center gap-4 px-9 font-mono text-[13px] transition-colors',
+        'flex h-full items-center gap-3 pr-3 pl-9 font-mono text-xs transition-colors',
         muted && 'opacity-50',
-        flash && 'bg-brand/10 shadow-[inset_2px_0_0_var(--brand)]',
+        flash && 'bg-brand-tint',
       )}
       data-line-id={line.id}
       data-flash={flash || undefined}
       data-muted={muted || undefined}
     >
       <span className="w-20 shrink-0 text-muted-foreground tabular-nums">{fmtRowTime(line.ts, 'seconds')}</span>
-      <span className="w-12 shrink-0">
-        <LevelBadge level={line.level} />
+      <span className="w-14 shrink-0">
+        <LevelBadge level={line.level} className="h-5 gap-[5px] px-1.5 font-mono text-[11px]" />
       </span>
       {showSource && <span className="w-28 shrink-0 truncate text-muted-foreground text-xs">{line.source}</span>}
       <span data-lane="summary" className="w-[420px] shrink-0 truncate max-md:w-auto max-md:min-w-0 max-md:flex-1">
@@ -230,7 +230,7 @@ function MutedTag() {
   return (
     <span
       title="Matches this source’s muted-lines rules"
-      className="flex shrink-0 items-center gap-1 border px-1 font-mono text-[10px] text-muted-foreground"
+      className="flex h-[18px] shrink-0 items-center gap-1 rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground"
     >
       <EyeOffIcon className="size-3" />
       muted
@@ -243,7 +243,7 @@ function LocationTag({ name }: { name: string }) {
   return (
     <span
       title={`From retained history in ${name}`}
-      className="flex max-w-36 shrink-0 items-center gap-1 border border-brand/40 px-1 font-mono text-[10px] text-muted-foreground"
+      className="flex h-[18px] max-w-36 shrink-0 items-center gap-1 rounded-full bg-brand-tint px-1.5 font-medium font-mono text-[11px] text-brand"
     >
       <ArchiveIcon className="size-3 shrink-0" />
       <span className="truncate">{name}</span>
@@ -330,7 +330,11 @@ function GroupHead({
     .filter(Boolean)
     .join(' · ')
   return (
-    <div className="mt-3 flex h-10 items-center gap-2.5 border border-b-0 bg-card px-3 data-[closed=true]:border-b">
+    // soft · result group (05.1): one white card at radius 16 per flow; the header is its first 40px.
+    <div
+      data-closed={!open}
+      className="mt-3 flex h-10 items-center gap-2.5 rounded-t-2xl bg-card px-3 data-[closed=true]:rounded-b-2xl"
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -338,12 +342,14 @@ function GroupHead({
         onClick={onToggle}
         className="text-muted-foreground hover:text-foreground"
       >
-        {open ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
+        {open ? <ChevronDownIcon className="size-3.5" /> : <ChevronRightIcon className="size-3.5" />}
       </button>
       <StatusDot status={worst} />
-      <span className="min-w-0 truncate font-medium font-mono text-[13px]">{title}</span>
+      <span className="min-w-0 truncate font-mono font-semibold text-[13px] text-foreground">{title}</span>
       {group.id && <span className="shrink-0 font-mono text-muted-foreground text-xs">{group.id.value}</span>}
-      <span className="shrink-0 border px-1.5 font-mono text-[11px] text-muted-foreground">{sources.join(' → ')}</span>
+      <span className="flex h-[18px] shrink-0 items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+        {sources.join(' → ')}
+      </span>
       {muted && <MutedTag />}
       {location && <LocationTag name={location} />}
       <span className="flex-1" />
@@ -361,7 +367,7 @@ function GroupHead({
           to="/flow/$id"
           params={{ id: group.id.value }}
           search={at != null ? { at, back: backHref() } : {}}
-          className="flex shrink-0 items-center gap-1 text-xs hover:text-brand"
+          className="flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2 font-medium text-foreground text-small hover:bg-hover"
         >
           Open flow <ArrowRightIcon className="size-3.5" />
         </Link>
@@ -370,7 +376,7 @@ function GroupHead({
           to="/line/$lineId"
           params={{ lineId: first.id }}
           search={at != null ? { at, back: backHref() } : {}}
-          className="flex shrink-0 items-center gap-1 text-xs hover:text-brand"
+          className="flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2 font-medium text-foreground text-small hover:bg-hover"
         >
           Open <ArrowRightIcon className="size-3.5" />
         </Link>
@@ -384,9 +390,10 @@ function LineCell({ view, last, children }: { view: 'flows' | 'lines'; last: boo
   return (
     <div
       className={cn(
-        'group/row h-full border-border/60 border-x hover:bg-row-hover',
-        view === 'lines' ? 'border-b' : 'border-t',
-        last && 'border-b',
+        // Rows sit inside their flow's white card; the last one closes it.
+        'group/row h-full bg-card hover:bg-hover',
+        view === 'lines' && 'first:rounded-t-2xl',
+        view === 'flows' && last && 'rounded-b-2xl',
       )}
     >
       {children}

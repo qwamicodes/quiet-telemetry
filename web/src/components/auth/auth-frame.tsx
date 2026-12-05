@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { LogBackdrop } from '@/components/log-backdrop'
 import { Logo } from '@/components/logo'
 import { useAuth } from '@/lib/auth-api'
 import { cn } from '@/lib/utils'
@@ -10,7 +11,9 @@ import { cn } from '@/lib/utils'
 export function AuthFrame({ children, footer }: { children: ReactNode; footer?: string }) {
   const version = useAuth().data?.version
   return (
-    <div className="flex min-h-full flex-col bg-background">
+    <div className="relative isolate flex min-h-full flex-col bg-background">
+      {/* 01: the cover's faded log stream fills the whitespace behind the card. */}
+      <LogBackdrop className="-z-10" />
       <header className="flex h-16 shrink-0 items-center justify-between px-8">
         <Logo />
         <span className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
@@ -19,7 +22,7 @@ export function AuthFrame({ children, footer }: { children: ReactNode; footer?: 
         </span>
       </header>
       <main className="flex flex-1 items-center justify-center px-4 py-10">{children}</main>
-      <footer className="flex h-12 shrink-0 items-center justify-between border-t px-8 font-mono text-[11px] text-muted-foreground">
+      <footer className="flex h-12 shrink-0 items-center justify-between border-t bg-background px-8 font-mono text-[11px] text-muted-foreground">
         <span>
           {footer ?? 'self-hosted · single host'}
           {version ? ` · v${version}` : ''}

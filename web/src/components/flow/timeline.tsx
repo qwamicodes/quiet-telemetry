@@ -58,8 +58,8 @@ export function Timeline({ flow }: { flow: Flow }) {
   if (all.length > TIMELINE_ROWS) {
     // Compact: one segment per line, gaps (backoff, queue wait) stay empty.
     return (
-      <section aria-label="Timeline" className="border p-3">
-        <div className="relative h-1.5 bg-muted">
+      <section aria-label="Timeline" className="border-b px-5 pt-3 pb-3.5">
+        <div className="relative h-1.5 overflow-hidden rounded-full bg-track">
           {flow.nodes.map((n) => (
             <span
               key={n.index}
@@ -83,7 +83,7 @@ export function Timeline({ flow }: { flow: Flow }) {
 
   const ticks = [0, 0.25, 0.5, 0.75, 1]
   return (
-    <section aria-label="Timeline" className="border px-3.5 py-3 font-mono text-xs">
+    <section aria-label="Timeline" className="border-b px-5 pt-3 pb-3.5 font-mono text-xs">
       <div className="grid grid-cols-[180px_minmax(0,1fr)_56px] gap-3 pb-1 text-[11px] text-muted-foreground">
         <span className="uppercase tracking-[0.06em]">Timeline</span>
         <span className="relative h-4">
@@ -103,9 +103,9 @@ export function Timeline({ flow }: { flow: Flow }) {
           >
             <span className="text-muted-foreground">{r.tag}</span> {r.name}
           </span>
-          <span className="relative h-2">
+          <span className="relative h-1.5">
             <span
-              className={cn('absolute inset-y-0 min-w-0.5', r.tone)}
+              className={cn('absolute inset-y-0 min-w-1.5 rounded-full', r.tone)}
               style={{ left: pct(r.start), width: r.dur == null ? '2px' : pct(r.dur) }}
             />
           </span>

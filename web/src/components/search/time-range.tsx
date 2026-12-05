@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Bucket, HistoryTimeline } from '@/gen'
 import { fetchJson } from '@/lib/api'
-import { fmtClock, fmtWindow } from '@/lib/format'
+import { fmtClock, fmtCount, fmtWindow } from '@/lib/format'
 import { fmtDay, useHistoryTimeline } from '@/lib/history-search'
 import { searchResponse } from '@/lib/schemas'
 import { toQuery } from '@/lib/search-api'
@@ -34,7 +34,6 @@ export function WindowBrush({
 }) {
   const [drag, setDrag] = useState<[number, number] | null>(null)
   const width = (until - since) / Math.max(1, buckets.length)
-  const max = Math.max(1, ...buckets.map((b) => b.count))
   const inRange = (i: number) => {
     if (drag) return i >= Math.min(...drag) && i <= Math.max(...drag)
     const start = since + i * width
@@ -50,7 +49,7 @@ export function WindowBrush({
   return (
     <figure aria-label="Lines in the window" className="flex flex-col gap-1">
       <div
-        className="flex h-9 cursor-crosshair touch-none select-none items-end gap-px"
+        className={cn(RULER, 'cursor-crosshair touch-none select-none')}
         onPointerUp={finish}
         onPointerLeave={finish}
       >
@@ -60,18 +59,15 @@ export function WindowBrush({
             key={i}
             data-testid="brush-bar"
             data-on={inRange(i) || undefined}
-            title={`${fmtClock(since + i * width)} · ${b.count.toLocaleString()} lines`}
+            title={`${fmtClock(since + i * width)} · ${fmtCount(b.count)} lines`}
             onPointerDown={(e) => {
               e.preventDefault()
               setDrag([i, i])
             }}
             onPointerEnter={() => drag && setDrag([drag[0], i])}
-            className={cn('flex h-full flex-1 items-end', inRange(i) && 'bg-brand/15')}
+            className={rulerTick(i, inRange(i), inRange(i) && !inRange(i - 1)).cell}
           >
-            <span
-              className={cn('w-full', inRange(i) ? 'bg-brand' : 'bg-muted-foreground/35')}
-              style={{ height: `${b.count ? Math.max(8, (b.count / max) * 100) : 4}%` }}
-            />
+            <span className={rulerTick(i, inRange(i), false).tick} />
           </span>
         ))}
       </div>
@@ -85,6 +81,28 @@ export function WindowBrush({
     </figure>
   )
 }
+
+/**
+ * soft · window ruler (05.2): evenly spaced ticks on a grey 28px track at radius 10, every
+ * twelfth one taller; the picked stretch ticks in brand on the brand tint, its start marked
+ * by a 2px brand edge.
+ */
+function rulerTick(i: number, on: boolean, startsRun: boolean) {
+  const major = i % 12 === 0
+  return {
+    cell: cn(
+      'flex h-full flex-1 items-center justify-center',
+      on && 'bg-brand-tint',
+      startsRun && 'shadow-[inset_2px_0_0_var(--brand)]',
+    ),
+    tick: cn(
+      'w-0.5 rounded-full',
+      major && !on ? 'h-3' : 'h-1.5',
+      on ? 'bg-brand' : major ? 'bg-[#C4C4CA] dark:bg-faint' : 'bg-[#D6D6DA] dark:bg-track',
+    ),
+  }
+}
+const RULER = 'flex h-7 overflow-clip rounded-[10px] bg-canvas'
 
 /** Sample bar heights (%) for the brush's skeleton: a quiet night, a busy afternoon. */
 const SAMPLE_BARS = Array.from({ length: BARS }, (_, i) => 20 + Math.round(60 * Math.sin((i / BARS) * Math.PI) ** 2))
@@ -128,26 +146,27 @@ export function AvailableHistory({
   retentionMs: number
   onPick: (from: number, to: number | undefined) => void
 }) {
-  const max = Math.max(1, ...timeline.bars.map((b) => b.lines))
+  // Same ruler as the 24h window (05.2): the recent window quiet still holds is the brand stretch;
+  // older stored history the grey ticks before it. Each tick is a button that searches its span.
   return (
     <figure aria-label="Available history" className="flex flex-col gap-1.5">
-      <div className="flex h-6 items-end gap-0.5">
-        {timeline.bars.map((b) => (
+      <div className={RULER}>
+        {timeline.bars.map((b, i) => (
           <button
             key={b.start}
             type="button"
             data-testid="history-bar"
             data-local={b.local || undefined}
-            title={`${fmtDay(b.start)} ${fmtClock(b.start)} · ${b.lines.toLocaleString('en-US')} events${b.local ? ' · recent' : ' · stored'}`}
+            title={`${fmtDay(b.start)} ${fmtClock(b.start)} · ${fmtCount(b.lines)} events${b.local ? ' · recent' : ' · stored'}`}
             aria-label={`Search from ${fmtDay(b.start)} ${fmtClock(b.start)}`}
             onClick={() => onPick(b.start, b.end >= timeline.now ? undefined : b.end)}
-            className="flex h-full flex-1 items-end outline-none hover:opacity-80 focus-visible:ring-1 focus-visible:ring-ring"
+            className={cn(
+              rulerTick(i, b.local, b.local && !timeline.bars[i - 1]?.local).cell,
+              'outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-inset',
+              b.local && 'hover:bg-brand-tint',
+            )}
           >
-            <span
-              className={cn('w-full', b.local ? 'bg-brand' : 'bg-muted-foreground/35')}
-              // Log scale: a busy recent window shouldn't flatten older days.
-              style={{ height: `${b.lines ? 25 + (75 * Math.log1p(b.lines)) / Math.log1p(max) : 8}%` }}
-            />
+            <span className={rulerTick(i, b.local, false).tick} />
           </button>
         ))}
       </div>
@@ -276,12 +295,14 @@ export function TimeRange({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="outline" className="h-9 font-normal" />}>
+      <PopoverTrigger
+        render={<Button variant="outline" className="h-9 rounded-[11px] px-2.5 font-medium text-small" />}
+      >
         <ClockIcon />
         {label}
         <ChevronDownIcon className="text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent align="end" className={cn('gap-0 p-0', timeline ? 'w-[420px]' : 'w-80')}>
+      <PopoverContent align="end" className={cn('gap-0 rounded-2xl p-0', timeline ? 'w-[420px]' : 'w-80')}>
         <div className="flex flex-col p-1" role="listbox" aria-label="Time range">
           {ranges.map((r) => {
             const on = !from && r === range
@@ -295,11 +316,11 @@ export function TimeRange({
                   onRange(r)
                   setOpen(false)
                 }}
-                className="flex h-8 items-center gap-2 px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent aria-selected:bg-accent"
+                className="flex h-[30px] items-center gap-2 rounded-[9px] px-2 text-left font-medium text-small outline-none hover:bg-hover focus-visible:bg-hover aria-selected:bg-hover"
               >
                 <CheckIcon className={on ? 'size-3.5' : 'size-3.5 opacity-0'} />
                 <span className="flex-1">{LABEL[r]}</span>
-                <span className="font-mono text-muted-foreground text-xs">
+                <span className="font-mono font-normal text-[11px] text-muted-foreground">
                   {r}
                   {!timeline && RANGE_MS[r] === retentionMs ? ' · whole window' : ''}
                 </span>
@@ -308,7 +329,7 @@ export function TimeRange({
           })}
         </div>
         <div className="border-t p-3">
-          <p className="mb-2 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+          <p className="mb-2 font-medium text-[11px] text-muted-foreground leading-[14px]">
             {timeline ? 'Available history' : `${fmtWindow(retentionMs)} window`}
           </p>
           {timeline ? (
@@ -337,7 +358,7 @@ export function TimeRange({
           )}
         </div>
         <div className="border-t p-3">
-          <p className="mb-2 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">Custom range</p>
+          <p className="mb-2 font-medium text-[11px] text-muted-foreground leading-[14px]">Custom range</p>
           <div className="flex items-center gap-2">
             <input
               type="text"
@@ -346,7 +367,7 @@ export function TimeRange({
               value={start}
               onChange={(e) => setStart(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && apply()}
-              className="h-8 min-w-0 flex-1 border bg-transparent px-2 font-mono text-xs outline-none focus:border-ring aria-invalid:border-status-err"
+              className="h-8 min-w-0 flex-1 rounded-[11px] bg-canvas px-2.5 font-mono text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/35 aria-invalid:ring-2 aria-invalid:ring-destructive/35"
             />
             <span className="text-muted-foreground">→</span>
             <input
@@ -357,10 +378,10 @@ export function TimeRange({
               placeholder="now"
               onChange={(e) => setEnd(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && apply()}
-              className="h-8 min-w-0 flex-1 border bg-transparent px-2 font-mono text-xs outline-none focus:border-ring aria-invalid:border-status-err"
+              className="h-8 min-w-0 flex-1 rounded-[11px] bg-canvas px-2.5 font-mono text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/35 aria-invalid:ring-2 aria-invalid:ring-destructive/35"
             />
           </div>
-          <p className="mt-2 text-muted-foreground text-xs">
+          <p className="mt-2 text-[11px] text-muted-foreground leading-4">
             Times in {tz}
             {tzShort ? ` (${tzShort})` : ''}.{' '}
             {timeline

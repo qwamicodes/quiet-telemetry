@@ -98,7 +98,7 @@ export function IdOrderEditor({
             key={k}
             data-dragging={dragging === i || undefined}
             data-over={(over === i && dragging !== null && dragging !== i) || undefined}
-            className="group flex h-10 items-center gap-3 border bg-card px-3 data-[dragging]:border-brand data-[over]:border-t-2 data-[over]:border-t-brand data-[dragging]:opacity-70"
+            className="group flex h-10 items-center gap-3 rounded-[11px] bg-hover px-3 data-[dragging]:opacity-70 data-[dragging]:ring-2 data-[dragging]:ring-brand/40 data-[over]:shadow-[inset_0_2px_0_var(--color-brand)]"
             onDragOver={(e) => {
               if (dragging === null) return
               e.preventDefault()
@@ -137,9 +137,13 @@ export function IdOrderEditor({
               <GripVerticalIcon className="size-3.5" aria-hidden />
             </button>
             <span className="w-4 font-mono text-muted-foreground text-xs">{i + 1}</span>
-            <span className="bg-brand/15 px-1.5 py-0.5 font-mono text-brand text-xs">{k}</span>
+            <span className="inline-flex h-5 items-center rounded-full bg-brand-tint px-1.5 font-medium font-mono text-[11px] text-brand">
+              {k}
+            </span>
             {!isBuiltinIdKey(k) && (
-              <span className="font-mono text-[10px] text-muted-foreground uppercase tracking-wide">field</span>
+              <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+                field
+              </span>
             )}
             <span className="flex-1 truncate font-mono text-[11px] text-muted-foreground">{share?.(k, i)}</span>
             <span className="flex opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
@@ -308,7 +312,7 @@ function FlowIdForm({
       />
       {!owner && <ReadOnlyNote />}
       {add && (
-        <p data-testid="staged-id-key" className="border border-brand/40 bg-row-selected px-3 py-2 font-mono text-xs">
+        <p data-testid="staged-id-key" className="rounded-[11px] bg-brand-tint px-3 py-2 font-mono text-xs">
           {problem
             ? problem
             : owner
@@ -322,7 +326,7 @@ function FlowIdForm({
         disabled={!owner}
         share={share}
       />
-      <div className="flex flex-col gap-1 border bg-card px-4 py-3 font-mono text-xs">
+      <div className="flex flex-col gap-1 rounded-2xl bg-card px-4 py-3 font-mono text-xs">
         <Caps>How a line is stitched</Caps>
         <span>
           {'{ '}
@@ -370,7 +374,7 @@ function FlowIdForm({
           <p className="text-muted-foreground text-xs">None. Set one from a source's Settings tab.</p>
         )}
         {overrides.map(([name, s]) => (
-          <div key={name} className="flex h-10 items-center gap-3 border bg-card px-3">
+          <div key={name} className="flex h-10 items-center gap-3 rounded-[11px] bg-card px-3">
             <span>{s.display_name ?? name}</span>
             <span className="flex-1 font-mono text-muted-foreground text-xs">{s.id_keys?.join(' → ')}</span>
             <Link

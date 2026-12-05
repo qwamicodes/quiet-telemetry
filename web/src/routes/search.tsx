@@ -10,6 +10,7 @@ import { ResultsSkeleton, SearchResults } from '@/components/search/results'
 import { SharePill } from '@/components/search/share-pill'
 import { TimeRange } from '@/components/search/time-range'
 import { Button } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -241,7 +242,10 @@ export function SearchPage() {
             navigate({ search: (s) => ({ ...s, source: v === ALL ? undefined : String(v), at: undefined }) })
           }
         >
-          <SelectTrigger aria-label="Source" className="h-9 w-44 max-md:flex-1">
+          <SelectTrigger
+            aria-label="Source"
+            className="h-9 w-[168px] rounded-[11px] bg-surface font-medium text-small hover:bg-hover max-md:flex-1"
+          >
             <SelectValue>{(v: string) => (v === ALL ? 'All sources' : v)}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -273,9 +277,11 @@ export function SearchPage() {
           q={q}
           source={search.source}
         />
-        <Button className="h-9" onClick={submit}>
+        <Button className="h-8 text-small" onClick={submit}>
           Search
-          <CornerDownLeftIcon className="size-3 opacity-60" />
+          <Kbd className="bg-black/12 text-primary-foreground">
+            <CornerDownLeftIcon />
+          </Kbd>
         </Button>
       </div>
 
@@ -312,7 +318,7 @@ export function SearchPage() {
             ` · ${head.until - head.since > 2 * 86_400_000 ? fmtDays(head.since, head.until) : `${fmtClock(head.since)}–${fmtClock(head.until)}`} · searched ${fmtCount(head.searched)} events in ${head.took_ms}ms`}
         </p>
         {at != null && (
-          <span className="flex items-center gap-1.5 border border-brand/40 px-1.5 py-0.5 font-mono text-xs">
+          <span className="flex h-[22px] items-center gap-1.5 rounded-full bg-brand-tint pr-1.5 pl-2 font-mono text-brand text-xs">
             {search.order === 'newest' ? `from ${fmtClock(at)} back` : `from ${fmtClock(at)} on`}
             <button
               type="button"
@@ -354,7 +360,11 @@ export function SearchPage() {
                 navigate({ search: (s) => ({ ...s, order: v as 'newest' | 'oldest', at: undefined }), replace: true })
               }
             >
-              <SelectTrigger aria-label="Order" size="sm" className="w-36">
+              <SelectTrigger
+                aria-label="Order"
+                size="sm"
+                className="w-[140px] rounded-[11px] bg-surface font-medium text-small hover:bg-hover"
+              >
                 <SelectValue>{(v: string) => (v === 'oldest' ? 'Oldest first' : 'Newest first')}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -388,19 +398,20 @@ export function SearchPage() {
           <ResultsSkeleton view={search.view} />
         </div>
       ) : res.isError ? (
-        <p role="alert" className="border border-status-err/30 bg-status-err/10 p-3 text-status-err">
+        <p role="alert" className="rounded-lg bg-err-bg px-3.5 py-3 text-err-ink text-small">
           {res.error.message}
         </p>
       ) : outside && head ? (
         <OutsideHistory since={head.since} until={head.until} earliest={outsideEarliest} />
       ) : empty ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 pb-24">
-          <div className="flex max-w-md flex-col items-center gap-3 border border-dashed p-10 text-center">
-            <span className="border p-1.5">
-              <SearchIcon className="size-4 text-muted-foreground" />
+          {/* soft · empty state (05.3): a faint dashed outline at radius 16, a white icon tile. */}
+          <div className="flex w-[460px] max-w-full flex-col items-center gap-3 rounded-2xl border border-sunken border-dashed px-6 py-8 text-center">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-surface">
+              <SearchIcon className="size-3.5 text-muted-foreground" />
             </span>
-            <h2 className="font-medium">No events match in {rangeLabel}</h2>
-            <p className="text-muted-foreground">
+            <h2 className="font-semibold text-body">No events match in {rangeLabel}</h2>
+            <p className="text-muted-foreground text-small leading-[18px]">
               Nothing in {search.source ?? 'any source'}
               {q ? <> contains “{q}”</> : ' in this range'}. Try the whole {fmtWindow(retentionMs)} window, all sources,
               or fewer words.
@@ -427,17 +438,19 @@ export function SearchPage() {
             )}
           </div>
           {similar.data && similar.data.length > 0 && (
-            <p className="flex flex-wrap items-center justify-center gap-1.5 font-mono text-muted-foreground text-xs">
+            <p className="flex flex-wrap items-center justify-center gap-3 text-muted-foreground text-small">
               Similar values seen:
               {similar.data.map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setQ(joinQuery([...chips, c], ''))}
-                  className="flex items-center gap-1 border px-1.5 py-0.5 text-foreground hover:border-brand"
+                  className="flex h-[22px] items-center gap-0.5 rounded-full px-1.5 font-mono text-foreground hover:bg-surface"
                 >
-                  {c}
-                  <XIcon className="size-3 text-muted-foreground" aria-hidden />
+                  <span className="text-syntax-key">{c.split(':')[0]}</span>
+                  <span className="text-muted-foreground">:</span>
+                  {c.split(':').slice(1).join(':')}
+                  <XIcon className="ml-1 size-3 text-muted-foreground" aria-hidden />
                 </button>
               ))}
             </p>
@@ -492,13 +505,15 @@ export function SearchPage() {
         muted={exportMuted}
         summary={
           <>
-            <div className="flex min-h-7 items-center gap-3 border-border/60 border-b py-1">
+            <div className="flex min-h-7 items-center gap-3 py-1">
               <span className="w-24 shrink-0 font-mono text-muted-foreground text-xs">query</span>
               <span className="truncate font-mono text-xs">{q || '(everything)'}</span>
             </div>
-            <div className="flex min-h-7 items-center gap-3 border-border/60 border-b py-1">
+            <div className="flex min-h-7 items-center gap-3 py-1">
               <span className="w-24 shrink-0 font-mono text-muted-foreground text-xs">sources</span>
-              <span className="border px-1.5 font-mono text-xs">{search.source ?? 'all sources'}</span>
+              <span className="flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+                {search.source ?? 'all sources'}
+              </span>
             </div>
           </>
         }

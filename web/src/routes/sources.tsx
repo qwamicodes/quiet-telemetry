@@ -45,6 +45,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Kbd } from '@/components/ui/kbd'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { CustomGroup, Rejection, SourceInfo, StreamStats } from '@/gen'
 import { useHealth, useSources } from '@/lib/api'
@@ -127,13 +128,18 @@ const fmtRate = (r: number | undefined) =>
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="flex flex-1 flex-col gap-1 border bg-card px-4 py-3.5">
-      <span className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">{label}</span>
-      <span className="font-mono text-2xl max-md:text-lg">{value}</span>
-      <span className="font-mono text-[11px] text-muted-foreground">{sub}</span>
+    <div className="flex min-w-0 flex-1 flex-col gap-1.5 overflow-clip rounded-2xl bg-card px-4 py-3.5">
+      <span className="font-medium font-mono text-[11px] text-muted-foreground leading-[14px]">{label}</span>
+      <span className="font-medium font-mono text-[24px] leading-7 tracking-tight max-md:text-lg">{value}</span>
+      <span className="font-mono text-[11px] text-muted-foreground leading-[14px]">{sub}</span>
     </div>
   )
 }
+
+/** soft · segmented filter (06.1): canvas track, the picked piece white. */
+const SEG = 'flex h-7 items-center gap-0.5 rounded-[11px] bg-canvas p-0.5'
+const SEG_ITEM =
+  'h-[22px] rounded-[9px] px-2.5 font-medium text-muted-foreground text-xs outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35'
 
 type Filter = 'all' | 'live' | 'idle' | 'erroring'
 
@@ -168,10 +174,18 @@ function SourceRowView({
   stopped,
 }: SourceRowProps & ReturnType<typeof useSourceStats>) {
   const live = isRecent(s.last_ts)
+  const navigate = useNavigate()
   return (
+    // The whole row opens the source's overview; the name stays the link for keyboard and screen readers,
+    // and clicks on the row's own controls (⋯ menu) do not navigate.
     <tr
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('a, button, [role="menuitem"], input, label')) return
+        navigate({ to: '/sources/$name', params: { name: s.name } })
+      }}
       className={cn(
-        'border-b last:border-b-0 hover:bg-row-hover has-[[aria-expanded=true]]:bg-row-selected',
+        ROW,
+        'cursor-pointer',
         nested ? 'h-9' : 'h-11',
         nested && !live && !stopped && 'text-muted-foreground [&_a]:text-muted-foreground',
       )}
@@ -182,7 +196,7 @@ function SourceRowView({
         <Link
           to="/sources/$name"
           params={{ name: s.name }}
-          className="flex items-center gap-2.5 font-medium text-[13px] outline-none hover:underline"
+          className="flex items-center gap-2 font-semibold text-[13px] outline-none hover:underline"
         >
           <StatusDot status={s.paused ? 'warn' : erroring ? 'err' : live ? 'ok' : 'idle'} />
           {s.display_name ?? s.name}
@@ -191,17 +205,19 @@ function SourceRowView({
         </Link>
       </td>
       <td className="max-md:hidden">
-        <span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{kindLabel(s.kind)}</span>
+        <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+          {kindLabel(s.kind)}
+        </span>
       </td>
       <td className="max-md:hidden">
         <span className="flex items-center gap-2 font-mono text-xs tabular-nums">
-          {stats ? <Sparkline buckets={stats.histogram} /> : <SkeletonBox width={96} height={16} />}
-          <span className={cn(stopped && 'text-status-err', !live && !stopped && 'text-muted-foreground')}>
+          {stats ? <Sparkline buckets={stats.histogram} /> : <SkeletonBox width={120} height={20} />}
+          <span className={cn(stopped ? 'text-err-ink' : 'text-muted-foreground')}>
             {live || stopped ? fmtRate(rate) : 'off'}
           </span>
         </span>
       </td>
-      <td className={cn('font-mono text-xs', stopped ? 'text-status-warn' : 'text-muted-foreground')}>
+      <td className={cn('font-mono text-xs', stopped ? 'text-warn-ink' : 'text-muted-foreground')}>
         {s.last_ts ? fmtAgo(s.last_ts) : 'never'}
       </td>
       <td className="font-mono text-xs tabular-nums max-md:hidden">{fmtCount(stats?.total ?? s.lines)}</td>
@@ -209,12 +225,14 @@ function SourceRowView({
         {idKey === undefined ? (
           <span className="font-mono text-[11px] text-muted-foreground">…</span>
         ) : idKey ? (
-          <span className="bg-brand/15 px-1.5 py-0.5 font-mono text-[11px] text-brand">{idKey}</span>
+          <span className="inline-flex h-5 items-center rounded-full bg-brand-tint px-1.5 font-medium font-mono text-[11px] text-brand">
+            {idKey}
+          </span>
         ) : (
           <span className="font-mono text-muted-foreground text-xs">none found</span>
         )}
       </td>
-      <td className={cn('font-mono text-xs tabular-nums', highErrors ? 'text-status-err' : 'text-muted-foreground')}>
+      <td className={cn('font-mono text-xs tabular-nums', highErrors ? 'text-err-ink' : 'text-muted-foreground')}>
         {errors == null ? '—' : fmtPct(errors)}
       </td>
       <td className="pr-3 text-right">{menu}</td>
@@ -222,21 +240,26 @@ function SourceRowView({
   )
 }
 
+/** soft · 06.1: the table is one white sheet; rows are rounded blocks inside it. */
+const TABLE = 'w-full border-separate border-spacing-0 rounded-2xl bg-card text-left'
+const ROW =
+  '[&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px] [&:hover>td]:bg-row-hover has-[[aria-expanded=true]]:[&>td]:bg-row-selected'
+
 const fmtPct = (v: number) => (v === 0 ? '0%' : v < 0.1 ? `${(v * 100).toFixed(1)}%` : `${Math.round(v * 100)}%`)
 
 /** The sources table's column titles. */
 function SourcesHead({ retentionMs }: { retentionMs: number | undefined }) {
   return (
-    <thead className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-      <tr className="h-9 border-b">
-        <th className="px-4 font-normal">Source</th>
-        <th className="font-normal max-md:hidden">Type</th>
-        <th className="font-normal max-md:hidden">Rate · 1h</th>
-        <th className="font-normal">Last line</th>
-        <th className="font-normal max-md:hidden">Lines {fmtWindow(retentionMs ?? 86_400_000)}</th>
-        <th className="font-normal max-md:hidden">Correlation</th>
-        <th className="font-normal">Log errors</th>
-        <th className="w-10 font-normal">
+    <thead className="font-medium font-mono text-[11px] text-muted-foreground">
+      <tr className="h-8 [&>th]:font-medium">
+        <th className="px-4">Source</th>
+        <th className="max-md:hidden">Type</th>
+        <th className="max-md:hidden">Rate · 1h</th>
+        <th>Last line</th>
+        <th className="max-md:hidden">Lines {fmtWindow(retentionMs ?? 86_400_000)}</th>
+        <th className="max-md:hidden">Correlation</th>
+        <th>Log errors</th>
+        <th className="w-10">
           <span className="sr-only">Actions</span>
         </th>
       </tr>
@@ -262,7 +285,7 @@ function SourcesSkeleton({ retentionMs }: { retentionMs: number | undefined }) {
   return (
     <div data-testid="sources-loading">
       <Skeleton loading>
-        <table className="w-full border text-left">
+        <table className={TABLE}>
           <SourcesHead retentionMs={retentionMs} />
           <tbody>
             {SAMPLE_SOURCES.map((s) => (
@@ -373,9 +396,9 @@ export function SourcesPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-8 py-6 max-md:px-4">
-      <header className="flex items-start justify-between max-md:flex-col max-md:gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-semibold text-xl">Sources</h1>
+      <header className="flex items-end justify-between gap-4 max-md:flex-col max-md:items-start max-md:gap-3">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-semibold text-xl leading-6 tracking-tight">Sources</h1>
           <p className="text-muted-foreground text-sm">
             Request events, job attempts and application logs. Select a source to inspect.
           </p>
@@ -386,7 +409,7 @@ export function SourcesPage() {
               <PlusIcon /> New group
             </Button>
           )}
-          <Button variant="outline" nativeButton={false} render={<Link to="/connect" />}>
+          <Button nativeButton={false} render={<Link to="/connect" />}>
             <PlusIcon /> Connect a source
           </Button>
         </div>
@@ -400,7 +423,7 @@ export function SourcesPage() {
         />
         <Stat
           label="Ingest"
-          value={`${fmtRate(total)}`.replace('/s', ' events/s')}
+          value={fmtRate(total).replace('/s', ' e/s')}
           sub={peak ? `peak ${fmtRate(peak.rate)} at ${fmtClock(peak.at)}` : 'across every source, now'}
         />
         <Stat
@@ -415,8 +438,8 @@ export function SourcesPage() {
         />
       </div>
 
-      <div className="flex items-center justify-between gap-3 max-md:flex-wrap">
-        <div className="flex border" role="tablist" aria-label="Filter sources">
+      <div className="flex items-center justify-between gap-2 max-md:flex-wrap">
+        <div className={SEG} role="tablist" aria-label="Filter sources">
           {(
             [
               ['all', `All ${all.length}`],
@@ -431,17 +454,14 @@ export function SourcesPage() {
               role="tab"
               aria-selected={filter === k}
               onClick={() => setFilter(k)}
-              className={cn(
-                'h-7 px-3 text-muted-foreground text-xs outline-none focus-visible:bg-muted',
-                filter === k && 'bg-muted text-foreground',
-              )}
+              className={cn(SEG_ITEM, filter === k && 'bg-surface text-foreground')}
             >
               {label}
             </button>
           ))}
         </div>
         {grouped && (
-          <div className="flex border" role="tablist" aria-label="Group kind">
+          <div className={SEG} role="tablist" aria-label="Group kind">
             {(
               [
                 ['all', 'All'],
@@ -456,10 +476,7 @@ export function SourcesPage() {
                 role="tab"
                 aria-selected={groupFilter === k}
                 onClick={() => setGroupFilter(k)}
-                className={cn(
-                  'h-7 px-3 text-muted-foreground text-xs outline-none focus-visible:bg-muted',
-                  groupFilter === k && 'bg-muted text-foreground',
-                )}
+                className={cn(SEG_ITEM, groupFilter === k && 'bg-surface text-foreground')}
               >
                 {label}
               </button>
@@ -469,19 +486,25 @@ export function SourcesPage() {
         <span className="flex-1" />
         <div className="flex items-center gap-2">
           <div className="relative w-60">
-            <SearchIcon className="absolute top-2 left-2 size-3.5 text-muted-foreground" />
+            <SearchIcon className="absolute top-[7px] left-2 size-3.5 text-muted-foreground" />
             <Input
               ref={filterRef}
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Filter sources"
               aria-label="Filter sources"
-              className="pr-7 pl-7"
+              className="h-7 rounded-[11px] bg-surface pr-8 pl-7 text-xs"
             />
-            <kbd className="absolute top-1.5 right-1.5 border px-1 font-mono text-[10px] text-muted-foreground">/</kbd>
+            <Kbd className="absolute top-[5px] right-1.5 h-[18px] min-w-[18px] rounded-md px-1 font-mono text-[11px]">
+              /
+            </Kbd>
           </div>
           <Select value={grouping} onValueChange={(v) => v && setGrouping(v as typeof grouping)}>
-            <SelectTrigger aria-label="Grouping" className="w-40" title={`Grouping mode: ${modeLabel}`}>
+            <SelectTrigger
+              aria-label="Grouping"
+              className="h-7 w-[150px] rounded-[11px] bg-surface font-medium text-xs hover:bg-hover"
+              title={`Grouping mode: ${modeLabel}`}
+            >
               <SelectValue>
                 {(v: string) => (v === 'stack' ? 'Group by stack' : v === 'host' ? 'Group by host' : 'No grouping')}
               </SelectValue>
@@ -496,6 +519,7 @@ export function SourcesPage() {
             <Button
               variant="outline"
               size="icon-sm"
+              className="size-7"
               aria-label={allCollapsed(stackGroups.map((g) => g.key)) ? 'Expand all groups' : 'Collapse all groups'}
               title={allCollapsed(stackGroups.map((g) => g.key)) ? 'Expand all groups' : 'Collapse all groups'}
               onClick={() => toggleAll(stackGroups.map((g) => g.key))}
@@ -507,7 +531,7 @@ export function SourcesPage() {
       </div>
 
       {(groupFilter !== 'all' || onlyGroup) && hidden.length > 0 && (
-        <div className="flex items-center gap-2 border border-dashed px-3 py-2 font-mono text-[11px] text-muted-foreground">
+        <div className="flex h-8 items-center gap-2 rounded-[11px] bg-hover px-3 font-mono text-[11px] text-muted-foreground">
           <FilterIcon className="size-3.5" />
           <span className="text-foreground">
             {onlyGroup
@@ -534,7 +558,7 @@ export function SourcesPage() {
       )}
 
       {mode === 'off' && !grouped && custom.length > 0 && (
-        <div className="flex items-center gap-2 border border-dashed px-3 py-2 font-mono text-[11px] text-muted-foreground">
+        <div className="flex h-8 items-center gap-2 rounded-[11px] bg-hover px-3 font-mono text-[11px] text-muted-foreground">
           <FolderIcon className="size-3.5 text-brand" />
           <span className="truncate">
             Grouping is off, so sources show as one list. Your {custom.length} custom{' '}
@@ -552,7 +576,7 @@ export function SourcesPage() {
       {sourcesQ.isPending ? (
         <SourcesSkeleton retentionMs={health?.retention_ms} />
       ) : all.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 border border-dashed p-6">
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-line border-dashed p-6">
           <p className="font-medium">Nothing connected yet</p>
           <p className="text-muted-foreground text-xs">Sources appear here as soon as they send a line.</p>
           <Button size="sm" nativeButton={false} render={<Link to="/connect" />}>
@@ -560,7 +584,7 @@ export function SourcesPage() {
           </Button>
         </div>
       ) : (
-        <table className="w-full border text-left">
+        <table className={TABLE}>
           <SourcesHead retentionMs={health?.retention_ms} />
           <tbody>
             {groups.map((g) => {
@@ -568,8 +592,8 @@ export function SourcesPage() {
               return (
                 <Fragment key={g.key}>
                   {g.stack && (
-                    <tr className="border-b bg-muted/30" data-group={g.key}>
-                      <td colSpan={8} className="pr-3 pl-4">
+                    <tr data-group={g.key}>
+                      <td colSpan={8} className="rounded-[10px] bg-canvas pr-3 pl-3.5">
                         <SourceGroupHeader
                           group={g.stack}
                           collapsed={collapsed}
@@ -607,11 +631,11 @@ export function SourcesPage() {
                     </tr>
                   )}
                   {g.host && (
-                    <tr className="h-8 border-b bg-muted/20">
-                      <td colSpan={8} className="px-4">
-                        <span className="flex items-center gap-2 text-xs">
-                          <BoxIcon className="size-3.5 text-muted-foreground" />
-                          <span className="font-medium">{g.host.title}</span>
+                    <tr className="h-[30px]">
+                      <td colSpan={8} className="rounded-[10px] bg-canvas px-4">
+                        <span className="flex items-center gap-2.5 text-xs">
+                          <BoxIcon className="size-3 text-muted-foreground" />
+                          <span className="font-medium font-mono">{g.host.title}</span>
                           <span className="font-mono text-[11px] text-muted-foreground">
                             {g.rows.length} {g.rows.length === 1 ? 'source' : 'sources'} · {g.host.via}
                           </span>
@@ -640,7 +664,7 @@ export function SourcesPage() {
                     />
                   ))}
                   {g.stack && !collapsed && g.stack.kind === 'manual' && g.stack.total === 0 && (
-                    <tr className="border-b">
+                    <tr>
                       <td colSpan={8} className="py-2.5 pr-4 pl-10 text-muted-foreground text-xs">
                         <span className="flex items-center gap-2">
                           <FolderPlusIcon className="size-3.5" />
@@ -651,7 +675,7 @@ export function SourcesPage() {
                     </tr>
                   )}
                   {g.stack && !collapsed && g.stack.sending === 0 && g.stack.kind !== 'ingest' && (
-                    <tr className="border-b">
+                    <tr>
                       <td colSpan={8} className="py-2.5 pr-4 pl-9">
                         <span className="flex items-start gap-2.5">
                           <InfoIcon className="mt-0.5 size-3.5 text-muted-foreground" />
@@ -720,20 +744,17 @@ function peakRate(stats: (StreamStats | undefined)[]): { rate: number; at: numbe
 export function IngestFailureBanner({ source, why }: { source: SourceInfo; why?: Rejection }) {
   const name = source.display_name ?? source.name
   return (
-    <div
-      role="alert"
-      className="flex items-center gap-3 border border-status-err/40 bg-status-err/10 px-4 py-2.5 text-[13px]"
-    >
-      <TriangleAlertIcon className="size-4 shrink-0 text-status-err" />
-      <span className="font-medium">
+    <div role="alert" className="flex h-10 items-center gap-2.5 rounded-[11px] bg-row-error px-3 text-xs">
+      <TriangleAlertIcon className="size-3.5 shrink-0 text-status-err" />
+      <span className="shrink-0 font-semibold">
         {name} {source.last_ts ? `stopped sending ${fmtAgo(source.last_ts)}` : 'is being refused'}
       </span>
-      <span className="truncate font-mono text-muted-foreground text-xs">
+      <span className="min-w-0 truncate font-mono text-muted-foreground text-xs">
         · {why ? rejectionLine(why) : 'it sent lines earlier this hour; check the sender or its token'}
       </span>
       <span className="flex-1" />
       <Button
-        size="sm"
+        size="xs"
         variant="outline"
         nativeButton={false}
         render={<Link to="/sources/$name" params={{ name: source.name }} search={{ tab: 'rejected' }} />}
@@ -765,7 +786,7 @@ function GroupSearch({ group, children }: { group: SourceGroup; children: ReactN
   const navigate = useNavigate()
   const names = group.rows.map((s) => s.name)
   return (
-    <span className="flex shrink-0 items-center gap-1 border-l pl-2">
+    <span className="flex shrink-0 items-center gap-0.5 border-l pl-2">
       <Button
         variant="ghost"
         size="icon-xs"
@@ -800,7 +821,7 @@ function GroupActions({
   const searchGroup = () => navigate({ to: '/search', search: { source: names.join(','), range: '24h' } })
   const n = names.length
   return (
-    <span className="flex shrink-0 items-center gap-1 border-l pl-2">
+    <span className="flex shrink-0 items-center gap-0.5 border-l pl-2">
       <Button
         variant="ghost"
         size="icon-xs"

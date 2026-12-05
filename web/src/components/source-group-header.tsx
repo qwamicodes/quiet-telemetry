@@ -76,7 +76,7 @@ export function SourceGroupHeader({
 }) {
   const allStopped = group.sending === 0 && group.total > 0
   return (
-    <div className={cn('flex w-full min-w-0 items-center gap-2', compact ? 'h-control-sm' : 'h-10')}>
+    <div className={cn('flex w-full min-w-0 items-center', compact ? 'h-control-sm gap-2' : 'h-10 gap-2.5')}>
       <button
         type="button"
         aria-expanded={!collapsed}
@@ -84,15 +84,25 @@ export function SourceGroupHeader({
         onClick={onToggle}
         className={cn(
           'flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/35',
-          compact ? 'px-1 text-small' : 'text-small',
+          compact ? 'px-1 text-small' : 'gap-2.5 text-small',
         )}
       >
         <ChevronRightIcon
-          className={cn('size-3 shrink-0 text-muted-foreground transition-transform', !collapsed && 'rotate-90')}
+          className={cn(
+            'shrink-0 text-muted-foreground transition-transform',
+            compact ? 'size-3' : 'size-3.5',
+            !collapsed && 'rotate-90',
+          )}
         />
-        <GroupIcon kind={group.kind} />
+        {/* soft · sidebar and picker: chevron, name and count only; the stack icon is for the Sources table. */}
+        {!compact && <GroupIcon kind={group.kind} />}
         <span
-          className={cn('truncate text-foreground', compact ? '' : 'font-mono font-semibold text-[13px]')}
+          className={cn(
+            'truncate',
+            compact
+              ? 'font-medium text-ink-2 text-ui'
+              : cn('font-bold text-[13px] text-foreground', group.kind !== 'manual' && 'font-mono'),
+          )}
           title={compact ? group.name : undefined}
         >
           {group.name}
@@ -100,7 +110,7 @@ export function SourceGroupHeader({
         {!compact && (
           <span
             className={cn(
-              'shrink-0 rounded-full px-1.5 font-mono text-[10px] leading-4',
+              'inline-flex h-[18px] shrink-0 items-center rounded-full px-1.5 font-medium font-mono text-[11px]',
               group.kind === 'manual' ? 'bg-brand-tint text-brand' : 'bg-track text-muted-foreground',
             )}
           >
@@ -131,7 +141,7 @@ export function SourceGroupHeader({
       </button>
       {rate !== undefined && (
         <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-          {allStopped ? 'no lines now' : `${fmtRate(rate)} lines/s`}
+          {allStopped ? 'no lines now' : `${fmtRate(rate)} e/s`}
         </span>
       )}
       {actions}

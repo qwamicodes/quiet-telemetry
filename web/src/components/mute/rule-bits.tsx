@@ -1,7 +1,7 @@
 import { GlobeIcon, LockIcon, MousePointer2Icon, PencilLineIcon, TriangleAlertIcon } from 'lucide-react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { LogLine, MutePreview, MuteRule, MuteShape } from '@/gen'
-import { fmtRowTime } from '@/lib/format'
+import { fmtCount, fmtRowTime } from '@/lib/format'
 import { methodOf, pickRoute, rulePattern, SHAPE_LABEL } from '@/lib/mute'
 import { cn } from '@/lib/utils'
 
@@ -13,7 +13,8 @@ export const DELETE_CONFIRM_AT = 1000
 export const OWNERS_ONLY = 'Only owners can edit muted lines'
 export const OWNERS_ONLY_GLOBAL = 'Only owners can add global rules'
 
-export const fmtN = (n: number) => n.toLocaleString('en-US')
+/** Counts as `5K`, `1.3M` (see `fmtCount`). */
+export const fmtN = fmtCount
 
 /** `2h ago`, `yesterday`, `Oct 19`. */
 export function fmtWhen(ms: number | null | undefined, now = Date.now()): string {
@@ -175,7 +176,7 @@ export function Segmented<T extends string>({
 /** A yellow warning box (06.17, 06.20). */
 export function Warn({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (
-    <div role="alert" className="flex gap-2.5 border border-status-warn/40 bg-status-warn/10 px-3 py-2.5">
+    <div role="alert" className="flex gap-2.5 rounded-xl bg-warn-tint px-3 py-2.5">
       <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0 text-status-warn" aria-hidden />
       <div className="flex flex-col gap-0.5">
         <span className="font-medium text-sm">{title}</span>
@@ -263,8 +264,8 @@ export function SourceBars({
       {rows.map(([s, n]) => (
         <li key={s} className="grid grid-cols-[minmax(0,140px)_1fr_auto] items-center gap-3 font-mono text-[11px]">
           <span className="truncate">{s}</span>
-          <span className="h-1.5 bg-muted">
-            <span className="block h-full bg-brand" style={{ width: `${Math.round((n / top) * 100)}%` }} />
+          <span className="h-1.5 overflow-clip rounded-full bg-canvas">
+            <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.round((n / top) * 100)}%` }} />
           </span>
           <span className="flex items-center gap-3 text-muted-foreground tabular-nums">
             {fmtN(n)}

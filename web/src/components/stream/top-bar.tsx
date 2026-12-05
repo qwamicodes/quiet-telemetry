@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { SourceInfo } from '@/gen'
-import { fmtTime } from '@/lib/format'
+import { fmtCount, fmtTime } from '@/lib/format'
 import type { ConnState } from '@/lib/use-stream'
 import { cn } from '@/lib/utils'
 
@@ -52,7 +52,7 @@ export function LiveIndicator({
   const detail =
     state === 'live'
       ? [
-          rate != null && `${fmtRate(rate)} events/s`,
+          rate != null && `${fmtRate(rate)} e/s`,
           matchRate != null && (matchRate === 0 ? '0 match' : `${fmtRate(matchRate)} match/s`),
         ]
           .filter(Boolean)
@@ -61,7 +61,7 @@ export function LiveIndicator({
         ? heldAt
           ? `held at ${fmtTime(heldAt).slice(0, 8)}`
           : buffered
-            ? `buffering ${buffered.toLocaleString()}`
+            ? `buffering ${fmtCount(buffered)}`
             : null
         : state === 'offline'
           ? offlineReason
@@ -79,18 +79,11 @@ export function LiveIndicator({
         state === 'connecting' && 'border-sunken bg-canvas text-foreground dark:border-border dark:bg-sunken',
       )}
     >
-      {state === 'paused' ? (
-        <svg aria-hidden viewBox="0 0 24 24" className="size-2.5 shrink-0 fill-warn">
-          <rect x="14" y="3" width="5" height="18" rx="1" />
-          <rect x="5" y="3" width="5" height="18" rx="1" />
-        </svg>
-      ) : (
-        <StatusDot
-          status={state === 'live' ? 'ok' : state === 'offline' ? 'idle' : 'brand'}
-          halo={state === 'live'}
-          pulse={state === 'connecting'}
-        />
-      )}
+      <StatusDot
+        status={state === 'live' ? 'ok' : state === 'paused' ? 'warn' : state === 'offline' ? 'idle' : 'brand'}
+        halo={state === 'live'}
+        pulse={state === 'connecting'}
+      />
       <span className="font-medium">{label}</span>
       {detail && <span className="text-muted-foreground">· {detail}</span>}
       {state === 'connecting' && (
@@ -135,17 +128,7 @@ export function TopBar({
     // soft · stream header: no rule under the top bar; the title sits on the canvas.
     <header className="flex h-[57px] shrink-0 items-center gap-3 px-6 pt-5 pb-1">
       <SidebarToggle />
-      <SourcePicker
-        source={source}
-        name={name}
-        status={state === 'live' ? 'ok' : state === 'offline' ? 'idle' : 'warn'}
-        onOpenChange={onPickerOpen}
-      />
-      {source && (
-        <span className="flex h-5 items-center rounded-full bg-track px-[7px] font-medium font-mono text-muted-foreground text-small">
-          {source.kind}
-        </span>
-      )}
+      <SourcePicker source={source} name={name} onOpenChange={onPickerOpen} />
       {stitchedBy !== undefined && (
         <span className="text-muted-foreground text-ui">
           · {stitchedBy ? `correlated by ${stitchedBy}` : 'no flow id found'}
@@ -171,7 +154,7 @@ export function TopBar({
         offlineReason={offlineReason}
       />
       <Button
-        variant={state === 'paused' ? 'default' : 'outline'}
+        variant="outline"
         size="sm"
         onClick={onTogglePause}
         disabled={state === 'offline' || state === 'connecting'}

@@ -34,7 +34,7 @@ import { toast } from '@/lib/toast'
 const DAY = 86_400_000
 
 /** `14,280`. */
-const num = (n: number) => n.toLocaleString('en-US')
+const num = fmtCount
 
 /** What waits on local disk: `143 MB · 14,280 events` (hours when the store can't tell). */
 function waitingText(h: HistoryStatus): string {

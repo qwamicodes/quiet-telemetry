@@ -333,3 +333,9 @@ export function retryDelays(j: JobRow): string | null {
   if (!ms.length) return null
   return ms.map((x) => (x >= 1000 ? `${Math.round(x / 100) / 10}s` : `${x}ms`)).join(', then ')
 }
+
+/** The wait the queue scheduled after this attempt (ms), when it logged one; `null` otherwise. */
+export function attemptBackoff(a: Attempt): number | null {
+  const f = (a.line.fields ?? {}) as Fields
+  return num(at(f, 'retry.backoff_ms')) ?? num(f.backoff_ms) ?? num(f.next_retry_in_ms) ?? null
+}

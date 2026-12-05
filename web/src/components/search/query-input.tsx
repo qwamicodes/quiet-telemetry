@@ -19,7 +19,8 @@ export function QueryInput({
   inputRef?: Ref<HTMLInputElement>
 }) {
   return (
-    <div className="flex h-9 min-w-0 flex-1 items-center gap-2 border border-input px-2.5 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand/40 max-md:order-first max-md:basis-full">
+    // soft · search input (05.1): a white field at radius 11; focus rings it in brand.
+    <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[11px] bg-surface px-2.5 focus-within:ring-2 focus-within:ring-brand/35 max-md:order-first max-md:basis-full">
       <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
       {chips.map((c) => {
         const neg = c.startsWith('-')
@@ -28,11 +29,11 @@ export function QueryInput({
           <span
             key={c}
             className={cn(
-              'flex shrink-0 items-center gap-1 border px-1.5 py-0.5 font-mono text-xs',
-              neg ? 'border-status-err/30 bg-status-err/10' : 'border-brand/30 bg-brand/10',
+              'flex h-[22px] shrink-0 items-center gap-0.5 rounded-full pr-1 pl-1.5 font-mono text-small',
+              neg ? 'bg-err-bg' : 'bg-canvas',
             )}
           >
-            <span className={neg ? 'text-status-err' : 'text-brand'}>
+            <span className={neg ? 'text-err-ink' : 'text-syntax-key'}>
               {neg ? '-' : ''}
               {k}
             </span>
@@ -42,7 +43,7 @@ export function QueryInput({
               type="button"
               aria-label={`Remove ${c}`}
               onClick={() => onRemoveChip(c)}
-              className="text-muted-foreground hover:text-foreground"
+              className="pl-1 text-muted-foreground hover:text-foreground"
             >
               <XIcon className="size-3" />
             </button>
@@ -55,7 +56,7 @@ export function QueryInput({
         placeholder={
           chips.length ? '' : 'Search stored events: words, "phrases", flow:… job_id:… level:… or any captured field'
         }
-        className="h-full min-w-24 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-muted-foreground"
+        className="h-full min-w-24 flex-1 bg-transparent font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-muted-foreground"
         value={text}
         onChange={(e) => onText(e.target.value)}
         onKeyDown={(e) => {

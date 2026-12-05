@@ -52,7 +52,7 @@ export function SourceEditSheet({
                 aria-selected={tab === t}
                 onClick={() => onTab(t)}
                 className={cn(
-                  '-mb-px border-transparent border-b-2 px-2.5 py-2 text-muted-foreground text-sm hover:text-foreground',
+                  '-mb-px border-transparent border-b-2 px-2.5 py-2 font-medium text-ink-2 text-[13px] hover:text-foreground',
                   tab === t && 'border-foreground text-foreground',
                 )}
               >
@@ -139,8 +139,10 @@ function DraftTab({
         <fieldset disabled={!owner} className="flex flex-col gap-5">
           {tab === 'general' ? (
             <>
-              <div className="flex flex-col gap-1.5 text-sm">
-                <label htmlFor="edit-display-name">Display name</label>
+              <div className="flex flex-col gap-1.5 text-[13px]">
+                <label htmlFor="edit-display-name" className="font-medium">
+                  Display name
+                </label>
                 <Input
                   id="edit-display-name"
                   autoFocus
@@ -154,9 +156,9 @@ function DraftTab({
                   Shown in the sidebar and in flows. Lines keep their original name ({name}).
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-4 text-sm">
-                <span className="flex flex-col">
-                  <span>Hide from the sidebar</span>
+              <div className="flex items-center justify-between gap-4 text-[13px]">
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-medium">Hide from the sidebar</span>
                   <span className="text-muted-foreground text-xs">
                     Still stored, searchable and listed under Sources.
                   </span>
@@ -170,8 +172,8 @@ function DraftTab({
             </>
           ) : (
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between text-sm">
-                <span>Flow id order</span>
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="font-semibold">Flow id order</span>
                 <span className="flex items-center gap-2 text-muted-foreground text-xs">
                   use default
                   <Switch

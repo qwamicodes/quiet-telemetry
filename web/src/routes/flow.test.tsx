@@ -395,7 +395,7 @@ describe('flow route', () => {
   it('a one-node flow is just the card', async () => {
     renderAt('/flow/req_9')
     expect(await screen.findByText('Only one event observed')).toBeInTheDocument()
-    expect(screen.getByText('200 · 1 event')).toBeInTheDocument()
+    expect(screen.getByText('200 OK · 1 event')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Flow steps' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Line details' })).toBeInTheDocument()
   })

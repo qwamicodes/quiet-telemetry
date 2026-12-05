@@ -120,11 +120,18 @@ export function fmtClock(ts: number, tz = displayZone): string {
   return `${pad(h)}:${pad(m)}`
 }
 
-/** 412000 → `412k`, 1_500_000 → `1.5M`. */
+/**
+ * Counts for humans: 0–999 stay as they are, then `5K`, `9.1K`, `412K`, `1.3M`, `2B`
+ * (one decimal under ten, no trailing `.0`).
+ */
 export function fmtCount(n: number): string {
-  if (n < 1000) return String(n)
-  if (n < 1_000_000) return `${n < 10_000 ? (n / 1000).toFixed(1) : Math.round(n / 1000)}k`
-  return `${(n / 1_000_000).toFixed(1)}M`
+  const a = Math.abs(n)
+  if (a < 1000) return String(n)
+  const [v, u] = a < 1e6 ? [n / 1e3, 'K'] : a < 1e9 ? [n / 1e6, 'M'] : [n / 1e9, 'B']
+  const r = Math.abs(v) < 10 ? Math.round(v * 10) / 10 : Math.round(v)
+  // 999.6K rounds to 1000K: step up a unit instead.
+  if (Math.abs(r) >= 1000 && u !== 'B') return fmtCount(Math.sign(n) * 1000 * (u === 'K' ? 1e3 : 1e6))
+  return `${r}${u}`
 }
 
 /** Bytes for humans: `~4 KB`, `29 MB`. */

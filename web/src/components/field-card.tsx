@@ -257,14 +257,12 @@ function JsonLine({ text }: { text: string }) {
 export function JsonView({ json }: { json: string }) {
   const lines = json.split('\n')
   return (
-    <pre data-testid="json-view" className="rounded-lg bg-code py-3 font-mono text-[11px] leading-[18px]">
+    // soft · code block (04.6): a 12px mono document on the grey well, radius 11, no gutter.
+    <pre data-testid="json-view" className="rounded-lg bg-hover p-3 font-mono text-small leading-[18px]">
       {lines.map((l, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: lines of one document
-        <div key={i} className="flex">
-          <span className="w-9 shrink-0 select-none pr-3 text-right text-faint">{i + 1}</span>
-          <span className="whitespace-pre-wrap break-all pr-3">
-            <JsonLine text={l} />
-          </span>
+        <div key={i} className="whitespace-pre-wrap break-all">
+          <JsonLine text={l} />
         </div>
       ))}
     </pre>
@@ -636,7 +634,7 @@ export function FieldCard({
               <dl className="font-mono text-small">
                 {plainRead(line).map(([k, v]) => (
                   <div key={k} className="flex h-7 items-center gap-3 px-1.5">
-                    <dt className="w-32 shrink-0 text-syntax-key">{k}</dt>
+                    <dt className="w-32 shrink-0 font-sans text-muted-foreground">{k}</dt>
                     <dd className="min-w-0 truncate">{v}</dd>
                   </div>
                 ))}
@@ -661,9 +659,9 @@ export function FieldCard({
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => toggleGroup(groupKey)}
-                    className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_32px] gap-3 rounded-md px-1.5 py-1.5 text-left hover:bg-hover"
+                    className="grid min-h-7 w-full grid-cols-[120px_minmax(0,1fr)_28px] items-center gap-3 rounded-md px-1 py-[5px] text-left text-[13px] leading-[18px] hover:bg-hover"
                   >
-                    <span className="flex items-center gap-1 truncate text-syntax-key">
+                    <span className="flex items-center gap-1 truncate font-sans text-muted-foreground">
                       {isOpen ? <ChevronDownIcon className="size-3" /> : <ChevronRightIcon className="size-3" />}
                       {group}
                     </span>
@@ -672,7 +670,7 @@ export function FieldCard({
                         !isOpen && red ? ` · ${red} redacted` : ''
                       }`}
                     </span>
-                    <span className="text-right text-[11px] text-muted-foreground">obj</span>
+                    <span className="text-right text-[11px] text-muted-foreground opacity-70">obj</span>
                   </button>,
                 )
               }
@@ -689,7 +687,7 @@ export function FieldCard({
                   key={k}
                   data-row={i}
                   className={cn(
-                    'relative grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_32px] gap-3 rounded-md px-1.5 py-1.5 text-left hover:bg-hover',
+                    'relative grid min-h-7 w-full grid-cols-[120px_minmax(0,1fr)_28px] items-center gap-3 rounded-md px-1 py-[5px] text-left text-[13px] leading-[18px] hover:bg-hover',
                     picked === k && 'bg-row-selected hover:bg-row-selected',
                   )}
                 >
@@ -702,7 +700,7 @@ export function FieldCard({
                     onClick={() => setPicked(picked === k ? null : k)}
                     className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-inset"
                   />
-                  <span className={cn('truncate text-syntax-key', groupKey && 'pl-3')}>{label}</span>
+                  <span className={cn('truncate font-sans text-muted-foreground', groupKey && 'pl-3')}>{label}</span>
                   <span className="break-all">
                     {root && <ParsedBadge root={root} />}
                     {truncated ? (
@@ -713,7 +711,7 @@ export function FieldCard({
                       <ValueCopy k={k} v={v} />
                     )}
                   </span>
-                  <span className="text-right text-[11px] text-muted-foreground">{kind(v)}</span>
+                  <span className="text-right text-[11px] text-muted-foreground opacity-70">{kind(v)}</span>
                 </div>,
               )
               // 04.16: the received preview, then the capture marker and what it means.
@@ -724,7 +722,7 @@ export function FieldCard({
                       {typeof v === 'string' ? v : JSON.stringify(v, null, 2)}
                     </pre>
                     <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_32px] gap-3">
-                      <span className="text-syntax-key">body_capture</span>
+                      <span className="font-sans text-muted-foreground">body_capture</span>
                       <span className="text-muted-foreground">truncated</span>
                       <span className="text-right text-[11px] text-muted-foreground">str</span>
                     </div>
@@ -736,8 +734,9 @@ export function FieldCard({
             })
             return (
               <div key={g.name} className="font-mono text-small">
-                <div className="flex justify-between px-1.5 pt-3 pb-1 text-[11px] text-muted-foreground">
-                  <span>{g.name}</span>
+                {/* soft · field group: sans 11/500 heading, count in mono, sitting on the rows below. */}
+                <div className="flex h-[26px] items-end justify-between px-1 pb-1 text-[11px] text-muted-foreground leading-[14px]">
+                  <span className="font-medium font-sans capitalize">{g.name}</span>
                   <span>{g.rows.length}</span>
                 </div>
                 <fieldset aria-label={g.name} className="m-0 min-w-0 border-0 p-0">
@@ -759,13 +758,13 @@ export function FieldCard({
           <pre
             data-testid="raw-view"
             className={cn(
-              'rounded-lg bg-code p-3 font-mono text-small leading-5',
+              'rounded-lg bg-hover p-3 font-mono text-small leading-5',
               wrap ? 'whitespace-pre-wrap break-all' : 'overflow-x-auto whitespace-pre',
             )}
           >
             {line.raw}
           </pre>
-          <dl className="mt-3 font-mono text-ui">
+          <dl className="mt-3 font-mono text-[13px] leading-[18px]">
             {(
               [
                 [
@@ -783,13 +782,18 @@ export function FieldCard({
                 ...line.ids.map((i) => [i.key, i.value]),
               ] as [string, string][]
             ).map(([k, v]) => (
-              <div key={k + v} className="grid grid-cols-[120px_1fr] px-1 py-1.5">
+              // 04.7: brand mono keys, muted values; the parse result reads in ok ink.
+              <div key={k + v} className="grid min-h-7 grid-cols-[120px_1fr] items-start gap-3 px-1 py-[5px]">
                 <dt className="text-syntax-key">{k}</dt>
-                <dd className="break-all">{v}</dd>
+                <dd
+                  className={cn('break-all', k === 'parsed' && line.fields ? 'text-ok-ink' : 'text-muted-foreground')}
+                >
+                  {v}
+                </dd>
               </div>
             ))}
           </dl>
-          <p data-testid="raw-note" className="pt-3 text-[11px] text-muted-foreground leading-relaxed">
+          <p data-testid="raw-note" className="px-1 pt-3 text-muted-foreground text-small leading-[18px]">
             Sanitized received record. Copy uses these same values; removed secrets cannot be revealed.
           </p>
         </TabsContent>

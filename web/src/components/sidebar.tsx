@@ -1,6 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { ChevronsDownUpIcon, KeyboardIcon, PlusIcon, SearchIcon } from 'lucide-react'
+import { KeyboardIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { UpdateCard } from '@/components/changelog/update-card'
 import { Logo } from '@/components/logo'
 import { SIDEBAR_ID, SidebarResizeHandle } from '@/components/sidebar-resize'
 import { SourceGroupHeader } from '@/components/source-group-header'
@@ -10,6 +11,7 @@ import { UserMenu } from '@/components/user-menu'
 import { Marker, UnseenDot } from '@/components/whats-new/marker'
 import { useHealth, useSources } from '@/lib/api'
 import { useConnection } from '@/lib/connection'
+import { useFlowSource } from '@/lib/flow-source'
 import { fmtWindow } from '@/lib/format'
 import { useNoSourcePasses } from '@/lib/lint-api'
 import { useSystem } from '@/lib/settings-api'
@@ -17,6 +19,7 @@ import { useSidebar } from '@/lib/sidebar'
 import { groupSources, sidebarFlag, useCollapsedGroups } from '@/lib/source-groups'
 import { useCustomGroups } from '@/lib/source-groups-api'
 import { useRates } from '@/lib/use-rates'
+import { cn } from '@/lib/utils'
 import { type ChangeKind, setWhatsNewOpen, useWhatsNew } from '@/lib/whats-new'
 
 function NavItem({
@@ -24,6 +27,7 @@ function NavItem({
   badge,
   dot,
   marker,
+  current,
   children,
 }: {
   to: '/' | '/search' | '/sources' | '/settings' | '/guide'
@@ -32,6 +36,8 @@ function NavItem({
   dot?: string
   /** `new` / `updated` from What's new, rolled up (00.4). */
   marker?: ChangeKind | null
+  /** Where you are without being on the route itself: a flow belongs to Stream. */
+  current?: boolean
   children: ReactNode
 }) {
   return (
@@ -39,7 +45,11 @@ function NavItem({
       to={to}
       activeOptions={{ exact: to !== '/settings' && to !== '/guide', includeSearch: false }}
       // soft · sidebar: 34px items at radius 9 with no icons; the current page lifts onto white (500).
-      className="flex h-control items-center gap-2.5 rounded-md px-2.5 text-body text-ink-2 outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring/35 data-[status=active]:bg-surface data-[status=active]:font-medium data-[status=active]:text-foreground"
+      aria-current={current ? 'page' : undefined}
+      className={cn(
+        'flex h-control items-center gap-2.5 rounded-md px-2.5 text-body text-ink-2 outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring/35 data-[status=active]:bg-surface data-[status=active]:font-medium data-[status=active]:text-foreground',
+        current && 'bg-surface font-medium text-foreground hover:bg-surface',
+      )}
     >
       <span className="flex flex-1 items-center gap-2">
         {children}
@@ -71,17 +81,20 @@ export function Sidebar({
     dockerDown: system?.docker.state === 'unavailable',
     rejected: system?.ingest.recent ?? [],
   }
+  const onStream = useRouterState({ select: (s) => s.location.pathname === '/' })
+  // A flow (or a line opened as one) lives under Stream, in the source it came from.
+  const onFlow = useRouterState({ select: (s) => /^\/(flow|line)\//.test(s.location.pathname) })
+  const flowSource = useFlowSource()
+  const here = onFlow ? flowSource : onStream ? activeSource : null
   // Hidden sources stay under Sources and in search, not here (unless open now).
-  const listed = sources?.filter((s) => !s.hidden || s.name === activeSource)
+  const listed = sources?.filter((s) => !s.hidden || s.name === activeSource || s.name === flowSource)
   // Custom groups first, in their order (06.9).
   const custom = useCustomGroups()
   const groups = groupSources(listed ?? [], listed ?? [], undefined, custom)
   // Grouping off: no headers, just the list. A single group (say, only
   // Ingest) keeps its header, like any other (06.7).
   const flat = groups.length === 0
-  const { isCollapsed, toggle, toggleAll, allCollapsed } = useCollapsedGroups()
-  const keys = groups.map((g) => g.key)
-  const onStream = useRouterState({ select: (s) => s.location.pathname === '/' })
+  const { isCollapsed, toggle } = useCollapsedGroups()
   const { hidden } = useSidebar()
   const whatsNew = useWhatsNew()
 
@@ -129,7 +142,7 @@ export function Sidebar({
       </div>
 
       <nav className="mt-4 flex flex-col gap-0.5 px-3">
-        <NavItem to="/" marker={whatsNew.marker('stream')}>
+        <NavItem to="/" marker={whatsNew.marker('stream')} current={onFlow}>
           Stream
         </NavItem>
         <NavItem to="/search" badge={health ? fmtWindow(health.retention_ms) : undefined}>
@@ -152,20 +165,7 @@ export function Sidebar({
 
       <div className="mt-6 flex items-center justify-between px-5 pb-2 text-muted-foreground text-small">
         <span>Sources</span>
-        <span className="flex items-center gap-1">
-          {listed?.length ?? ''}
-          {!flat && (
-            <button
-              type="button"
-              aria-label={allCollapsed(keys) ? 'Expand all groups' : 'Collapse all groups'}
-              title={allCollapsed(keys) ? 'Expand all groups' : 'Collapse all groups'}
-              onClick={() => toggleAll(keys)}
-              className="flex size-5 items-center justify-center rounded-sm hover:bg-sunken hover:text-foreground [&_svg]:size-3"
-            >
-              <ChevronsDownUpIcon />
-            </button>
-          )}
-        </span>
+        <span className="flex items-center gap-1">{listed?.length ?? ''}</span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3">
         {sources?.length === 0 && (
@@ -177,7 +177,7 @@ export function Sidebar({
         {(groups.length ? groups : [{ key: 'all', name: 'Sources', rows: listed ?? [] }]).map((g) => {
           // The open source stays visible even in a collapsed group.
           const collapsed = !flat && isCollapsed(g.key)
-          const rows = collapsed ? g.rows.filter((s) => onStream && s.name === activeSource) : g.rows
+          const rows = collapsed ? g.rows.filter((s) => s.name === here) : g.rows
           return (
             <section key={g.key} aria-label={g.name} className="flex flex-col gap-0.5">
               {!flat && 'kind' in g && (
@@ -187,7 +187,7 @@ export function Sidebar({
                 <SourceItem
                   key={s.name}
                   source={s}
-                  active={onStream && s.name === activeSource}
+                  active={s.name === here}
                   rate={down ? null : (rates[s.name] ?? null)}
                   nested={!flat}
                   group={flat ? undefined : g.name}
@@ -206,6 +206,7 @@ export function Sidebar({
         </Link>
       </div>
 
+      <UpdateCard />
       <div className="relative">
         <UserMenu />
         {onOpenShortcuts && (

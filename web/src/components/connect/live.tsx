@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import type { LogLine, SourceFields, SourceInfo } from '@/gen'
 import type { ConnectKind } from '@/lib/connect'
-import { fmtTime } from '@/lib/format'
+import { fmtCount, fmtTime } from '@/lib/format'
 import { copyInstallCommand } from '@/lib/skill'
 import { useSourceFields, useStreamStats } from '@/lib/stream-api'
 import { useStream } from '@/lib/use-stream'
@@ -152,7 +152,7 @@ export function Live({
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-medium text-sm">{name} is connected</span>
           <span className="truncate font-mono text-[11px] text-muted-foreground">
-            first line {fmtTime(first)} · {count.toLocaleString()} lines in {secs}s
+            first line {fmtTime(first)} · {fmtCount(count)} lines in {secs}s
             {json != null && (json >= 0.5 ? ' · json ✓' : ' · plain text')}
             {levels && (leveled > 0 ? ` · ${LEVEL_SCHEME[fields?.level_scheme ?? 'none']} ✓` : ' · no levels')}
           </span>

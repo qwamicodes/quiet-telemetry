@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Bucket } from '@/gen'
-import { clockOf, fmtClock, fmtTime, fmtWeekday } from '@/lib/format'
+import { clockOf, fmtClock, fmtCount, fmtTime, fmtWeekday } from '@/lib/format'
 import type { Span } from '@/lib/histogram-jump'
 import { isOn, type LevelChip } from '@/lib/levels'
 import type { RulerHistory, RulerWant } from '@/lib/ruler-api'
@@ -63,6 +63,7 @@ export function StreamHistogram({
   levels,
   loading,
   dim,
+  paused,
   lastLine,
   selected,
   onJump,
@@ -80,6 +81,8 @@ export function StreamHistogram({
   levels: LevelChip[]
   loading?: boolean
   dim?: boolean
+  /** Paused (03.2): the lens reads "paused" over the held line's time. */
+  paused?: boolean
   /** The newest line's time: the lens shows it while offline (03.7). */
   lastLine?: number | null
   /** Start (unix ms) of the bucket the table was taken to. */
@@ -527,7 +530,7 @@ export function StreamHistogram({
               </span>
             )
             const label = p
-              ? `${nameOf(s)} · ${p.total.toLocaleString()} lines${p.error ? ` · ${p.error} errors` : ''}${p.warn ? ` · ${p.warn} warnings` : ''}`
+              ? `${nameOf(s)} · ${fmtCount(p.total)} lines${p.error ? ` · ${p.error} errors` : ''}${p.warn ? ` · ${p.warn} warnings` : ''}`
               : nameOf(s)
             if (!onJump || !p?.total || dot)
               return (
@@ -590,7 +593,7 @@ export function StreamHistogram({
                 className="pointer-events-none absolute top-14 w-max -translate-x-1/2 whitespace-nowrap text-center font-medium text-[11px] text-err leading-4"
                 style={{ left: pos(centerOf(r.start)) }}
               >
-                {r.errors.toLocaleString()} {r.errors === 1 ? 'error' : 'errors'}
+                {fmtCount(r.errors)} {r.errors === 1 ? 'error' : 'errors'}
               </span>
             ))}
           {/* The record starts part way in (state 4). */}
@@ -638,10 +641,10 @@ export function StreamHistogram({
               <span
                 className={cn(
                   'font-semibold text-small tabular-nums',
-                  dim && atNow ? 'text-muted-foreground' : 'text-brand',
+                  dim && atNow ? 'text-muted-foreground' : paused && atNow ? 'text-warn-ink' : 'text-brand',
                 )}
               >
-                {dim && atNow ? 'offline' : atNow ? 'now' : n ? fmtClock(lens) : ''}
+                {dim && atNow ? 'offline' : paused && atNow ? 'paused' : atNow ? 'now' : n ? fmtClock(lens) : ''}
               </span>
               <span className="absolute top-7 h-7 w-[3px] rounded-full bg-brand" />
               <span
@@ -650,10 +653,10 @@ export function StreamHistogram({
                   (loading || drag != null || !lensPart) && 'invisible',
                 )}
               >
-                {dim && atNow && lastLine != null
+                {(dim || paused) && atNow && lastLine != null
                   ? fmtTime(lastLine).slice(0, 8)
                   : lensPart?.total
-                    ? `${lensPart.total.toLocaleString()} lines`
+                    ? `${fmtCount(lensPart.total)} lines`
                     : 'quiet'}
               </span>
             </span>

@@ -67,7 +67,7 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
   return (
     <div className="flex flex-col gap-4" data-testid="source-muted-lines">
       {!owner && (
-        <div role="note" className="flex items-start gap-2.5 border border-brand/50 bg-brand/10 px-3 py-2.5">
+        <div role="note" className="flex items-start gap-2.5 rounded-[11px] bg-brand-tint px-3 py-2.5">
           <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-brand" aria-hidden />
           <span className="flex flex-col gap-0.5">
             <span className="font-medium text-sm">{OWNERS_ONLY}</span>
@@ -76,15 +76,17 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
         </div>
       )}
       <div className="flex items-center gap-2">
-        <span className="font-medium">Muted lines</span>
-        <span className="border px-1.5 py-px font-mono text-[11px] text-muted-foreground">{name}</span>
+        <span className="font-semibold text-[13px]">Muted lines</span>
+        <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+          {name}
+        </span>
         <span className="flex-1" />
         {!owner ? (
-          <Button variant="outline" size="sm" disabled>
+          <Button variant="secondary" size="sm" disabled>
             <LockIcon /> Add rule
           </Button>
         ) : own.muted.length > 0 ? (
-          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
             <PlusIcon /> Add rule
           </Button>
         ) : null}
@@ -92,9 +94,9 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
       <p className="-mt-2 text-muted-foreground text-xs">
         Hidden from stream and search. Still stored; Show muted brings them back.
       </p>
-      <div className="flex items-center gap-2 border border-dashed px-3 py-2 text-xs">
+      <div className="flex h-9 items-center gap-2 rounded-[11px] bg-hover px-3 text-xs">
         <GlobeIcon className="size-3.5 text-brand" aria-hidden />
-        <span>Global rules also apply</span>
+        <span className="font-medium">Global rules also apply</span>
         <span className="font-mono text-[11px] text-muted-foreground">
           · {global.length} {global.length === 1 ? 'rule' : 'rules'}, {applying.length} apply here
         </span>
@@ -106,7 +108,7 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
 
       <section aria-label="This source" className="flex flex-col">
         <div className="flex items-center justify-between pb-1 font-mono text-[11px] text-muted-foreground">
-          <span className="uppercase tracking-[0.06em]">This source</span>
+          <span>This source</span>
           <span>
             {own.muted.length} {own.muted.length === 1 ? 'rule' : 'rules'}
             {paused > 0 && ` · ${paused} paused`}
@@ -114,8 +116,8 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
           </span>
         </div>
         {own.muted.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 border border-dashed px-4 py-6 text-center">
-            <span className="flex size-7 items-center justify-center border text-muted-foreground">
+          <div className="flex flex-col items-center gap-2 rounded-2xl bg-hover px-4 py-6 text-center">
+            <span className="flex size-7 items-center justify-center rounded-full bg-surface text-muted-foreground">
               <EyeOffIcon className="size-3.5" aria-hidden />
             </span>
             <span className="font-medium text-sm">No rules on {name} yet</span>
@@ -124,7 +126,7 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
             </span>
             <span className="flex items-center gap-2 pt-1">
               {owner && (
-                <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+                <Button size="sm" onClick={() => setAdding(true)}>
                   <PlusIcon /> Add rule
                 </Button>
               )}
@@ -134,7 +136,7 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
             </span>
           </div>
         ) : (
-          <ul className="flex flex-col divide-y border-y">
+          <ul className="flex flex-col gap-0.5">
             {own.muted.map((r) => (
               <SourceRuleRow key={r.id} rule={r} source={name} owner={owner} hits={hitsHere(r)} />
             ))}
@@ -144,18 +146,18 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
 
       <section aria-label="Global from Settings" className="flex flex-col">
         <div className="flex items-center justify-between pb-1 font-mono text-[11px] text-muted-foreground">
-          <span className="uppercase tracking-[0.06em]">Global · from Settings</span>
+          <span>Global · from Settings</span>
           <span>
             {global.length} {global.length === 1 ? 'rule' : 'rules'} · {est}
             {fmtN(globalHidden)} hidden here
           </span>
         </div>
         {global.length === 0 ? (
-          <p className="border border-dashed px-4 py-3 text-muted-foreground text-xs">
+          <p className="rounded-[11px] bg-hover px-4 py-3 text-muted-foreground text-xs">
             No global rules. Add one in Settings → Muted lines, or pick All sources when you add a rule.
           </p>
         ) : (
-          <ul className="flex flex-col divide-y border-y">
+          <ul className="flex flex-col gap-0.5">
             {global.map((g) => (
               <GlobalRuleRow
                 key={g.id}
@@ -465,7 +467,7 @@ function IncludeInSearch({ name, owner }: { name: string; owner: boolean }) {
       { onError: (e) => toast.error('Could not save', { description: e.message }) },
     )
   return (
-    <div className="flex items-center justify-between gap-4 border-t pt-3">
+    <div className="flex items-center justify-between gap-4 pt-1">
       <div className="flex flex-col gap-0.5">
         <span className="text-sm">Include muted lines in search</span>
         <span className="text-muted-foreground text-xs">

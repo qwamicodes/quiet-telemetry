@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.1.5 (2026-12-05)
+
+Flows, search and sources move to the soft look, quiet keeps its changelog in the app, and a sidebar card says when an update is out.
+
+- **Changelog in the app.** Settings → About → Changelog opens a wide sheet with every release: a rail of versions (yours marked "you're on this", newer ones "newer", unopened ones dotted) and one release read top to bottom, with a picture, changes to your logs, then New, Improved and Fixed. "Open in guide →" lands on the Guide tab. What's new → Full changelog opens it too.
+- **Update card.** When Check for updates finds a newer release, a card above your account shows its picture, title, What's new → and Copy command for the host. It stays until you update or dismiss it.
+- **Flows in the soft look.** The flow timeline, timing, field card (Fields, JSON, Raw, Diagram), not-found and single-event screens follow the soft design. A flow page marks Stream and the flow's source in the sidebar.
+- **Draggable diagram.** Diagram cards drag to a new place and Reset layout puts them back; the settings popover matches the design.
+- **Search and export in the soft look.** The query field and chips, source and order selects, the histogram, result groups, the time range (with the tick ruler for stored history) and the export dialog.
+- **Sources in the soft look.** The list, groups, stat cards, filters and the ingest failure banner; a source's overview, Rejected tab, settings, logging setup, edit sheet and muted lines. Source volume shows as tick rulers, and a click anywhere on a row opens its overview.
+- **Stream and sign-in.** Sign-in and connect show a faded log stream behind them; only warn and error rows carry a level pill, debug and trace rows are dimmed. Counts read 5K, 1.3M.
+- **Sample traffic.** The local sample sources send random traffic across about 45 flows and 9 job queues, with process lines and incidents that change the mix every few minutes.
+- **Fixes.** Diagram → Top → down works again (the popover's clicks reached the canvas); the flow export dialog no longer overflows in dark mode.
+
 ## 0.1.4 (2026-12-04)
 
 The first screens in quiet's new soft look, rows that tell the request's story when opened, and a time ruler that reaches back across days.
