@@ -68,6 +68,7 @@ export function GuidePage() {
               <Button
                 type="button"
                 variant="outline"
+                className="h-8 text-xs"
                 onClick={() => navigate({ to: '/guide', search: { tab: 'verify', source: search.source } })}
               >
                 <GaugeIcon /> Verify my logs
@@ -106,173 +107,189 @@ function StepCard({
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-4 border bg-card p-4" aria-label={title}>
-      <h3 className="flex items-center gap-3 font-semibold text-[15px]">
-        <span className="flex size-5 items-center justify-center border font-mono text-[11px]">{n}</span>
+    // soft · 11.1: a white card at radius 16; the number sits in a round track chip.
+    <section className="flex min-w-0 flex-col gap-3 overflow-clip rounded-2xl bg-card p-4" aria-label={title}>
+      <h3 className="flex items-center gap-2.5 font-semibold text-[14px] leading-5">
+        <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-track font-mono font-semibold text-[11px]">
+          {n}
+        </span>
         {title}
       </h3>
-      <div className="min-h-[88px]">{children}</div>
-      <p className="flex-1 text-[13px] text-muted-foreground leading-relaxed">{body}</p>
-      <div className="text-brand text-sm">{link}</div>
+      <div className="flex h-24 shrink-0 flex-col justify-center gap-2">{children}</div>
+      <p className="text-muted-foreground text-xs leading-[18px]">{body}</p>
+      <span className="flex-1" />
+      <div className="font-medium text-brand text-xs">{link}</div>
     </section>
   )
 }
 
-const linkCls = 'inline-flex items-center gap-1.5 hover:underline'
+const linkCls = 'inline-flex items-center gap-1 hover:underline [&_svg]:size-3'
 
 function Overview() {
   return (
     <div className="flex flex-col gap-6">
-      <Caps>How quiet works</Caps>
-      <div className="grid grid-cols-4 gap-3">
-        <StepCard
-          n={1}
-          title="Connect a source"
-          body="Mount docker.sock read-only, or point Vector, Fluent Bit, OTLP or a pipe at quiet. No agent on v0.1."
-          link={
-            <Link to="/connect" className={linkCls}>
-              Connect a source <ArrowRightIcon className="size-3.5" />
-            </Link>
-          }
-        >
-          <div className="flex gap-2 font-mono text-xs">
-            {['D', 'V', 'F', 'O', 'S'].map((k, i) => (
-              <span
-                key={k}
-                className={cn('flex size-7 items-center justify-center border', i === 0 && 'border-brand text-brand')}
-              >
-                {k}
-              </span>
-            ))}
-          </div>
-          <p className="pt-3 font-mono text-[11px] text-muted-foreground">docker.sock first; 4 more kinds</p>
-        </StepCard>
-        <StepCard
-          n={2}
-          title="Watch the stream"
-          body="Every JSON line, live, newest at the bottom. Filter by level or any key:value; space pauses."
-          link={
-            <Link to="/" className={linkCls}>
-              Open the stream <ArrowRightIcon className="size-3.5" />
-            </Link>
-          }
-        >
-          <div className="flex flex-col border font-mono text-[11px]">
-            {[
-              ['07:33', 'error', 'POST /charge', '402'],
-              ['07:34', 'info', 'POST /orders', '201'],
-              ['07:35', 'error', 'GET /reports', '500'],
-            ].map(([t, l, f, s]) => (
-              <div key={t} className={cn('flex gap-2 px-2 py-1', l === 'error' && 'bg-destructive/10')}>
-                <span className="text-muted-foreground">{t}</span>
+      <div className="flex flex-col gap-3">
+        <Caps>How quiet works</Caps>
+        <div className="grid grid-cols-4 gap-3">
+          <StepCard
+            n={1}
+            title="Connect a source"
+            body="Mount docker.sock read-only, or point Vector, Fluent Bit, OTLP or a pipe at quiet. No agent on v0.1."
+            link={
+              <Link to="/connect" className={linkCls}>
+                Connect a source <ArrowRightIcon className="size-3.5" />
+              </Link>
+            }
+          >
+            <div className="flex gap-1.5 font-mono font-semibold text-[11px]">
+              {['D', 'V', 'F', 'O', 'S'].map((k, i) => (
                 <span
+                  key={k}
                   className={cn(
-                    'w-9 text-center',
-                    l === 'warn' && 'bg-level-warn-muted text-level-warn',
-                    l === 'info' && 'bg-level-info-muted text-level-info',
-                    l === 'error' && 'bg-level-error-muted text-level-error',
+                    'flex size-[26px] items-center justify-center rounded-lg',
+                    i === 0 ? 'bg-brand-tint' : 'bg-track',
                   )}
                 >
-                  {l}
+                  {k}
                 </span>
-                <span className="flex-1">{f}</span>
-                <span className={cn(l === 'error' && 'text-destructive')}>{s}</span>
-              </div>
-            ))}
-          </div>
-        </StepCard>
-        <StepCard
-          n={3}
-          title="Open a line as a flow"
-          body="Lines that share request_id or job_id join one flow: the request, the job it enqueued, every retry."
-          link={
-            <Link to="/guide" search={{ tab: 'ids' }} className={linkCls}>
-              Open a sample flow <ArrowRightIcon className="size-3.5" />
-            </Link>
-          }
-        >
-          <div className="flex flex-col gap-1 font-mono text-[11px]">
-            <span className="flex items-center gap-1.5 border px-2 py-1">
-              <StatusDot status="ok" /> POST /payouts
-            </span>
-            <span className="border-brand border-l pl-2 text-brand">request_id</span>
-            <span className="flex gap-1.5">
-              <span className="flex items-center gap-1.5 border border-level-warn/60 px-2 py-1">
-                <StatusDot status="warn" /> payout-88-1300
+              ))}
+            </div>
+            <p className="font-mono text-[11px] text-muted-foreground leading-[14px]">
+              docker.sock first; 4 more kinds
+            </p>
+          </StepCard>
+          <StepCard
+            n={2}
+            title="Watch the stream"
+            body="Every JSON line, live, newest at the bottom. Filter by level or any key:value; space pauses."
+            link={
+              <Link to="/" className={linkCls}>
+                Open the stream <ArrowRightIcon className="size-3.5" />
+              </Link>
+            }
+          >
+            <div className="flex flex-col overflow-clip rounded-[11px] bg-hover font-mono text-[11px] leading-[14px]">
+              {[
+                ['07:33', 'error', 'POST /charge', '402'],
+                ['07:34', 'info', 'POST /orders', '201'],
+                ['07:35', 'error', 'GET /reports', '500'],
+              ].map(([t, l, f, s]) => (
+                <div
+                  key={t}
+                  className={cn('flex h-[22px] items-center gap-2 rounded-md px-1.5', t === '07:35' && 'bg-row-error')}
+                >
+                  <span className="text-muted-foreground">{t}</span>
+                  <span
+                    className={cn(
+                      'flex h-5 items-center gap-[5px] rounded-full px-1.5 font-medium leading-3',
+                      l === 'info' ? 'bg-level-info-muted text-level-info' : 'bg-level-error-muted text-level-error',
+                    )}
+                  >
+                    <span className={cn('size-1.5 rounded-full', l === 'info' ? 'bg-brand' : 'bg-status-err')} />
+                    {l}
+                  </span>
+                  <span className="flex-1 truncate">{f}</span>
+                  <span className={l === 'error' ? 'text-level-error' : 'text-muted-foreground'}>{s}</span>
+                </div>
+              ))}
+            </div>
+          </StepCard>
+          <StepCard
+            n={3}
+            title="Open a line as a flow"
+            body="Lines that share request_id or job_id join one flow: the request, the job it enqueued, every retry."
+            link={
+              <Link to="/guide" search={{ tab: 'ids' }} className={linkCls}>
+                Open a sample flow <ArrowRightIcon className="size-3.5" />
+              </Link>
+            }
+          >
+            <div className="flex flex-col gap-1 font-medium font-mono text-[11px] leading-[14px]">
+              <span className="flex h-6 items-center gap-1.5 self-stretch rounded-full bg-background px-2">
+                <StatusDot status="ok" /> POST /payouts
               </span>
-              <span className="flex items-center gap-1.5 border border-destructive/60 px-2 py-1">
-                <StatusDot status="err" /> try 2
+              <span className="flex items-center gap-1.5 pl-3 font-normal text-[10px] text-brand leading-3">
+                <span className="h-3 w-px bg-brand" />
+                request_id
               </span>
-            </span>
-          </div>
-        </StepCard>
-        <StepCard
-          n={4}
-          title="Read the field card"
-          body="Open a record: request, response, context and typed errors. JSON and Raw show sanitized data; redacted values cannot be revealed."
-          link={
-            <Link to="/guide" search={{ tab: 'line' }} className={linkCls}>
-              How fields are read <ArrowRightIcon className="size-3.5" />
-            </Link>
-          }
-        >
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 font-mono text-[11px]">
-            {[
-              ['status_code', '500'],
-              ['duration_ms', '3412'],
-              ['error.code', 'REPORT_BUILD_FAILED'],
-            ].map(([k, v]) => (
-              <div key={k} className="col-span-2 grid grid-cols-subgrid border-b py-1">
-                <dt className="text-brand">{k}</dt>
-                <dd className={cn(k === 'status_code' || k === 'duration_ms' ? 'text-level-warn' : 'text-destructive')}>
-                  {v}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </StepCard>
+              <span className="flex gap-1.5">
+                <span className="flex h-6 items-center gap-1.5 rounded-full bg-[#FDF6E4] px-2 dark:bg-warn-tint">
+                  <StatusDot status="warn" /> payout-88-1300
+                </span>
+                <span className="flex h-6 items-center gap-1.5 rounded-full bg-row-error px-2">
+                  <StatusDot status="err" /> try 2
+                </span>
+              </span>
+            </div>
+          </StepCard>
+          <StepCard
+            n={4}
+            title="Read the field card"
+            body="Open a record: request, response, context and typed errors. JSON and Raw show sanitized data; redacted values cannot be revealed."
+            link={
+              <Link to="/guide" search={{ tab: 'line' }} className={linkCls}>
+                How fields are read <ArrowRightIcon className="size-3.5" />
+              </Link>
+            }
+          >
+            <dl className="flex flex-col font-mono text-[11px] leading-[14px]">
+              {[
+                ['status_code', '500'],
+                ['duration_ms', '3412'],
+                ['error.code', 'REPORT_BUILD_FAILED'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex h-[22px] items-center gap-2">
+                  <dt className="w-[84px] shrink-0 text-syntax-key">{k}</dt>
+                  <dd className={k === 'error.code' ? 'text-level-error' : 'text-syntax-number'}>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </StepCard>
+        </div>
       </div>
 
       <SkillCallout />
 
-      <Caps>Quick links</Caps>
-      <div className="grid grid-cols-3 gap-3">
-        <QuickLink
-          icon={<BotIcon />}
-          title="Set up logging"
-          sub={`install the skill, run ${PHASES.length} phases`}
-          to={{ to: '/guide', search: { tab: 'setup' } }}
-        />
-        <QuickLink
-          icon={<ListIcon />}
-          title="The line"
-          sub="every field, level and sample_reason"
-          to={{ to: '/guide', search: { tab: 'line' } }}
-        />
-        <QuickLink
-          icon={<HashIcon />}
-          title="Ids & flows"
-          sub="request → job → retries, x-request-id"
-          to={{ to: '/guide', search: { tab: 'ids' } }}
-        />
-        <QuickLink
-          icon={<GaugeIcon />}
-          title="Verify my logs"
-          sub="script in your repo, checks in quiet"
-          to={{ to: '/guide', search: { tab: 'verify' } }}
-        />
-        <QuickLink
-          icon={<PlugIcon />}
-          title="Connect a source"
-          sub="Docker, Vector, Fluent Bit, OTLP, stdin"
-          to={{ to: '/connect' }}
-        />
-        <QuickLink
-          icon={<KeyboardIcon />}
-          title="Keyboard shortcuts"
-          sub="press ? anywhere"
-          onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }))}
-        />
+      <div className="flex flex-col gap-3">
+        <Caps>Quick links</Caps>
+        <div className="grid grid-cols-3 gap-3">
+          <QuickLink
+            icon={<BotIcon />}
+            title="Set up logging"
+            sub={`install the skill, run ${PHASES.length} phases`}
+            to={{ to: '/guide', search: { tab: 'setup' } }}
+          />
+          <QuickLink
+            icon={<ListIcon />}
+            title="The line"
+            sub="every field, level and sample_reason"
+            to={{ to: '/guide', search: { tab: 'line' } }}
+          />
+          <QuickLink
+            icon={<HashIcon />}
+            title="Ids & flows"
+            sub="request → job → retries, x-request-id"
+            to={{ to: '/guide', search: { tab: 'ids' } }}
+          />
+          <QuickLink
+            icon={<GaugeIcon />}
+            title="Verify my logs"
+            sub="script in your repo, checks in quiet"
+            to={{ to: '/guide', search: { tab: 'verify' } }}
+          />
+          <QuickLink
+            icon={<PlugIcon />}
+            title="Connect a source"
+            sub="Docker, Vector, Fluent Bit, OTLP, stdin"
+            to={{ to: '/connect' }}
+          />
+          <QuickLink
+            icon={<KeyboardIcon />}
+            title="Keyboard shortcuts"
+            sub="press ? anywhere"
+            onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }))}
+          />
+        </div>
       </div>
     </div>
   )
@@ -292,14 +309,12 @@ function SkillCallout() {
   return (
     <section
       aria-label="Set up logging with the skill"
-      className="flex flex-col gap-6 border border-brand/45 bg-row-selected px-6 py-5 xl:flex-row xl:gap-8"
+      className="flex flex-col gap-6 rounded-2xl bg-row-selected px-6 py-5 xl:flex-row xl:gap-8"
     >
       <div className="flex shrink-0 flex-col gap-2.5 xl:w-[470px]">
-        <h2 className="flex items-center gap-2 font-semibold text-base tracking-[-0.01em]">
+        <h2 className="flex items-center gap-2 font-semibold text-base leading-5 tracking-[-0.01em]">
           <BotIcon className="size-4 text-brand" /> Set up logging with the skill
-          <Tag tone="brand" className="font-medium">
-            {PHASES.length} phases
-          </Tag>
+          <Tag tone="brand">{PHASES.length} phases</Tag>
         </h2>
         <p className="text-[13px] text-muted-foreground leading-5">
           Install the quiet-logging skill, then ask your coding agent to run it. It adds the logging one reviewed phase
@@ -310,7 +325,7 @@ function SkillCallout() {
         <div className="mt-1 flex gap-2">
           <CopyInstallButton />
           <Link to="/guide" search={{ tab: 'setup' }}>
-            <Button type="button" variant="outline">
+            <Button type="button" variant="outline" className="h-8 text-xs">
               See the phases <ArrowRightIcon />
             </Button>
           </Link>
@@ -319,7 +334,7 @@ function SkillCallout() {
           {ready.join(' · ')} ready{next.length > 0 && ` · ${next.join(' · ')} next`}
         </span>
       </div>
-      <div className="flex min-w-0 flex-1 gap-5 overflow-x-auto border bg-code px-4 py-3.5 font-mono text-[11px] leading-3.5">
+      <div className="flex min-w-0 flex-1 gap-5 overflow-x-auto rounded-[11px] bg-hover px-4 py-3.5 font-mono text-[11px] leading-3.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <Caps className="font-medium">Before</Caps>
           {BEFORE.map(([t, m]) => (
@@ -327,16 +342,16 @@ function SkillCallout() {
               <span className="text-muted-foreground">{t}</span> {m}
             </span>
           ))}
-          <span className="text-level-warn">4 lines, no ids, no timing</span>
+          <span className="text-warn-ink">4 lines, no ids, no timing</span>
         </div>
-        <span className="w-px shrink-0 self-stretch bg-border" aria-hidden />
+        <span className="w-px shrink-0 self-stretch bg-line" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 whitespace-pre">
           <Caps className="font-medium">After</Caps>
           <span>{'{ "flow": "create_order",'}</span>
-          <span className="text-syntax-string">{'  "request_id": "req_8f2a8c",'}</span>
-          <span className="text-syntax-number">{'  "status_code":201,"duration_ms":142,'}</span>
+          <span>{'  "request_id": "req_8f2a8c",'}</span>
+          <span className="text-warn-ink">{'  "status_code":201,"duration_ms":142,'}</span>
           <span>{'  "sample_reason": "sampled" }'}</span>
-          <span className="whitespace-normal text-status-ok">1 line per request → a flow with timing</span>
+          <span className="whitespace-normal text-ok-ink">1 line per request → a flow with timing</span>
         </div>
       </div>
     </section>
@@ -366,7 +381,7 @@ function QuickLink({
       <ChevronRightIcon className="size-3.5 text-muted-foreground" />
     </>
   )
-  const cls = 'flex h-14 items-center gap-3 border bg-card px-3.5 hover:bg-accent'
+  const cls = 'flex h-14 min-w-0 items-center gap-3 rounded-2xl bg-card px-3.5 hover:bg-hover'
   if (onClick)
     return (
       <button type="button" className={cls} onClick={onClick}>

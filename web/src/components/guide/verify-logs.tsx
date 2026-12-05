@@ -54,7 +54,7 @@ const OUTPUT: [boolean, string][] = [
 function Stage({ n, title }: { n: 1 | 2; title: string }) {
   return (
     <h3 className="flex items-center gap-2.5 font-semibold text-sm leading-[18px]">
-      <span className="flex h-[18px] items-center border px-1.5 font-mono font-normal text-[11px] text-muted-foreground leading-3">
+      <span className="flex h-[18px] items-center rounded-full bg-track px-1.5 font-mono font-normal text-[11px] text-muted-foreground leading-3">
         {n} · {n === 1 ? 'before' : 'after'} rollout
       </span>
       {title}
@@ -65,27 +65,33 @@ function Stage({ n, title }: { n: 1 | 2; title: string }) {
 function BeforeRollout() {
   const verification = PHASES.findIndex((p) => p.id === 'verification')
   return (
-    <section aria-label="Before rollout" className="flex flex-col border bg-card">
-      <div className="flex items-center justify-between gap-4 border-b px-4 py-3.5">
+    // soft · 11.5: white cards at radius 16, no inner rules.
+    <section aria-label="Before rollout" className="flex flex-col rounded-2xl bg-card">
+      <div className="flex items-center justify-between gap-4 px-4 pt-4 pb-1">
         <Stage n={1} title="Run the verification script in your repo" />
         <span className="font-mono text-[11px] text-muted-foreground leading-3.5">
           phase {verification} · the agent sets it up
         </span>
       </div>
       <div className="flex flex-col xl:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col gap-3 border-b p-4 xl:border-r xl:border-b-0">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
           <p className="text-[13px] text-muted-foreground leading-5">
             It starts your app, sends every probe twice (the second time with fake secrets in headers, query and body)
             and reads stdout and stderr.
           </p>
           <div className="flex flex-col gap-1.5">
-            <Command className="h-7">bun verify-logging.ts logging-probes.json</Command>
-            <Command className="h-7">python verify_logging.py logging-probes.json</Command>
+            <Command className="self-stretch" copy="bun verify-logging.ts logging-probes.json">
+              bun verify-logging.ts logging-probes.json
+            </Command>
+            <Command className="self-stretch" copy="python verify_logging.py logging-probes.json">
+              python verify_logging.py logging-probes.json
+            </Command>
           </div>
-          <pre className="overflow-x-auto border bg-code px-3.5 py-3 font-mono text-[11px] leading-[19px]">
+          <pre className="overflow-x-auto rounded-[11px] bg-hover px-3.5 py-3 font-mono text-[11px] leading-[19px]">
+            <span className="mb-1.5 block font-sans text-muted-foreground text-xs">Output</span>
             {OUTPUT.map(([ok, text]) => (
               <span key={text}>
-                <span className={ok ? 'text-status-ok' : 'text-status-err'}>{ok ? 'ok  ' : 'FAIL'}</span> {text}
+                <span className={ok ? 'text-ok-ink' : 'text-err-ink'}>{ok ? 'ok  ' : 'FAIL'}</span> {text}
                 {'\n'}
               </span>
             ))}
@@ -93,16 +99,14 @@ function BeforeRollout() {
             <span className="text-muted-foreground">"GET /orders?token=quietcanary7c1e HTTP/1.1" 200</span>
             {'\n'}
             <span className="text-muted-foreground">16 requests sent, 16 lines read, </span>
-            <span className="text-status-err">1 problem(s)</span>
+            <span className="text-err-ink">1 problem(s)</span>
           </pre>
         </div>
-        <div className="flex shrink-0 flex-col xl:w-[400px]">
-          <p className="border-b px-4 py-3 font-mono text-[11px] text-muted-foreground uppercase leading-3.5 tracking-[0.06em]">
-            If it fails → run this phase again
-          </p>
+        <div className="flex shrink-0 flex-col p-4 xl:w-[400px] xl:pl-2">
+          <p className="pb-2 text-muted-foreground text-xs leading-4">If it fails → run this phase again</p>
           <ul>
             {PROBES.map(([what, phase]) => (
-              <li key={phase} className="flex gap-3 border-b px-4 py-[9px] last:border-b-0">
+              <li key={phase} className="flex gap-3 py-[9px]">
                 <span className="flex-1 text-[13px] leading-[18px]">
                   {what}
                   {phase === 'redaction' && (
@@ -151,9 +155,9 @@ function CheckRow({ c, next, sampled }: { c: LintCheck; next: string | null; sam
     <li
       aria-label={info?.title ?? c.title}
       className={cn(
-        'flex min-h-[42px] items-center gap-3 border-b px-4 py-2 last:border-b-0',
+        'flex min-h-[38px] items-center gap-3 rounded-[10px] px-2.5 py-1.5',
         result === 'fail' && 'bg-row-error',
-        (result === 'review' || result === 'warn') && 'bg-status-warn/5',
+        result === 'next' && 'bg-row-selected',
       )}
     >
       <span
@@ -171,8 +175,11 @@ function CheckRow({ c, next, sampled }: { c: LintCheck; next: string | null; sam
           </span>
         ) : (
           <>
-            <span className="relative h-1 w-16 shrink-0 bg-border" aria-hidden>
-              <span className={cn('absolute inset-y-0 left-0', bar)} style={{ width: `${c.share * 100}%` }} />
+            <span className="relative h-1 w-16 shrink-0 overflow-hidden rounded-full bg-track" aria-hidden>
+              <span
+                className={cn('absolute inset-y-0 left-0 rounded-full', bar)}
+                style={{ width: `${c.share * 100}%` }}
+              />
             </span>
             <span className={cn(c.share === 0 ? 'text-muted-foreground' : 'text-foreground')}>{pct(c.share)}</span>
           </>
@@ -217,7 +224,7 @@ function SourceSelect({ current, sampled }: { current: string; sampled?: number 
   const { visible } = useGuideSource('verify', current)
   const navigate = useNavigate()
   return (
-    <label className="relative flex h-7 items-center gap-2 border pr-7 pl-2.5">
+    <label className="relative flex h-7 items-center gap-2 rounded-full bg-hover pr-7 pl-3">
       <span className="font-mono text-[11px] text-muted-foreground">source</span>
       <select
         aria-label="Source to check"
@@ -246,13 +253,13 @@ function AfterRollout({ source }: { source?: string }) {
 
   if (loaded && visible.length === 0)
     return (
-      <section aria-label="After rollout" className="flex flex-col items-start gap-3 border border-dashed p-6">
+      <section aria-label="After rollout" className="flex flex-col items-start gap-3 rounded-2xl bg-card p-4">
         <Stage n={2} title="quiet checks the lines it receives" />
         <span className="text-muted-foreground text-sm">
           Connect a source, send a few requests, then check its lines.
         </span>
         <Link to="/connect">
-          <Button type="button">
+          <Button type="button" size="sm">
             <PlugIcon /> Connect a source
           </Button>
         </Link>
@@ -261,8 +268,8 @@ function AfterRollout({ source }: { source?: string }) {
 
   const next = r ? (phaseProgress(r.phases_seen).next?.id ?? null) : null
   return (
-    <section aria-label="After rollout" className="flex flex-col border bg-card">
-      <div className="flex items-center justify-between gap-4 border-b px-4 py-3.5">
+    <section aria-label="After rollout" className="flex flex-col rounded-2xl bg-card px-2 pb-2">
+      <div className="flex items-center justify-between gap-4 px-2 pt-3.5 pb-2">
         <Stage n={2} title="quiet checks the lines it receives" />
         {current && <SourceSelect current={current} sampled={r?.sampled} />}
       </div>
@@ -279,7 +286,7 @@ function AfterRollout({ source }: { source?: string }) {
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <div className="flex h-[30px] min-w-[860px] items-center gap-3 border-b px-4 font-mono text-[11px] text-muted-foreground uppercase leading-3.5 tracking-[0.06em]">
+          <div className="flex h-7 min-w-[860px] items-center gap-3 px-2.5 text-muted-foreground text-xs">
             <span className="w-[230px] shrink-0">Check</span>
             <span className="w-[120px] shrink-0">Phase</span>
             <span className="w-[130px] shrink-0">In this sample</span>
@@ -293,7 +300,7 @@ function AfterRollout({ source }: { source?: string }) {
           </ul>
         </div>
       )}
-      <p className="border-t px-4 py-3 text-muted-foreground text-xs leading-[18px]">
+      <p className="mt-1 rounded-[11px] bg-hover px-3 py-2.5 text-muted-foreground text-xs leading-[18px]">
         quiet only sees lines that were written. It can't prove a request never lost its line, or that a secret never
         left the app: the script in your repo covers that.
       </p>

@@ -31,7 +31,8 @@ function GuideTabMarker({ tab }: { tab: GuideTab }) {
 /** The Guide's line tabs; the upgrade screen (00.3) shows them with Verify active. */
 export function GuideTabs({ active, search = {} }: { active: GuideTab; search?: GuideSearch }) {
   return (
-    <nav aria-label="Guide sections" className="flex items-end gap-1 border-b">
+    // soft · 11.x: 14px labels, 24 apart; the active one gets a 3px rounded ink bar.
+    <nav aria-label="Guide sections" className="flex items-end gap-6">
       {GUIDE_TABS.map((t) => (
         <Link
           key={t.id}
@@ -39,8 +40,9 @@ export function GuideTabs({ active, search = {} }: { active: GuideTab; search?: 
           search={{ ...search, tab: t.id === 'overview' ? undefined : t.id }}
           aria-current={t.id === active ? 'page' : undefined}
           className={cn(
-            '-mb-px flex h-8 items-center gap-1.5 border-transparent border-b-2 px-2.5 font-medium text-muted-foreground text-xs hover:text-foreground',
-            t.id === active && 'border-foreground text-foreground',
+            'relative flex items-center gap-1.5 pb-[11px] text-[14px] text-muted-foreground leading-[18px] hover:text-foreground',
+            'after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-full',
+            t.id === active && 'font-medium text-foreground after:bg-foreground',
           )}
         >
           {t.label}
