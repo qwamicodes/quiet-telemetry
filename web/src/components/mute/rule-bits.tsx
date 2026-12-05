@@ -33,7 +33,7 @@ export const fmtDay = (ms: number | null | undefined) =>
 
 export function ShapeChip({ shape }: { shape: MuteShape }) {
   return (
-    <span className="shrink-0 rounded-xs bg-canvas px-1.5 py-px font-mono text-[11px] text-foreground/80 dark:bg-sunken">
+    <span className="inline-flex h-[18px] shrink-0 items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-foreground">
       {SHAPE_LABEL[shape]}
     </span>
   )
@@ -41,7 +41,7 @@ export function ShapeChip({ shape }: { shape: MuteShape }) {
 
 export function GlobalTag() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-tint px-1.5 py-px font-mono text-[11px] text-brand">
+    <span className="inline-flex h-[18px] shrink-0 items-center gap-1 rounded-full bg-brand-tint px-1.5 font-medium font-mono text-[11px] text-brand">
       <GlobeIcon className="size-3" aria-hidden />
       global
     </span>
@@ -53,10 +53,8 @@ export function Pattern({ rule, className }: { rule: MuteRule; className?: strin
   const p = rulePattern(rule)
   return (
     <span className={cn('min-w-0 truncate font-mono text-[13px]', className)} title={`${p.prefix}${p.value}`}>
-      <span className="text-brand">{p.prefix}</span>
-      <span className={rule.shape === 'route' || rule.shape === 'method_route' ? 'text-brand/90' : undefined}>
-        {p.value}
-      </span>
+      <span className="text-syntax-key">{p.prefix}</span>
+      <span className="text-foreground">{p.value}</span>
     </span>
   )
 }

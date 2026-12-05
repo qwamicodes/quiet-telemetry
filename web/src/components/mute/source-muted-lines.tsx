@@ -117,7 +117,7 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
         </div>
         {own.muted.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-2xl bg-hover px-4 py-6 text-center">
-            <span className="flex size-7 items-center justify-center rounded-full bg-surface text-muted-foreground">
+            <span className="flex size-7 items-center justify-center text-muted-foreground">
               <EyeOffIcon className="size-3.5" aria-hidden />
             </span>
             <span className="font-medium text-sm">No rules on {name} yet</span>
@@ -126,7 +126,7 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
             </span>
             <span className="flex items-center gap-2 pt-1">
               {owner && (
-                <Button size="sm" onClick={() => setAdding(true)}>
+                <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
                   <PlusIcon /> Add rule
                 </Button>
               )}
@@ -136,7 +136,7 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
             </span>
           </div>
         ) : (
-          <ul className="flex flex-col gap-0.5">
+          <ul className="-mx-2.5 flex flex-col gap-0.5">
             {own.muted.map((r) => (
               <SourceRuleRow key={r.id} rule={r} source={name} owner={owner} hits={hitsHere(r)} />
             ))}
@@ -157,7 +157,7 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
             No global rules. Add one in Settings → Muted lines, or pick All sources when you add a rule.
           </p>
         ) : (
-          <ul className="flex flex-col gap-0.5">
+          <ul className="-mx-2.5 flex flex-col gap-0.5">
             {global.map((g) => (
               <GlobalRuleRow
                 key={g.id}
@@ -183,6 +183,9 @@ export function SourceMutedLines({ name, owner }: { name: string; owner: boolean
     </div>
   )
 }
+
+/** soft · 06.21: a paused rule's pattern goes grey. */
+const PAUSED = '[&_*]:!text-muted-foreground'
 
 function SourceRuleRow({
   rule,
@@ -256,7 +259,10 @@ function SourceRuleRow({
 
   return (
     <li
-      className={cn('flex items-start gap-3 py-2.5', !rule.enabled && 'opacity-80', confirm && 'bg-status-err/10')}
+      className={cn(
+        'flex items-start gap-3 rounded-[10px] px-2.5 py-2.5 hover:bg-hover',
+        confirm && 'bg-row-error hover:bg-row-error',
+      )}
       data-rule={rule.id}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -269,18 +275,18 @@ function SourceRuleRow({
               title="Edit rule"
               onClick={() => setEditing(true)}
             >
-              <Pattern rule={rule} />
+              <Pattern rule={rule} className={cn(!rule.enabled && PAUSED)} />
             </button>
           ) : (
-            <Pattern rule={rule} />
+            <Pattern rule={rule} className={cn(!rule.enabled && PAUSED)} />
           )}
         </div>
         <Meta>
           {rule.enabled ? (
-            <span className="text-foreground/90">{fmtN(hits)} hidden</span>
+            <span className="font-medium text-foreground">{fmtN(hits)} hidden</span>
           ) : (
             <Tooltip>
-              <TooltipTrigger render={<span className="cursor-help text-status-warn">paused</span>} />
+              <TooltipTrigger render={<span className="cursor-help font-medium text-warn-ink">paused</span>} />
               <TooltipContent className="flex max-w-72 flex-col gap-0.5">
                 <span className="font-medium">Paused: these lines show again</span>
                 <span>
@@ -290,7 +296,11 @@ function SourceRuleRow({
               </TooltipContent>
             </Tooltip>
           )}
-          {rule.enabled ? <span>24h</span> : <span className="text-status-warn">would hide {fmtN(hits)}</span>}
+          {rule.enabled ? (
+            <span className="font-medium text-foreground">24h</span>
+          ) : (
+            <span className="font-medium text-warn-ink">would hide {fmtN(hits)}</span>
+          )}
           <WhoWhen rule={rule} />
         </Meta>
       </div>
@@ -332,9 +342,7 @@ function SourceRuleRow({
           </Popover>
         </>
       ) : (
-        <span
-          className={cn('pt-0.5 font-mono text-[11px]', rule.enabled ? 'text-muted-foreground' : 'text-status-warn')}
-        >
+        <span className={cn('pt-0.5 font-mono text-[11px]', rule.enabled ? 'text-muted-foreground' : 'text-warn-ink')}>
           {rule.enabled ? 'on' : 'paused'}
         </span>
       )}
@@ -379,7 +387,13 @@ function GlobalRuleRow({
   const allHits = sumHits(hitsAll)
 
   return (
-    <li className="flex items-start gap-3 py-2.5" data-rule={rule.id}>
+    <li
+      className={cn(
+        'flex items-start gap-3 rounded-[10px] px-2.5 py-2.5 hover:bg-hover',
+        ask && 'bg-row-selected hover:bg-row-selected',
+      )}
+      data-rule={rule.id}
+    >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 items-center gap-2">
           <GlobalTag />
@@ -388,17 +402,17 @@ function GlobalRuleRow({
         </div>
         <Meta>
           {!rule.enabled ? (
-            <span className="text-status-warn">paused everywhere · would hide {fmtN(hitsHere)} here</span>
+            <span className="font-medium text-warn-ink">paused everywhere · would hide {fmtN(hitsHere)} here</span>
           ) : off ? (
             <>
-              <span className="text-status-warn">Don't apply here</span>
+              <span className="font-medium text-warn-ink">Don't apply here</span>
               {off.by && <span>{off.by}</span>}
               {off.at ? <span>{fmtWhen(off.at)}</span> : null}
               <span>would hide {fmtN(hitsHere)} here</span>
             </>
           ) : (
             <>
-              <span className="text-foreground/90">{fmtN(hitsHere)} hidden here</span>
+              <span className="font-medium text-foreground">{fmtN(hitsHere)} hidden here</span>
               <span>24h</span>
               <span>
                 {fmtN(allHits)} on {Object.keys(hitsAll).length} sources
@@ -409,7 +423,12 @@ function GlobalRuleRow({
           )}
         </Meta>
       </div>
-      <span className={cn('pt-0.5 font-mono text-[11px]', off ? 'text-status-warn' : 'text-muted-foreground')}>
+      <span
+        className={cn(
+          'shrink-0 pt-0.5 font-mono text-[11px]',
+          off ? 'font-medium text-warn-ink' : 'text-muted-foreground',
+        )}
+      >
         {off ? 'off here' : 'apply here'}
       </span>
       {owner ? (

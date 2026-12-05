@@ -150,10 +150,10 @@ export function MutedLinesSettings() {
 
       {global.length === 0 ? (
         <div
-          className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-10 text-center"
+          className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-hover px-6 py-10 text-center"
           data-testid="muted-empty"
         >
-          <span className="flex size-8 items-center justify-center rounded-full bg-canvas text-muted-foreground">
+          <span className="flex size-8 items-center justify-center rounded-[9px] bg-canvas text-muted-foreground">
             <GlobeIcon className="size-3.5" />
           </span>
           <span className="font-semibold text-sm">No global rules yet</span>
@@ -183,13 +183,14 @@ export function MutedLinesSettings() {
           className="mt-4 w-full border-separate border-spacing-0 rounded-2xl bg-card text-sm"
           aria-label="Global rules"
         >
-          <thead className="font-medium font-mono text-[11px] text-muted-foreground [&_th]:font-medium">
+          {/* soft · 07.12: a canvas header row, then compact rule rows on the white sheet. */}
+          <thead className="font-medium font-mono text-[11px] text-muted-foreground [&_th]:h-8 [&_th]:border-line [&_th]:border-b [&_th]:bg-canvas [&_th]:font-medium">
             <tr>
-              <th className="px-3 py-2 text-left font-normal">Rule</th>
-              <th className="px-3 py-2 text-right font-normal">Hidden · 24h</th>
-              <th className="px-3 py-2 text-left font-normal">Added</th>
-              <th className="px-3 py-2 text-left font-normal">On</th>
-              <th className="w-10" />
+              <th className="rounded-tl-2xl px-3 text-left">Rule</th>
+              <th className="w-[104px] px-3 text-right">Hidden · 24h</th>
+              <th className="w-[150px] px-3 text-left">Added</th>
+              <th className="w-12 px-3 text-left">On</th>
+              <th className="w-9 rounded-tr-2xl" />
             </tr>
           </thead>
           <tbody>
@@ -202,27 +203,30 @@ export function MutedLinesSettings() {
                   className="[&:hover>td]:bg-row-hover [&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px]"
                   data-rule={r.id}
                 >
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2.5 align-middle">
                     <button
                       type="button"
-                      className="flex min-w-0 flex-col gap-1 text-left"
+                      className="flex min-w-0 flex-col gap-[5px] text-left"
                       onClick={() => setDetail(r.id)}
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <ShapeChip shape={r.shape} />
                         <Pattern rule={r} />
                       </span>
-                      <Meta className={off.length ? 'text-status-warn' : undefined}>
-                        <span>{r.enabled ? (off.length ? 'all sources' : 'applies to all sources') : 'paused'}</span>
-                        {off.length > 0 && <span>off on {off.map(([n]) => n).join(', ')}</span>}
-                      </Meta>
+                      <span className="flex items-center gap-1.5">
+                        <GlobeIcon aria-hidden className="size-[11px] shrink-0 text-muted-foreground" />
+                        <Meta className={off.length ? 'text-warn-ink' : undefined}>
+                          <span>{r.enabled ? (off.length ? 'all sources' : 'applies to all sources') : 'paused'}</span>
+                          {off.length > 0 && <span>off on {off.map(([n]) => n).join(', ')}</span>}
+                        </Meta>
+                      </span>
                     </button>
                   </td>
-                  <td className="px-3 py-2.5 text-right">
-                    <div className="font-mono tabular-nums">{fmtN(h.n)}</div>
+                  <td className="px-3 py-2.5 align-middle text-right">
+                    <div className="font-medium font-mono text-[13px] tabular-nums">{fmtN(h.n)}</div>
                     <div className="font-mono text-[11px] text-muted-foreground">on {h.sources} sources</div>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2.5 align-middle">
                     <div className="text-xs">
                       {r.created_by ?? '—'} · {fmtDay(r.created_at)}
                     </div>
@@ -230,9 +234,10 @@ export function MutedLinesSettings() {
                       <OriginNote rule={r} />
                     </div>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2.5 align-middle">
                     {owner ? (
                       <Switch
+                        className="align-middle"
                         aria-label={`${r.enabled ? 'Pause' : 'Resume'} ${ruleText(r)}`}
                         checked={r.enabled}
                         disabled={update.isPending}
@@ -246,7 +251,7 @@ export function MutedLinesSettings() {
                     {owner && (
                       <DropdownMenu>
                         <DropdownMenuTrigger
-                          render={<Button variant="ghost" size="icon-sm" aria-label={`More for ${ruleText(r)}`} />}
+                          render={<Button variant="ghost" size="icon-xs" aria-label={`More for ${ruleText(r)}`} />}
                         >
                           <MoreHorizontalIcon />
                         </DropdownMenuTrigger>
@@ -268,7 +273,7 @@ export function MutedLinesSettings() {
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={5} className="px-3 py-2">
+              <td colSpan={5} className="h-9 px-3">
                 <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
                   <span>
                     {global.length} global {global.length === 1 ? 'rule' : 'rules'} · {fmtN(total)} lines hidden · 24h
@@ -291,7 +296,7 @@ export function MutedLinesSettings() {
 
       <IncludeDefault owner={owner} />
 
-      <AddRuleDialog open={adding} onOpenChange={setAdding} source={null} scope="global" lockScope canGlobal={owner} />
+      <AddRuleDialog open={adding} onOpenChange={setAdding} source={null} scope="global" canGlobal={owner} />
       <AddRuleDialog
         open={editing != null}
         onOpenChange={(o) => !o && setEditing(null)}
@@ -444,10 +449,10 @@ function RuleDetail({
                 <ShapeChip shape={rule.shape} />
                 <span className="font-mono text-[11px] text-muted-foreground">applies to all sources</span>
               </div>
-              <div className="rounded-xl bg-hover px-3 py-3">
-                <Pattern rule={rule} className="text-base" />
+              <div className="rounded-[11px] bg-canvas px-3 py-2.5">
+                <Pattern rule={rule} className="text-body" />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2.5">
                 <Stat label="Hidden · 24h" value={fmtN(hidden)} sub={`on ${hitOn} of ${names.length} sources`} />
                 <Stat
                   label="Off on"
@@ -462,8 +467,8 @@ function RuleDetail({
               </div>
               <div className="flex items-center justify-between gap-4">
                 <span className="flex flex-col">
-                  <span className="text-sm">Rule on</span>
-                  <span className="text-muted-foreground text-xs">Off pauses it on every source.</span>
+                  <span className="font-medium text-xs">Rule on</span>
+                  <span className="text-[11px] text-muted-foreground">Off pauses it on every source.</span>
                 </span>
                 <Switch
                   aria-label="Rule on"
@@ -488,7 +493,7 @@ function RuleDetail({
                 Search muted lines <ExternalLinkIcon />
               </Button>
               {owner && (
-                <Button variant="outline" onClick={() => onEdit(rule)}>
+                <Button variant="secondary" onClick={() => onEdit(rule)}>
                   <PencilIcon /> Edit
                 </Button>
               )}
@@ -502,9 +507,9 @@ function RuleDetail({
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-[11px] bg-hover px-3 py-2.5">
-      <span className="font-medium font-mono text-[11px] text-muted-foreground">{label}</span>
-      <span className="font-mono text-xl">{value}</span>
+    <div className="flex min-w-0 flex-col gap-1.5 rounded-2xl bg-card py-3.5 pr-4">
+      <span className="font-medium font-mono text-[11px] text-muted-foreground leading-[14px]">{label}</span>
+      <span className="truncate font-medium font-mono text-[24px] leading-7 tracking-tight">{value}</span>
       <span className="truncate font-mono text-[11px] text-muted-foreground" title={sub}>
         {sub}
       </span>
@@ -528,30 +533,32 @@ function IncludeDefault({ owner }: { owner: boolean }) {
     .filter((x): x is readonly [string, boolean] => x[1] != null)
   const inherit = names.length - overrides.length
   return (
-    <div className="mt-6 flex flex-col gap-4">
-      <SettingRow
-        label="Include muted lines in search"
-        hint="Instance default. Sources inherit it and can override (Inherit / On / Off). Show muted in Search includes them for one query. Moved here from General."
-        under={
-          ms.origin === 'setting' && owner ? (
-            <button type="button" className="text-brand hover:underline" onClick={() => set(null)}>
-              use server default ({onOff(ms.flag)})
-            </button>
-          ) : ms.origin === 'flag' ? (
-            `QUIET_SEARCH_INCLUDE_MUTED · ${onOff(ms.flag)}`
-          ) : (
-            'default off'
-          )
-        }
-      >
-        <Switch
-          aria-label="Include muted lines in search"
-          checked={ms.include}
-          disabled={!owner || save.isPending}
-          onCheckedChange={(v) => set(Boolean(v))}
-        />
-      </SettingRow>
-      <section aria-label="Which setting wins" className="flex flex-col gap-3 rounded-2xl bg-card p-4">
+    <div className="mt-4 flex flex-col gap-4">
+      <div className="rounded-2xl bg-hover px-3 [&>div]:border-b-0">
+        <SettingRow
+          label="Include muted lines in search"
+          hint="Instance default. Sources inherit it and can override (Inherit / On / Off). Show muted in Search includes them for one query. Moved here from General."
+          under={
+            ms.origin === 'setting' && owner ? (
+              <button type="button" className="text-brand hover:underline" onClick={() => set(null)}>
+                use server default ({onOff(ms.flag)})
+              </button>
+            ) : ms.origin === 'flag' ? (
+              `QUIET_SEARCH_INCLUDE_MUTED · ${onOff(ms.flag)}`
+            ) : (
+              'default off'
+            )
+          }
+        >
+          <Switch
+            aria-label="Include muted lines in search"
+            checked={ms.include}
+            disabled={!owner || save.isPending}
+            onCheckedChange={(v) => set(Boolean(v))}
+          />
+        </SettingRow>
+      </div>
+      <section aria-label="Which setting wins" className="flex flex-col gap-3 rounded-2xl bg-hover p-4">
         <span className="font-mono text-[11px] text-muted-foreground ">Which setting wins (first that is set)</span>
         <ol className="grid grid-cols-3 gap-2">
           {[
@@ -562,15 +569,15 @@ function IncludeDefault({ owner }: { owner: boolean }) {
             <li
               key={title}
               className={cn(
-                'flex gap-2.5 rounded-[11px] bg-hover p-2.5',
+                'flex gap-2.5 rounded-[11px] bg-card p-2.5',
                 i === 2 && 'bg-brand-tint shadow-[0_0_0_2px_rgb(79_85_224/35%)]',
               )}
             >
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface font-medium font-mono text-[11px]">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-hover font-medium font-mono text-[11px]">
                 {i + 1}
               </span>
               <span className="flex flex-col gap-0.5">
-                <span className="font-medium text-sm">{title}</span>
+                <span className="font-semibold text-[13px]">{title}</span>
                 <span className="text-muted-foreground text-xs">{body}</span>
               </span>
             </li>
@@ -581,6 +588,10 @@ function IncludeDefault({ owner }: { owner: boolean }) {
           {overrides.map(([n, v]) => ` · ${n}: ${onOff(v)}`).join('')}
         </span>
       </section>
+      <p className="flex items-start gap-2 rounded-2xl bg-hover px-3 py-2.5 text-muted-foreground text-xs">
+        <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        Settings → General keeps a link: “Include muted lines in search moved to Muted lines”.
+      </p>
     </div>
   )
 }

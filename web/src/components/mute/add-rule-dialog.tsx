@@ -153,7 +153,7 @@ export function AddRuleDialog({
 }
 
 function Form({
-  source,
+  source: fixedSource,
   initialScope,
   lockScope,
   canGlobal,
@@ -172,7 +172,13 @@ function Form({
 }) {
   const id = useId()
   const data = useSettings().data
-  const [scope, setScope] = useState<MuteScope>(source ? initialScope : 'global')
+  const [scope, setScope] = useState<MuteScope>(fixedSource ? initialScope : 'global')
+  // 07.13: from Settings the Where switch can still pick one source; it defaults to the busiest.
+  const sources = useSources().data
+  const [picked, setPicked] = useState<string | null>(null)
+  const firstSource = sources?.slice().sort((a, b) => b.lines - a.lines)[0]?.name ?? null
+  const pickable = picked ?? firstSource
+  const source = fixedSource ?? (scope === 'source' ? pickable : null)
   const [d, setD] = useState<Draft>(() => fromRule(edit))
   const [removeSourceRules, setRemoveSourceRules] = useState(false)
   const [force, setForce] = useState(false)
@@ -260,7 +266,7 @@ function Form({
     ? scope === 'global'
       ? 'Edit global rule'
       : 'Edit rule'
-    : scope === 'global' && lockScope
+    : scope === 'global' && (lockScope || !fixedSource)
       ? 'Add global rule'
       : 'Add rule'
   const stored = rule.value
@@ -292,15 +298,15 @@ function Form({
         </div>
       )}
       <div className={cn('flex flex-col gap-4', sheet && 'min-h-0 flex-1 overflow-y-auto p-5')}>
-        {source && !lockScope && (
+        {!lockScope && (fixedSource || pickable) && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm">Where</span>
+            <span className="font-medium text-xs">Where</span>
             <Segmented
               label="Where"
               value={scope}
               onChange={setScope}
               options={[
-                { value: 'source', label: 'This source', sub: source, icon: <BoxIcon /> },
+                { value: 'source', label: 'This source', sub: fixedSource ?? pickable ?? '', icon: <BoxIcon /> },
                 {
                   value: 'global',
                   label: 'All sources',
@@ -311,11 +317,25 @@ function Form({
                 },
               ]}
             />
+            {!fixedSource && scope === 'source' && (
+              <Select value={pickable ?? ''} onValueChange={(v) => v && setPicked(v)}>
+                <SelectTrigger aria-label="Source" className="h-8 w-full rounded-[11px] font-mono text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(sources ?? []).map((s) => (
+                    <SelectItem key={s.name} value={s.name} className="font-mono">
+                      {s.display_name ?? s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
         )}
 
         <div className="flex flex-col gap-1.5">
-          {!sheet && <span className="text-sm">Hide lines where</span>}
+          {!sheet && <span className="font-medium text-xs">Hide lines where</span>}
           <Segmented
             label="Rule shape"
             size="sm"

@@ -71,7 +71,7 @@ export function EditRulePanel({
         onDone()
       }}
       aria-label="Edit rule"
-      className="flex flex-col gap-2 bg-row-selected px-2.5 py-3 shadow-[inset_2px_0_0_var(--brand)]"
+      className="flex flex-col gap-2 rounded-2xl bg-row-selected px-2.5 py-3 shadow-[inset_2px_0_0_var(--color-brand),0_0_0_1px_rgb(79_85_224/18%)]"
     >
       <div className="flex items-center justify-between gap-3 pl-0.5">
         <span className="font-medium font-mono text-[11px] text-muted-foreground">Edit rule</span>
@@ -109,7 +109,7 @@ export function EditRulePanel({
               aria-label="Route"
               value={d.route}
               onChange={(e) => set({ route: e.target.value })}
-              className="pr-24 font-mono"
+              className="h-9 rounded-[11px] bg-surface pr-24 font-mono"
             />
             {d.shape === 'route' && (
               <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11px] text-muted-foreground">
@@ -126,7 +126,7 @@ export function EditRulePanel({
             aria-label="Message"
             value={d.message}
             onChange={(e) => set({ message: e.target.value })}
-            className="pr-14 font-mono"
+            className="h-9 rounded-[11px] bg-surface pr-14 font-mono"
           />
           <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11px] text-muted-foreground">
             exact
