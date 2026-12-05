@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { InfoIcon } from 'lucide-react'
 import { useState } from 'react'
 import { ConnectForm } from '@/components/settings/storage/connect-form'
 import { Crumbs, type Go, StorageFrame, useStorageNav } from '@/components/settings/storage/page'
@@ -7,6 +8,7 @@ import {
   Card,
   connectorName,
   DBtn,
+  Dot,
   fmtDYT,
   fmtLimit,
   fmtRange,
@@ -17,7 +19,6 @@ import {
   KV,
   OBtn,
   PBtn,
-  StatusLine,
   StorageHeader,
   Tag,
 } from '@/components/settings/storage/ui'
@@ -93,8 +94,8 @@ function ConnectorList({ h, go }: { h: HistoryStatus | undefined; go: Go }) {
       }
     >
       {h && (
-        <div className="flex items-center gap-3 pb-1">
-          <span className="flex-1 text-xs leading-[18px]">Shared policy</span>
+        <div className="flex items-center gap-3 px-1 pb-1">
+          <span className="flex-1 font-medium text-xs leading-[18px]">Shared policy</span>
           <span className="font-mono text-muted-foreground text-xs leading-[18px]">{sharedPolicy(h.policy)}</span>
           <OBtn onClick={() => go({ tab: 'policy' })}>Edit policy</OBtn>
         </div>
@@ -102,18 +103,19 @@ function ConnectorList({ h, go }: { h: HistoryStatus | undefined; go: Go }) {
       {h && h.destinations.length === 0 && (
         <Callout
           title="No connectors yet"
-          action={owner && <OBtn onClick={() => go({ tab: 'connectors', screen: 'add' })}>Add connector</OBtn>}
+          action={owner && <PBtn onClick={() => go({ tab: 'connectors', screen: 'add' })}>Add connector</PBtn>}
         >
           Garage, Cloudflare R2, Amazon S3 or any S3-compatible bucket can keep history longer than this host does.
         </Callout>
       )}
       {h && h.destinations.length > 0 && (
-        <ul aria-label="Connectors" className="flex flex-col gap-2">
+        // soft · 13.02: one white card, connectors split by a hairline.
+        <ul aria-label="Connectors" className="flex flex-col overflow-clip rounded-2xl bg-card">
           {h.destinations.map((d) => {
             const historyOnly = !d.active && d.hours > 0
             const verified = d.last_verify?.ok
             return (
-              <li key={d.id} className="overflow-clip rounded-2xl bg-card">
+              <li key={d.id} className="border-line border-t first:border-t-0">
                 <div className="flex items-center gap-3 p-4">
                   <div className="flex w-[356px] shrink-0 flex-col gap-1.5">
                     <span className="flex items-center gap-3">
@@ -143,7 +145,7 @@ function ConnectorList({ h, go }: { h: HistoryStatus | undefined; go: Go }) {
                       <OBtn onClick={() => go({ tab: 'connectors', screen: 'details', id: d.id })}>Details</OBtn>
                     ) : (
                       owner && (
-                        <OBtn disabled={d.removing} onClick={() => setActivating(d)}>
+                        <OBtn variant="success" disabled={d.removing} onClick={() => setActivating(d)}>
                           Activate
                         </OBtn>
                       )
@@ -156,7 +158,7 @@ function ConnectorList({ h, go }: { h: HistoryStatus | undefined; go: Go }) {
                       ))}
                   </div>
                 </div>
-                <div className="flex items-center gap-3 px-4 pt-3 pb-3 font-mono text-muted-foreground text-xs leading-[18px]">
+                <div className="-mt-1 flex items-center gap-3 px-4 pb-4 font-mono text-muted-foreground text-xs leading-[18px]">
                   <span className="flex-1">
                     {d.active
                       ? d.state === 'unavailable'
@@ -215,9 +217,10 @@ function AddConnector({ h, go }: { h: HistoryStatus | undefined; go: Go }) {
           { label: 'Add connector' },
         ]}
       />
-      <ul aria-label="Storage providers" className="flex flex-col overflow-clip rounded-2xl bg-card p-1">
+      {/* soft · 13.03: one white card, providers split by a hairline. */}
+      <ul aria-label="Storage providers" className="flex flex-col overflow-clip rounded-2xl bg-card">
         {OPTIONS.map((o) => (
-          <li key={o.kind} className="flex items-center gap-3 rounded-[10px] p-3 hover:bg-hover">
+          <li key={o.kind} className="flex items-center gap-3 border-line border-t px-4 py-3.5 first:border-t-0">
             <div className="flex flex-1 flex-col gap-1.5">
               <span className="flex items-center gap-3">
                 <span className="font-medium text-[13px] leading-[18px]">{KIND_NAME[o.kind]}</span>
@@ -262,16 +265,23 @@ function Details({ d, h, go }: { d: Destination; h: HistoryStatus; go: Go }) {
       toast.error('Could not test the connection', { description: (err as Error).message })
     }
   }
+  // soft · 13.09: the status is a pill with its dot.
+  const pill = (tone: 'ok' | 'warn' | 'err' | undefined, label: string) => (
+    <Tag tone={tone}>
+      <span className="flex items-center gap-1.5 font-medium font-sans">
+        {tone && <Dot tone={tone} />}
+        {label}
+      </span>
+    </Tag>
+  )
   const status =
-    d.state === 'unavailable' ? (
-      <StatusLine tone="err">Unreachable</StatusLine>
-    ) : d.at_capacity ? (
-      <StatusLine tone="warn">At the size limit</StatusLine>
-    ) : d.active ? (
-      <StatusLine tone="ok">Up to date</StatusLine>
-    ) : (
-      <StatusLine tone="idle">{d.hours > 0 ? 'History only' : 'Ready'}</StatusLine>
-    )
+    d.state === 'unavailable'
+      ? pill('err', 'Unreachable')
+      : d.at_capacity
+        ? pill('warn', 'At the size limit')
+        : d.active
+          ? pill('ok', 'Up to date')
+          : pill(undefined, d.hours > 0 ? 'History only' : 'Ready')
   return (
     <StorageFrame
       tab="connectors"
@@ -316,26 +326,28 @@ function Details({ d, h, go }: { d: Destination; h: HistoryStatus; go: Go }) {
         </DetailRow>
       </Card>
       {local && (
-        <Callout title="Local history stays on this host">
+        <Callout title="Local history stays on this host" icon={<InfoIcon className="text-brand" />}>
           Persistent storage keeps history across service restarts. A copy on this host does not protect against losing
           its disk or server.
         </Callout>
       )}
-      <div className="flex items-center justify-between gap-3">
-        <span className="font-medium text-[13px] leading-[18px]">Status</span>
-        {status}
-      </div>
-      <div className="flex items-end gap-3">
-        <div className="flex flex-1 flex-col gap-1.5 font-mono text-muted-foreground text-xs leading-[18px]">
-          <span>{d.first != null ? `Oldest · ${fmtDYT(d.first)}` : 'Nothing stored here yet'}</span>
-          <span>
-            {fmtSize(d.bytes_stored)} stored
-            {d.last_upload != null && ` · last upload ${fmtAgo(d.last_upload)}`}
-          </span>
+      <section aria-label="Status" className="flex flex-col gap-3 rounded-2xl bg-card p-4">
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-semibold text-[13px] leading-[18px]">Status</span>
+          {status}
         </div>
-        <OBtn render={<Link to="/search" />}>Search history</OBtn>
-        {owner && <OBtn onClick={() => go({ tab: 'connectors', screen: 'edit', id: d.id })}>Advanced settings</OBtn>}
-      </div>
+        <div className="flex items-end gap-3">
+          <div className="flex flex-1 flex-col gap-1.5 font-mono text-muted-foreground text-xs leading-[18px]">
+            <span>{d.first != null ? `Oldest · ${fmtDYT(d.first)}` : 'Nothing stored here yet'}</span>
+            <span>
+              {fmtSize(d.bytes_stored)} stored
+              {d.last_upload != null && ` · last upload ${fmtAgo(d.last_upload)}`}
+            </span>
+          </div>
+          <OBtn render={<Link to="/search" />}>Search history</OBtn>
+          {owner && <OBtn onClick={() => go({ tab: 'connectors', screen: 'edit', id: d.id })}>Advanced settings</OBtn>}
+        </div>
+      </section>
       {!d.active && owner && (
         <div className="flex justify-end">
           <RemoveButton d={d} h={h} />
@@ -347,7 +359,8 @@ function Details({ d, h, go }: { d: Destination; h: HistoryStatus; go: Go }) {
 
 function DetailRow({ k, children }: { k: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 border-line border-t px-4 py-3 first-of-type:border-t-0">
+    // soft · 13.09: rows inset 12px inside the card, hairlines between them.
+    <div className="mx-3 flex items-center gap-3 border-line border-t px-1 py-3 first-of-type:border-t-0">
       <span className="w-[160px] shrink-0 text-xs leading-[18px]">{k}</span>
       <span className="min-w-0 break-all font-mono text-xs leading-[18px]">{children}</span>
     </div>
@@ -392,7 +405,8 @@ function ActivateDialog({ d, h, onClose }: { d: Destination; h: HistoryStatus; o
             New logs and traces will be written to {KIND_NAME[d.kind]}.
           </DialogDescription>
         </div>
-        <div className="flex flex-col gap-4 rounded-2xl bg-card p-4">
+        {/* soft · 13.12: the summary is a grey well inside the white dialog. */}
+        <div className="flex flex-col gap-4 rounded-[11px] bg-hover p-4">
           <KV k="Current destination" width="w-[172px]" muted>
             {current
               ? `${connectorName(current)} · ${isLocalGarage(current) ? 'this host' : KIND_SHORT[current.kind]}`
@@ -449,7 +463,7 @@ function RemoveDialog({ d, h, onClose }: { d: Destination; h: HistoryStatus; onC
             This disconnects historical access. Objects in {connectorName(d)} will be left untouched.
           </DialogDescription>
         </div>
-        <div className="flex flex-col gap-3 rounded-2xl bg-card p-4">
+        <div className="flex flex-col gap-3 rounded-[11px] bg-hover p-4">
           <span className="text-[13px] leading-[18px]">
             {fmtSize(d.bytes_stored)}
             {d.first != null && ` · ${fmtRange(d.first, d.last)}`}

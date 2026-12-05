@@ -52,16 +52,17 @@ export function StorageTabs({ tab }: { tab: StorageSearch['tab'] }) {
 /** `Storage / Connectors / Add connector`. */
 export function Crumbs({ items }: { items: { label: string; to?: StorageSearch }[] }) {
   return (
-    <p className="flex items-center gap-2 font-mono text-muted-foreground text-xs leading-[18px]">
+    // soft · 13.03: sans 11px, 4px apart; the current page is ink.
+    <p className="flex items-center gap-1 px-0.5 text-[11px] text-muted-foreground leading-[14px]">
       {items.map((c, i) => (
-        <span key={c.label} className="flex items-center gap-2">
+        <span key={c.label} className="flex items-center gap-1">
           {i > 0 && <span aria-hidden>/</span>}
           {c.to ? (
             <Link to="/settings/storage" search={c.to} className="hover:text-foreground">
               {c.label}
             </Link>
           ) : (
-            <span>{c.label}</span>
+            <span className="text-foreground">{c.label}</span>
           )}
         </span>
       ))}

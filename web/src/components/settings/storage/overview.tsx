@@ -99,7 +99,7 @@ export function Overview() {
         <>
           <Callout
             title="No connected storage"
-            action={<OBtn onClick={() => go({ tab: 'connectors', screen: 'add' })}>Add connector</OBtn>}
+            action={<PBtn onClick={() => go({ tab: 'connectors', screen: 'add' })}>Add connector</PBtn>}
           >
             Quiet keeps the recent window on this host. Connect Garage or your own bucket to keep longer history.
           </Callout>
@@ -192,6 +192,7 @@ function ActiveOverview({
       {state === 'unavailable' && (
         <Callout
           tone="err"
+          banner
           role="alert"
           title="History uploads are delayed"
           action={
@@ -209,6 +210,7 @@ function ActiveOverview({
       {state === 'evicting' && (
         <Callout
           tone="warn"
+          banner
           role="status"
           title="History size limit reached"
           action={<OBtn onClick={() => go({ tab: 'policy' })}>Edit policy</OBtn>}
@@ -221,6 +223,7 @@ function ActiveOverview({
       {state === 'stopped' && (
         <Callout
           tone="err"
+          banner
           role="alert"
           title="New history is not being stored"
           action={<OBtn onClick={() => go({ tab: 'policy' })}>Edit policy</OBtn>}
@@ -233,6 +236,7 @@ function ActiveOverview({
       {state === 'cleanup' && (
         <Callout
           tone="warn"
+          banner
           role="status"
           title="Some objects could not be removed"
           action={
@@ -426,7 +430,7 @@ function ActiveOverview({
           {isLocalGarage(d) && (
             <Callout
               title="Local history"
-              action={<OBtn onClick={() => go({ tab: 'connectors', screen: 'add' })}>Add connector</OBtn>}
+              action={<PBtn onClick={() => go({ tab: 'connectors', screen: 'add' })}>Add connector</PBtn>}
             >
               Garage stores history on this host. Connect external storage to keep history off this server.
             </Callout>

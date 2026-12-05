@@ -1,3 +1,4 @@
+import { CircleAlertIcon, TriangleAlertIcon } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useId } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Destination, DestinationKind } from '@/gen'
@@ -7,24 +8,18 @@ import { cn } from '@/lib/utils'
 // Shared pieces of Settings → Storage, drawn to the "quiet · v1.1 storage &
 // retention" boards (v1.1-01…29).
 
-/** A 28px outline button (the boards' secondary action). */
-export function OBtn({ className, ...p }: ComponentProps<typeof Button>) {
-  return <Button variant="outline" size="sm" className={cn('h-7 px-3 font-normal text-xs', className)} {...p} />
-}
-
-/** A 28px filled button (the boards' primary action). */
-export function PBtn({ className, ...p }: ComponentProps<typeof Button>) {
-  return <Button size="sm" className={cn('h-7 px-3 font-normal text-xs', className)} {...p} />
-}
-
-/** The destructive dialog action: outlined in red. */
-export function DBtn({ className, ...p }: ComponentProps<typeof Button>) {
+/**
+ * A 28px secondary button: a grey track pill on the canvas and on white cards
+ * alike (soft · 13.x). Pass `variant` for success (Activate) and the like.
+ */
+export function OBtn({ className, variant, ...p }: ComponentProps<typeof Button>) {
   return (
     <Button
-      variant="outline"
+      variant={variant ?? 'secondary'}
       size="sm"
       className={cn(
-        'h-7 border-status-err bg-level-error-muted px-3 font-normal text-status-err text-xs hover:bg-level-error-muted/80 hover:text-status-err dark:border-status-err',
+        'h-7 px-3 font-medium text-xs',
+        !variant && 'bg-track hover:bg-sunken dark:bg-track dark:hover:bg-sunken',
         className,
       )}
       {...p}
@@ -32,12 +27,23 @@ export function DBtn({ className, ...p }: ComponentProps<typeof Button>) {
   )
 }
 
+/** A 28px ink button (the boards' primary action). */
+export function PBtn({ className, ...p }: ComponentProps<typeof Button>) {
+  return <Button size="sm" className={cn('h-7 px-3 font-medium text-xs', className)} {...p} />
+}
+
+/** The destructive dialog action: the red soft pill. */
+export function DBtn({ className, ...p }: ComponentProps<typeof Button>) {
+  return <Button variant="destructive" size="sm" className={cn('h-7 px-3 font-medium text-xs', className)} {...p} />
+}
+
 /** A mono tag: `Garage · local`, `Cloudflare R2`; `ok` greens it (Active). */
 export function Tag({ children, tone }: { children: ReactNode; tone?: 'ok' | 'warn' | 'err' }) {
   return (
     <span
       className={cn(
-        'inline-flex h-[18px] w-max shrink-0 items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground leading-[14px]',
+        // soft · 13.01: 3px × 9px chips; the mono label stays regular weight.
+        'inline-flex h-5 w-max shrink-0 items-center rounded-full bg-track px-[9px] font-mono text-[11px] text-muted-foreground leading-[14px]',
         tone === 'ok' && 'bg-ok-bg text-ok-ink',
         tone === 'warn' && 'bg-warn-bg text-warn-ink',
         tone === 'err' && 'bg-err-bg text-err-ink',
@@ -65,7 +71,7 @@ export function Card({
   return (
     <section aria-label={label} className={cn('flex flex-col overflow-clip rounded-2xl bg-card', className)}>
       {title != null && (
-        <div className="flex min-h-10 items-center gap-3 px-4 py-2">
+        <div className="flex min-h-11 items-center gap-2 border-line border-b px-4 py-2.5">
           <h3 className="flex-1 font-semibold text-[13px] leading-[18px]">{title}</h3>
           {aside}
         </div>
@@ -108,7 +114,8 @@ export function KV({
 /** A card row with a top border: `Pending data   143 MB · 14,280 events`. */
 export function Row({ k, children, width = 'w-[200px]' }: { k: ReactNode; children: ReactNode; width?: string }) {
   return (
-    <div className="flex items-center gap-3 border-line border-t px-4 py-3 first:border-t-0">
+    // A hairline only between rows; the card header already draws one above the first.
+    <div className="flex items-center gap-3 border-line px-4 py-3 [&+&]:border-t">
       <span className={cn('shrink-0 text-xs leading-[18px]', width)}>{k}</span>
       <span className="min-w-0 flex-1 break-words font-mono text-muted-foreground text-xs leading-[18px]">
         {children}
@@ -117,33 +124,87 @@ export function Row({ k, children, width = 'w-[200px]' }: { k: ReactNode; childr
   )
 }
 
+// soft · 13.01 (brand: tinted, radius 16, dot) · 13.05 (err / warn note: the light tint
+// and a dot) · 13.14 / .15 / .18 (`banner`: the stronger fill at radius 11, an icon,
+// white actions). err and warn titles take the tone's ink.
 const CALLOUT = {
-  brand: 'bg-brand-tint',
-  err: 'bg-row-error',
-  warn: 'bg-warn-tint',
+  brand: 'rounded-2xl bg-brand-tint',
+  /** soft · 14.19–.20: a white strip at radius 11 with the brand dot (Search's banners). */
+  plain: 'rounded-[11px] bg-card',
+  err: 'rounded-[11px] bg-row-error',
+  warn: 'rounded-[11px] bg-warn-tint',
+} as const
+const BANNER = {
+  brand: 'rounded-2xl bg-brand-tint',
+  plain: 'rounded-[11px] bg-card',
+  err: 'rounded-[11px] bg-err-bg',
+  warn: 'rounded-[11px] bg-warn-bg',
 } as const
 
-/** The boards' left-ruled note: brand (info), err, warn. */
+/** The boards' tinted note: brand (info), err, warn. */
 export function Callout({
   tone = 'brand',
   title,
   children,
   action,
   role,
+  icon,
+  banner = false,
 }: {
   tone?: keyof typeof CALLOUT
   title: ReactNode
   children?: ReactNode
   action?: ReactNode
   role?: 'alert' | 'status'
+  /** Replaces the tone dot (13.09 uses an info icon). */
+  icon?: ReactNode
+  /** The page-level alert: stronger fill, an icon, white actions (13.14). */
+  banner?: boolean
 }) {
   return (
-    <div role={role} className={cn('flex items-start gap-3 rounded-2xl px-4 py-3.5', CALLOUT[tone])}>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <p className="font-semibold text-[13px] leading-[18px]">{title}</p>
-        {children && <div className="text-muted-foreground text-xs leading-[18px]">{children}</div>}
+    // soft · 13.01: tinted card at radius 16, a 6px tone dot, title, then the copy in ink-2.
+    <div role={role} className={cn('flex items-center gap-3 px-4 py-3.5', (banner ? BANNER : CALLOUT)[tone])}>
+      {icon || (banner && (tone === 'err' || tone === 'warn')) ? (
+        <span aria-hidden className="mt-0.5 flex shrink-0 self-start [&_svg]:size-3.5">
+          {icon ??
+            (tone === 'err' ? (
+              <CircleAlertIcon className="text-status-err" />
+            ) : (
+              <TriangleAlertIcon className="text-status-warn" />
+            ))}
+        </span>
+      ) : (
+        <span
+          aria-hidden
+          className={cn(
+            'mt-1.5 size-1.5 shrink-0 self-start rounded-full',
+            tone === 'brand' || tone === 'plain' ? 'bg-brand' : tone === 'err' ? 'bg-status-err' : 'bg-status-warn',
+          )}
+        />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p
+          className={cn(
+            'text-[13px] leading-[18px]',
+            tone === 'brand' || tone === 'plain' ? 'font-medium' : 'font-semibold',
+            tone === 'err' && 'text-err-ink',
+            tone === 'warn' && 'text-warn-ink',
+          )}
+        >
+          {title}
+        </p>
+        {children && <div className="text-ink-2 text-xs leading-[18px]">{children}</div>}
       </div>
-      {action && <div className="flex shrink-0 gap-3">{action}</div>}
+      {action && (
+        <div
+          className={cn(
+            'flex shrink-0 gap-2',
+            banner && (tone === 'err' || tone === 'warn') && '[&>*]:bg-surface [&>*]:hover:bg-hover',
+          )}
+        >
+          {action}
+        </div>
+      )}
     </div>
   )
 }
@@ -173,7 +234,7 @@ export function Dot({ tone }: { tone: 'ok' | 'warn' | 'err' | 'idle' }) {
   )
 }
 
-/** An 8px meter (`bg-secondary` track). */
+/** An 8px rounded meter on the track colour. */
 export function Meter({ ratio, tone, label }: { ratio: number; tone?: 'warn' | 'err'; label: string }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: an 8px styled bar; <meter> cannot be styled to the board
@@ -183,10 +244,13 @@ export function Meter({ ratio, tone, label }: { ratio: number; tone?: 'warn' | '
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(ratio * 100)}
-      className="flex h-2 shrink-0 bg-secondary"
+      className="flex h-2 shrink-0 overflow-clip rounded-full bg-track"
     >
       <div
-        className={cn('h-2', tone === 'warn' ? 'bg-status-warn' : tone === 'err' ? 'bg-status-err' : 'bg-chart-1')}
+        className={cn(
+          'h-2 rounded-full',
+          tone === 'warn' ? 'bg-status-warn' : tone === 'err' ? 'bg-status-err' : 'bg-chart-1',
+        )}
         style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%` }}
       />
     </div>
@@ -200,16 +264,29 @@ export function Field({
   className,
   suffix,
   id,
+  onCard,
   ...input
-}: ComponentProps<'input'> & { label: ReactNode; hint?: ReactNode; suffix?: ReactNode }) {
+}: ComponentProps<'input'> & {
+  label: ReactNode
+  hint?: ReactNode
+  suffix?: ReactNode
+  /** Inside a white card the input is the grey well (13.10). */
+  onCard?: boolean
+}) {
   const auto = useId()
   const inputId = id ?? auto
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={inputId} className="font-medium text-xs leading-[18px]">
+    <div className={cn('flex flex-col gap-2', className)}>
+      <label htmlFor={inputId} className="font-medium text-xs leading-4">
         {label}
       </label>
-      <span className="flex h-8 items-center gap-3 rounded-[11px] bg-canvas px-2.5 focus-within:bg-surface focus-within:ring-2 focus-within:ring-ring/35">
+      {/* soft · 13.04: fields sit on the canvas, so the input is the white surface. */}
+      <span
+        className={cn(
+          'flex h-8 items-center gap-3 rounded-[11px] px-3 focus-within:ring-2 focus-within:ring-ring/35',
+          onCard ? 'bg-hover' : 'bg-surface',
+        )}
+      >
         <input
           id={inputId}
           aria-describedby={hint ? `${inputId}-hint` : undefined}
@@ -219,7 +296,7 @@ export function Field({
         {suffix}
       </span>
       {hint && (
-        <span id={`${inputId}-hint`} className="text-muted-foreground text-xs leading-[18px]">
+        <span id={`${inputId}-hint`} className="text-muted-foreground text-xs leading-4">
           {hint}
         </span>
       )}

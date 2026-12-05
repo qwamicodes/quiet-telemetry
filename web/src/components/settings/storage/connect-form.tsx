@@ -210,8 +210,8 @@ export function ConnectForm({ kind, editing, go }: { kind: DestinationKind; edit
           </div>
         </Card>
         <section aria-label="Connection test" className="flex flex-col overflow-clip rounded-2xl bg-card">
-          <div className="flex min-h-10 items-center gap-3 px-4 py-2">
-            <h3 className="flex-1 font-medium text-[13px] leading-[18px]">Connection test</h3>
+          <div className="flex min-h-11 items-center gap-3 px-4 py-2.5">
+            <h3 className="flex-1 font-semibold text-[13px] leading-[18px]">Connection test</h3>
             <span className="font-mono text-muted-foreground text-xs leading-[18px]">
               {passed === result.steps.length
                 ? `${passed} of ${passed} checks passed`
@@ -223,14 +223,17 @@ export function ConnectForm({ kind, editing, go }: { kind: DestinationKind; edit
           {steps.map((s) => (
             <div
               key={s.step}
-              className="flex items-center gap-3 border-line border-t px-4 py-3 first-of-type:border-t-0"
+              className={cn(
+                'flex items-center gap-3 border-line border-t px-4 py-3',
+                !s.ok && !s.skipped && 'bg-row-error',
+              )}
             >
               <Dot tone={s.ok ? 'ok' : s.skipped ? 'idle' : 'err'} />
               <span className="w-[190px] shrink-0 text-xs leading-[18px]">{STEP_LABEL[s.step]}</span>
               <span
                 className={cn(
                   'min-w-0 flex-1 break-words font-mono text-xs leading-[18px]',
-                  !s.ok && !s.skipped ? 'text-level-error' : 'text-muted-foreground',
+                  !s.ok && !s.skipped ? 'text-err-ink' : 'text-muted-foreground',
                 )}
               >
                 {stepText(s, prefix)}
