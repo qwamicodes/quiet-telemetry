@@ -27,7 +27,8 @@
   </head>
   <body>
     <!--
-      Boot splash: shows on every load and holds at least 3s, so the app is ready under it.
+      Boot splash: shows on every load. The first load of a browser session holds it at least 3s
+      so the app is ready under it; reloads open it as soon as the app has painted.
       Then `finishBoot` opens the ring: it grows past the edges of the
       screen and the app shows through its middle.
     -->
