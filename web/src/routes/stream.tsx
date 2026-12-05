@@ -873,25 +873,31 @@ function QuietState({
   onShow: () => void
 }) {
   return (
-    <div className="flex w-full max-w-lg flex-col items-center gap-3 p-8 text-center">
-      <span className="flex size-9 items-center justify-center rounded-lg bg-canvas dark:bg-sunken">
-        <ClockIcon className="size-4 text-muted-foreground" />
-      </span>
-      <h2 className="font-semibold">{name} is quiet</h2>
-      <p className="text-muted-foreground">
-        No lines in the last 5 min. The connection is healthy, so new lines stream in the moment they are written.
-      </p>
-      <p className="font-mono text-muted-foreground text-xs">
-        <span className="text-status-ok">●</span> still listening
-        {last ? ` · last line ${fmtTime(last).slice(0, 8)}` : ''}
-        {count > 0 && (
-          <>
-            {' · '}
-            <button type="button" onClick={onShow} className="text-brand hover:underline">
-              show the last {fmtCount(count)} {count === 1 ? 'line' : 'lines'}
-            </button>
-          </>
-        )}
+    <div className="flex w-full flex-col items-center gap-4 p-6 pb-6 text-center">
+      {/* soft · 08.5: a canvas card with a white icon tile; the listening line sits under it. */}
+      <div className="flex w-[440px] max-w-full flex-col items-center gap-2.5 rounded-2xl bg-canvas px-7 py-8">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-surface">
+          <ClockIcon className="size-4 text-muted-foreground" />
+        </span>
+        <h2 className="font-semibold text-[15px] leading-5">{name} is quiet</h2>
+        <p className="text-[13px] text-muted-foreground leading-[19px]">
+          No lines in the last 5 min. The connection is healthy, so new lines will stream in the moment they are
+          written.
+        </p>
+      </div>
+      <p className="flex flex-wrap items-center justify-center gap-2 text-[13px] text-muted-foreground">
+        <span className="size-1.5 shrink-0 rounded-full bg-status-ok shadow-[0_0_0_3px_color-mix(in_oklab,var(--status-ok)_22%,transparent)]" />
+        <span>
+          still listening{last ? ` · last line ${fmtTime(last).slice(0, 8)}` : ''}
+          {count > 0 && (
+            <>
+              {' '}
+              <button type="button" onClick={onShow} className="font-medium text-brand hover:underline">
+                · show the last {fmtCount(count)} {count === 1 ? 'line' : 'lines'}
+              </button>
+            </>
+          )}
+        </span>
       </p>
       <Link to="/guide" search={{ tab: 'verify', source }} className="text-brand text-xs hover:underline">
         Check {name}'s logs against the canonical line →

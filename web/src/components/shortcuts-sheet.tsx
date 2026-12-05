@@ -64,17 +64,20 @@ export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         <div className="grid grid-cols-3 gap-6">
           {GROUPS.map((g) => (
             <section key={g.title} aria-label={g.title}>
-              <h3 className="pb-2 font-medium text-muted-foreground text-xs">{g.title}</h3>
+              {/* soft · 08.2: mono caption, 32px rows with a hairline under each. */}
+              <h3 className="pb-1.5 font-medium font-mono text-[11px] text-muted-foreground leading-[14px]">
+                {g.title}
+              </h3>
               <ul>
                 {g.rows.map(([label, keys]) => (
                   <li
                     key={label}
-                    className="flex min-h-8 items-center justify-between gap-3 py-1 text-[13px] leading-tight"
+                    className="flex min-h-8 items-center justify-between gap-3 border-line border-b py-1 text-[13px] leading-tight"
                   >
-                    <span className="min-w-0 text-muted-foreground">{label}</span>
-                    <span className="flex shrink-0 gap-1">
+                    <span className="min-w-0 text-foreground">{label}</span>
+                    <span className="flex shrink-0 gap-0.5">
                       {keys.map((k) => (
-                        <Kbd key={k} className="font-mono">
+                        <Kbd key={k} className="h-[18px] min-w-[18px] rounded-[6px] px-1 font-mono text-[11px]">
                           {k}
                         </Kbd>
                       ))}
