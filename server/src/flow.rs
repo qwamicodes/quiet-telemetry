@@ -415,10 +415,15 @@ fn is_request(l: &LogLine) -> bool {
     text(f, METHOD_KEYS).is_some() && text(f, PATH_KEYS).is_some()
 }
 
+/// The route template a request matched (`/orders/:user`), read before the
+/// raw path so a flow is titled by its route, not one user's id.
+const ROUTE_KEYS: &[&str] = &["request.route", "route", "http.route"];
+
 fn step_name(l: &LogLine) -> String {
     let f = l.fields.as_ref();
     if let (Some(m), Some(p)) = (text(f, METHOD_KEYS), text(f, PATH_KEYS)) {
-        return format!("{m} {p}");
+        let route = text(f, ROUTE_KEYS).unwrap_or(p);
+        return format!("{m} {route}");
     }
     text(f, NAME_KEYS).unwrap_or_else(|| l.msg.clone())
 }
@@ -997,6 +1002,24 @@ mod tests {
         assert_eq!(step_name(&l), "GET /orders");
         assert_eq!(status_of(&l), Some(503));
         assert!(node_flags(&l).0);
+    }
+
+    #[test]
+    fn a_request_step_is_named_by_its_route_template() {
+        let l = line(
+            1,
+            "api",
+            r#"{"method":"POST","path":"/orders/u107","status_code":500,"request":{"route":"/orders/:user"}}"#,
+            T0,
+        );
+        assert_eq!(step_name(&l), "POST /orders/:user");
+        let unmatched = line(
+            2,
+            "api",
+            r#"{"method":"GET","path":"/nope","status_code":404}"#,
+            T0,
+        );
+        assert_eq!(step_name(&unmatched), "GET /nope");
     }
 
     #[tokio::test]

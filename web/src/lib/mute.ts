@@ -31,7 +31,8 @@ import { useSettings } from '@/lib/settings-api'
  */
 
 /** Where a line's route can be, in pick order (03.19). */
-export const ROUTE_KEYS = ['route', 'path', 'http.route', 'req.url', 'url'] as const
+/** `request.route` is where the quiet-logging skill writes the route template. */
+export const ROUTE_KEYS = ['route', 'request.route', 'path', 'http.route', 'req.url', 'url'] as const
 /** Where a line's request method can be. */
 export const METHOD_KEYS = ['method', 'http.method', 'req.method', 'request.method', 'http.request.method'] as const
 

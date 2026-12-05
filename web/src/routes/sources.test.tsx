@@ -109,10 +109,16 @@ const fields = (name: string): SourceFields => ({
   ids:
     name === 'traefik'
       ? []
-      : [
-          { key: name === 'order-worker' ? 'job_id' : 'request_id', coverage: 1, shown: 1 },
-          { key: 'job_id', coverage: name === 'order-worker' ? 1 : 0.03, shown: 0 },
-        ],
+      : name === 'order-worker'
+        ? [
+            // Only the jobs a request enqueued carry request_id: rows mostly show job_id.
+            { key: 'request_id', coverage: 0.3, shown: 0.3 },
+            { key: 'job_id', coverage: 0.97, shown: 0.7 },
+          ]
+        : [
+            { key: 'request_id', coverage: 1, shown: 1 },
+            { key: 'job_id', coverage: 0.03, shown: 0 },
+          ],
   malformed_total: 6,
   malformed: [
     { id: 41, ts: NOW - 60_000, reason: 'not JSON', raw: 'Error: paystack transfer timed out after 2000ms' },
@@ -404,6 +410,13 @@ describe('source detail (06.2 / 06.4 / 06.5)', () => {
     expect(screen.getByText('in the last 1K stored records')).toBeInTheDocument()
     expect(screen.getByText('Open setup')).toBeInTheDocument()
     expect(screen.getByText('0.4% errors · 0% warn')).toBeInTheDocument()
+  })
+
+  it('names the id most rows show, like the stream does, not the first id in the order', async () => {
+    renderAt('/sources/order-worker')
+    expect(await screen.findByText('Correlation detected', {}, { timeout: 5000 })).toBeInTheDocument()
+    const stat = screen.getByText('Correlation').parentElement as HTMLElement
+    expect(within(stat).getByText('job_id')).toBeInTheDocument()
   })
 
   it('remove needs the name typed, then removes the source and revokes its token in one step; Undo restores (06.4)', async () => {

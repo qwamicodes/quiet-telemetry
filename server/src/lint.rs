@@ -110,6 +110,8 @@ pub struct LintParams {
 
 const TS_KEYS: &[&str] = &["timestamp", "time", "ts", "@timestamp"];
 const SERVICE_KEYS: &[&str] = &["service", "service.name", "service_name", "app"];
+/// A request or job completion: what tail sampling decides on.
+const EVENT_KEYS: &[&str] = &["duration_ms", "status_code", "status", "job_id"];
 const VERSION_KEYS: &[&str] = &["version", "commit_sha", "service.version", "git_sha"];
 const HTTP_KEYS: &[&str] = &["method", "path", "route", "url", "status", "status_code"];
 const JOB_KEYS: &[&str] = &[
@@ -642,7 +644,13 @@ pub fn lint(lines: &[Line]) -> Vec<LintCheck> {
         }))
     }));
 
-    let job_req = job_lines
+    // A scheduled run (the skill writes `"queue":"schedule"`) has no request
+    // that enqueued it, so only enqueued jobs are asked for a parent.
+    let enqueued: Vec<_> = job_lines
+        .iter()
+        .filter(|(_, m)| get_path(m, "queue").and_then(Value::as_str) != Some("schedule"))
+        .collect();
+    let job_req = enqueued
         .iter()
         .filter(|(l, _)| has_id(l, &IdKey::RequestId))
         .count();
@@ -651,14 +659,14 @@ pub fn lint(lines: &[Line]) -> Vec<LintCheck> {
             "job_request_id",
             "Parent request_id on jobs",
             job_req,
-            job_lines.len(),
+            enqueued.len(),
             (0.8, 0.3),
-            "job records",
+            "enqueued job records",
             "Check expected parents: propagate `request_id` into job data when a request enqueues the job. Standalone jobs are valid without one.",
         )),
         || {
             take_failing(
-                job_lines
+                enqueued
                     .iter()
                     .filter(|(l, _)| !has_id(l, &IdKey::RequestId))
                     .map(|(l, _)| (*l, "no parent request_id (fine for a standalone job)".to_string())),
@@ -810,8 +818,14 @@ pub fn lint(lines: &[Line]) -> Vec<LintCheck> {
     }
     out.push(c);
 
-    // Tail sampling: every written line says why it was kept.
-    let reasoned = objs
+    // Tail sampling: every written request or job line says why it was kept.
+    // Lifecycle lines (the skill's `"flow":"boot"`) are not sampled, so they
+    // need no reason.
+    let sampled_lines: Vec<_> = objs
+        .iter()
+        .filter(|(_, m)| present(m, EVENT_KEYS))
+        .collect();
+    let reasoned = sampled_lines
         .iter()
         .filter(|(_, m)| present(m, &["sample_reason"]))
         .count();
@@ -820,14 +834,15 @@ pub fn lint(lines: &[Line]) -> Vec<LintCheck> {
             "sample_reason",
             "sample_reason on every line",
             reasoned,
-            n,
+            sampled_lines.len(),
             (0.98, 0.5),
-            "records",
+            "request or job records",
             "Decide after the line is complete: keep every failure, slow or vital line, sample clean successes, and write `sample_reason`.",
         ),
         || {
             take_failing(
-                objs.iter()
+                sampled_lines
+                    .iter()
                     .filter(|(_, m)| !present(m, &["sample_reason"]))
                     .map(|(l, _)| (*l, "no sample_reason".to_string())),
             )
@@ -1229,6 +1244,24 @@ mod tests {
         }
         let empty = lint(&[]);
         assert!(empty.iter().all(|c| c.status == LintStatus::Na));
+    }
+
+    #[test]
+    fn boot_lines_and_scheduled_runs_are_not_flagged() {
+        // The skill's own lines: a boot line, a request that enqueues a job,
+        // the job, and a scheduled run with no parent request.
+        let c = lint(&lines(&[
+            r#"{"timestamp":"2026-12-05T17:47:07Z","level":"info","service":"worker","version":"1","flow":"worker_boot"}"#,
+            r#"{"timestamp":"2026-12-05T17:47:08Z","level":"info","service":"api","version":"1","flow":"place_order","request_id":"r1","method":"POST","path":"/enqueue","status_code":202,"duration_ms":17,"sample_reason":"sampled"}"#,
+            r#"{"timestamp":"2026-12-05T17:47:09Z","level":"info","service":"worker","version":"1","flow":"send_sms","request_id":"r1","job_id":"j1","queue":"default","attempt":1,"duration_ms":3,"sample_reason":"sampled"}"#,
+            r#"{"timestamp":"2026-12-05T17:47:10Z","level":"error","service":"worker","version":"1","flow":"send_daily_report","job_id":"send_daily_report@2026-12-05T17:47:10Z","queue":"schedule","attempt":1,"duration_ms":0,"final":true,"sample_reason":"error","error":{"message":"template missing"}}"#,
+        ]));
+        let sr = get(&c, "sample_reason");
+        assert_eq!(sr.status, LintStatus::Pass, "{}", sr.detail);
+        assert_eq!(sr.share, Some(1.0));
+        let parent = get(&c, "job_request_id");
+        assert_eq!(parent.share, Some(1.0), "the scheduled run needs no parent");
+        assert!(parent.failing.is_empty());
     }
 
     #[test]

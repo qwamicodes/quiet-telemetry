@@ -18,7 +18,7 @@ export interface RowParts {
   /**
    * After the outcome, in order: the error's reason when the status is shown
    * (`invalid_signature`), a created resource (`order 1181`), `slow`,
-   * `attempt 2`, `final`.
+   * `attempt 2`, `1 retry left` or `final`.
    */
   extra: string[]
   /** Tone of the first extra (an error reason reads red, `slow` amber). */
@@ -73,6 +73,34 @@ const JOB = ['job_name', 'job', 'jobName', 'queue', 'worker', 'task']
 const EVENT = ['flow', 'wideEvents.flow', 'operation', 'event', 'phase', 'step', 'handler', 'action', 'name']
 const OUTCOME = ['outcome', 'result', 'state']
 const REASON = ['error.reason', 'err.reason', 'error.code', 'err.code', 'err.name', 'error.name']
+/** The route template, before the raw path, so `/orders/:user` reads instead of `/orders/u107`. */
+const ROUTE = ['request.route', 'route', 'http.route']
+/**
+ * Type names that say nothing about what went wrong: JS `Error`, Go's
+ * `errors.errorString` / `fmt.wrapError` / `panic`, Python `Exception`. The
+ * message reads instead.
+ */
+const GENERIC_ERROR =
+  /^(\*?errors\.errorString|\*?fmt\.wrapErrors?|\*?errors\.joinError|runtime\.plainError|panic|Error|Exception|object)$/
+const REASON_MAX = 60
+
+/** The error's reason, code or name; a generic type name gives way to the message. */
+function reasonOf(f: Fields): [string, string] | undefined {
+  const r = text(f, REASON)
+  if (r === undefined) return undefined
+  if (!r[0].endsWith('.name') || !GENERIC_ERROR.test(r[1])) return r
+  const side = r[0].slice(0, -'.name'.length)
+  const m = text(f, [`${side}.message`])
+  if (!m) return r
+  const msg = m[1].length > REASON_MAX ? `${m[1].slice(0, REASON_MAX - 1)}…` : m[1]
+  return [m[0], msg]
+}
+
+/** Retries the queue still has for this attempt: `retry.retries_left`, else `retries_left`. */
+function retriesLeft(f: Fields): number | undefined {
+  const v = at(f, 'retry.retries_left') ?? at(f, 'retries_left')
+  return typeof v === 'number' ? v : undefined
+}
 const FAILED = ['failed', 'error', 'errored', 'fail']
 const WARNED = ['retry', 'retrying', 'timeout', 'partial', 'needs_review', 'slow']
 /** Top-level fields that are never a business resource. */
@@ -106,12 +134,16 @@ export function rowParts(l: LogLine): RowParts {
   let event = text(f, EVENT)?.[1]
   // pino-style "create_order → 201" messages already carry the event.
   const arrow = l.msg.split(' → ')
-  if (!event) event = arrow.length > 1 ? arrow[0] : l.msg
+  // A request line with no flow names its route, not the "GET /orders 200"
+  // summary the server makes for it (the status follows the arrow already).
+  if (!event && arrow.length > 1) event = arrow[0]
+  if (!event && http) event = `${method} ${text(f, ROUTE)?.[1] ?? path}`
+  if (!event) event = l.msg
   if (event === name) event = text(f, ['flow', 'phase', 'step', 'operation', 'event'])?.[1] ?? l.msg
 
   const status = text(f, STATUS)
   const outcome = text(f, OUTCOME)
-  const reason = text(f, REASON)
+  const reason = reasonOf(f)
   const n = status ? Number(status[1]) : Number.NaN
   const o = outcome?.[1].toLowerCase()
 
@@ -151,7 +183,9 @@ export function rowParts(l: LogLine): RowParts {
   }
   const attempt = at(f, 'attempt') ?? at(f, 'attemptsMade')
   if (typeof attempt === 'number' && !http) extra.push(`attempt ${attempt}`)
-  if (at(f, 'final') === true || at(f, 'retries_left') === 0) extra.push('final')
+  const left = retriesLeft(f)
+  if (at(f, 'final') === true || left === 0) extra.push('final')
+  else if (left !== undefined) extra.push(`${left} ${left === 1 ? 'retry' : 'retries'} left`)
   return {
     method: http ? method : undefined,
     path: http ? path : undefined,

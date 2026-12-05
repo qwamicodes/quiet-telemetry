@@ -88,7 +88,15 @@ pub(crate) fn field_text(line: &LogLine, path: &str) -> Option<String> {
 }
 
 /// Where a line's route can be, in pick order (03.19).
-pub const ROUTE_KEYS: [&str; 5] = ["route", "path", "http.route", "req.url", "url"];
+/// `request.route` is where the quiet-logging skill writes the route template.
+pub const ROUTE_KEYS: [&str; 6] = [
+    "route",
+    "request.route",
+    "path",
+    "http.route",
+    "req.url",
+    "url",
+];
 /// Where a line's request method can be.
 pub const METHOD_KEYS: [&str; 5] = [
     "method",
@@ -234,6 +242,17 @@ mod tests {
         let both = line(r#"{"route":"/orders/:id","path":"/orders/7"}"#);
         assert_eq!(pick_route(&both), Some(("route", "/orders/:id".into())));
         assert!(matches(&both, &shaped(MuteShape::Route, "/orders/7", None)));
+        // The skill's line: the route template under request.route wins over the path.
+        let skill =
+            line(r#"{"method":"POST","path":"/orders/u107","request":{"route":"/orders/:user"}}"#);
+        assert_eq!(
+            pick_route(&skill),
+            Some(("request.route", "/orders/:user".into()))
+        );
+        assert!(matches(
+            &skill,
+            &shaped(MuteShape::Route, "/orders/:user", None)
+        ));
         // `*` stays inside one segment.
         let seg = shaped(MuteShape::Route, "/api/v1/orders/*", None);
         assert!(matches(&line(r#"{"path":"/api/v1/orders/42"}"#), &seg));
