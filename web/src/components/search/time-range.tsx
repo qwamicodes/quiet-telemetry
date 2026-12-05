@@ -133,52 +133,70 @@ function BrushSkeleton() {
   )
 }
 
+/** Cells on the history ruler: the whole reach in even slices, like the 24h window's ticks. */
+const HISTORY_CELLS = 48
+
 /**
- * v1.1-22: what Search can reach, from the oldest retained hour to now.
- * Local-window bars are brand; retained ones grey. A bar picks its span.
+ * v1.1-22 (soft · 14.22): the same ruler as the window (05.2), spanning the picker's reach
+ * (30 days). Before the oldest retained hour the ticks stay faint grey; stored history ticks
+ * light brand and the recent local window full brand, all on the brand tint from the first
+ * stored hour. A tick searches its slice.
  */
 export function AvailableHistory({
   timeline,
-  retentionMs,
+  reachMs,
   onPick,
 }: {
   timeline: HistoryTimeline
-  retentionMs: number
+  reachMs: number
   onPick: (from: number, to: number | undefined) => void
 }) {
-  // Same ruler as the 24h window (05.2): the recent window quiet still holds is the brand stretch;
-  // older stored history the grey ticks before it. Each tick is a button that searches its span.
+  const until = timeline.now
+  const since = Math.min(timeline.from, until - reachMs)
+  const step = (until - since) / HISTORY_CELLS
+  const localFrom = timeline.local_from ?? until
+  const cells = Array.from({ length: HISTORY_CELLS }, (_, i) => {
+    const start = since + i * step
+    const end = start + step
+    const lines = timeline.bars.filter((b) => b.start < end && b.end > start).reduce((n, b) => n + b.lines, 0)
+    const held = end > timeline.from
+    const local = end > localFrom
+    return { start, end, lines, held, local }
+  })
+  const firstHeld = cells.findIndex((c) => c.held)
   return (
     <figure aria-label="Available history" className="flex flex-col gap-1.5">
       <div className={RULER}>
-        {timeline.bars.map((b, i) => (
-          <button
-            key={b.start}
-            type="button"
-            data-testid="history-bar"
-            data-local={b.local || undefined}
-            title={`${fmtDay(b.start)} ${fmtClock(b.start)} · ${fmtCount(b.lines)} events${b.local ? ' · recent' : ' · stored'}`}
-            aria-label={`Search from ${fmtDay(b.start)} ${fmtClock(b.start)}`}
-            onClick={() => onPick(b.start, b.end >= timeline.now ? undefined : b.end)}
-            className={cn(
-              rulerTick(i, b.local, b.local && !timeline.bars[i - 1]?.local).cell,
-              'outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-inset',
-              b.local && 'hover:bg-brand-tint',
-            )}
-          >
-            <span className={rulerTick(i, b.local, false).tick} />
-          </button>
-        ))}
+        {cells.map((c, i) =>
+          c.held ? (
+            <button
+              key={c.start}
+              type="button"
+              data-testid="history-bar"
+              data-local={c.local || undefined}
+              title={`${fmtDay(c.start)} ${fmtClock(c.start)} · ${fmtCount(c.lines)} events${c.local ? ' · recent' : ' · stored'}`}
+              aria-label={`Search from ${fmtDay(c.start)} ${fmtClock(c.start)}`}
+              onClick={() => onPick(c.start, c.end >= until ? undefined : c.end)}
+              className={cn(
+                rulerTick(i, true, i === firstHeld).cell,
+                'outline-none hover:bg-brand/15 focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-inset',
+              )}
+            >
+              <span className={cn(rulerTick(i, true, false).tick, !c.local && 'opacity-45')} />
+            </button>
+          ) : (
+            <span key={c.start} aria-hidden className={rulerTick(i, false, false).cell}>
+              <span className={rulerTick(i, false, false).tick} />
+            </span>
+          ),
+        )}
       </div>
-      <figcaption className="flex flex-col gap-3 font-mono text-[11px] text-muted-foreground leading-[14px]">
-        <span className="flex justify-between">
-          <span>{fmtDay(timeline.from)}</span>
-          <span>now</span>
+      <figcaption className="flex justify-between font-mono text-[11px] text-muted-foreground leading-[14px]">
+        <span>
+          {fmtDay(since)}
+          {timeline.from > since + step ? ` · no history before ${fmtDay(timeline.from)}` : ''}
         </span>
-        <span className="flex justify-between">
-          <span>Recent · {fmtWindow(retentionMs)}</span>
-          <span>Stored · {fmtDay(timeline.from)} — now</span>
-        </span>
+        <span>now</span>
       </figcaption>
     </figure>
   )
@@ -302,7 +320,7 @@ export function TimeRange({
         {label}
         <ChevronDownIcon className="text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent align="end" className={cn('gap-0 rounded-2xl p-0', timeline ? 'w-[420px]' : 'w-80')}>
+      <PopoverContent align="end" className="w-80 gap-0 rounded-2xl p-0">
         <div className="flex flex-col p-1" role="listbox" aria-label="Time range">
           {ranges.map((r) => {
             const on = !from && r === range
@@ -322,7 +340,15 @@ export function TimeRange({
                 <span className="flex-1">{LABEL[r]}</span>
                 <span className="font-mono font-normal text-[11px] text-muted-foreground">
                   {r}
-                  {!timeline && RANGE_MS[r] === retentionMs ? ' · whole window' : ''}
+                  {timeline
+                    ? RANGE_MS[r] === retentionMs
+                      ? ' · recent'
+                      : r === ranges[ranges.length - 1]
+                        ? ' · whole history'
+                        : ''
+                    : RANGE_MS[r] === retentionMs
+                      ? ' · whole window'
+                      : ''}
                 </span>
               </button>
             )
@@ -330,12 +356,12 @@ export function TimeRange({
         </div>
         <div className="border-t p-3">
           <p className="mb-2 font-medium text-[11px] text-muted-foreground leading-[14px]">
-            {timeline ? 'Available history' : `${fmtWindow(retentionMs)} window`}
+            {`${timeline ? ranges[ranges.length - 1] : fmtWindow(retentionMs)} window`}
           </p>
           {timeline ? (
             <AvailableHistory
               timeline={timeline}
-              retentionMs={retentionMs}
+              reachMs={RANGE_MS[ranges[ranges.length - 1]]}
               onPick={(a, b) => {
                 onCustom(Math.round(a), b && Math.round(b))
                 setOpen(false)
@@ -385,7 +411,7 @@ export function TimeRange({
             Times in {tz}
             {tzShort ? ` (${tzShort})` : ''}.{' '}
             {timeline
-              ? 'Older ranges are searched in connected storage.'
+              ? `Ranges older than the recent ${fmtWindow(retentionMs)} are searched in connected storage.`
               : `Events older than this source's ${fmtWindow(retentionMs)} retention have expired.`}
           </p>
         </div>
