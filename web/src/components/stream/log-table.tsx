@@ -31,13 +31,31 @@ export { lineDuration }
 
 export const ROW = 38
 /**
- * soft · log table · current (03.1): time 88 · lvl 64 · request (resizable,
- * `--col-request`, default 260) · flow · result flex · id 112 · duration 112.
+ * soft · log table · current (03.1): time 88 · lvl 64 · request 260 · flow ·
+ * result flex · id 112 · duration 112. Every fixed column is resizable
+ * (`--col-*`); flow · result takes what is left.
  */
 export const COLS =
-  'grid grid-cols-[88px_64px_minmax(0,var(--col-request,260px))_minmax(0,1fr)_112px_112px] items-center gap-3 px-3.5'
-/** The REQUEST column's width: default, limits and where it is remembered (resize review board). */
-export const REQUEST_COL = { def: 260, min: 140, max: 560, key: 'quiet.stream.col.request' } as const
+  'grid grid-cols-[var(--col-time,88px)_var(--col-level,64px)_minmax(0,var(--col-request,260px))_minmax(0,1fr)_var(--col-id,112px)_var(--col-duration,112px)] items-center gap-3 px-3.5'
+
+/** Every fixed column can be dragged; FLOW · RESULT takes what is left. */
+export type ColKey = 'time' | 'level' | 'request' | 'id' | 'duration'
+interface ColSpec {
+  def: number
+  min: number
+  max: number
+  key: string
+}
+/** Defaults, limits and where each width is remembered (resize review board). */
+export const COL_SPEC: Record<ColKey, ColSpec> = {
+  time: { def: 88, min: 64, max: 200, key: 'quiet.stream.col.time' },
+  level: { def: 64, min: 44, max: 120, key: 'quiet.stream.col.level' },
+  request: { def: 260, min: 140, max: 560, key: 'quiet.stream.col.request' },
+  id: { def: 112, min: 64, max: 360, key: 'quiet.stream.col.id' },
+  duration: { def: 112, min: 64, max: 220, key: 'quiet.stream.col.duration' },
+}
+export const REQUEST_COL = COL_SPEC.request
+const COL_KEYS = Object.keys(COL_SPEC) as ColKey[]
 const TONE: Record<RowParts['tone'], string> = {
   ok: 'text-ok-ink',
   warn: 'text-warn-ink',
@@ -265,23 +283,28 @@ const LogRow = memo(function LogRow({
   )
 })
 
-const clampCol = (w: number) => Math.round(Math.min(REQUEST_COL.max, Math.max(REQUEST_COL.min, w)))
+const clampCol = (w: number, c: ColSpec = REQUEST_COL) => Math.round(Math.min(c.max, Math.max(c.min, w)))
 
-/** The REQUEST column's width, remembered in this browser. */
-export function useColumnWidth(): [number, (w: number) => void] {
-  const [w, setW] = useState<number>(() => {
-    try {
-      const v = Number(localStorage.getItem(REQUEST_COL.key))
-      return v ? clampCol(v) : REQUEST_COL.def
-    } catch {
-      return REQUEST_COL.def
+/** Every column's width, remembered in this browser. */
+export function useColumnWidths(): [Record<ColKey, number>, (k: ColKey, w: number) => void] {
+  const [w, setW] = useState<Record<ColKey, number>>(() => {
+    const out = {} as Record<ColKey, number>
+    for (const k of COL_KEYS) {
+      const spec = COL_SPEC[k]
+      try {
+        const v = Number(localStorage.getItem(spec.key))
+        out[k] = v ? clampCol(v, spec) : spec.def
+      } catch {
+        out[k] = spec.def
+      }
     }
+    return out
   })
-  const set = useCallback((next: number) => {
-    const c = clampCol(next)
-    setW(c)
+  const set = useCallback((k: ColKey, next: number) => {
+    const c = clampCol(next, COL_SPEC[k])
+    setW((prev) => (prev[k] === c ? prev : { ...prev, [k]: c }))
     try {
-      localStorage.setItem(REQUEST_COL.key, String(c))
+      localStorage.setItem(COL_SPEC[k].key, String(c))
     } catch {
       // private mode: the width just isn't remembered
     }
@@ -301,26 +324,33 @@ export function fitWidth(rows: LogLine[]): number {
 }
 
 /**
- * Drag handle on the REQUEST column's right edge (resize review board): drag,
- * ←/→ 16 px (Shift 64), double-click or Enter to fit, Home resets.
+ * Drag handle on a column edge (resize review board): drag, ←/→ 16 px
+ * (Shift 64), double-click or Enter to fit (or reset), Home resets. Columns
+ * right of FLOW · RESULT carry it on their left edge, so dragging left widens them.
  */
 function ColumnResize({
   label,
+  spec,
   width,
   onWidth,
   onFit,
   onDrag,
+  side = 'right',
 }: {
   label: string
+  spec: ColSpec
   width: number
   onWidth: (w: number) => void
-  onFit: () => void
-  onDrag?: (dragging: boolean) => void
+  onFit?: () => void
+  onDrag?: (el: HTMLElement | null) => void
+  side?: 'left' | 'right'
 }) {
+  const dir = side === 'left' ? -1 : 1
+  const fitOrReset = onFit ?? (() => onWidth(spec.def))
   const [drag, setDragState] = useState(false)
-  const setDrag = (d: boolean) => {
+  const setDrag = (d: boolean, el: HTMLElement | null) => {
     setDragState(d)
-    onDrag?.(d)
+    onDrag?.(d ? el : null)
   }
   const start = useRef<{ x: number; w: number } | null>(null)
   return (
@@ -330,34 +360,38 @@ function ColumnResize({
       aria-orientation="vertical"
       aria-label={`Resize ${label} column`}
       aria-valuenow={width}
-      aria-valuemin={REQUEST_COL.min}
-      aria-valuemax={REQUEST_COL.max}
+      aria-valuemin={spec.min}
+      aria-valuemax={spec.max}
       tabIndex={0}
       data-dragging={drag || undefined}
       onPointerDown={(e) => {
         e.preventDefault()
         e.currentTarget.setPointerCapture(e.pointerId)
         start.current = { x: e.clientX, w: width }
-        setDrag(true)
+        setDrag(true, e.currentTarget)
       }}
       onPointerMove={(e) => {
-        if (start.current) onWidth(start.current.w + e.clientX - start.current.x)
+        if (start.current) onWidth(start.current.w + dir * (e.clientX - start.current.x))
       }}
       onPointerUp={() => {
         start.current = null
-        setDrag(false)
+        setDrag(false, null)
       }}
-      onDoubleClick={onFit}
+      onDoubleClick={fitOrReset}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 64 : 16
-        if (e.key === 'ArrowLeft') onWidth(width - step)
-        else if (e.key === 'ArrowRight') onWidth(width + step)
-        else if (e.key === 'Enter') onFit()
-        else if (e.key === 'Home') onWidth(REQUEST_COL.def)
+        if (e.key === 'ArrowLeft') onWidth(width - dir * step)
+        else if (e.key === 'ArrowRight') onWidth(width + dir * step)
+        else if (e.key === 'Enter') fitOrReset()
+        else if (e.key === 'Home') onWidth(spec.def)
         else return
         e.preventDefault()
       }}
-      className="group/resize absolute top-0 -right-2.5 z-10 flex h-7 w-2 cursor-col-resize touch-none justify-center outline-none"
+      className={cn(
+        'group/resize absolute top-0 z-10 flex h-full w-2 cursor-col-resize touch-none justify-center outline-none',
+        // Centred in the 12px gap between columns.
+        side === 'right' ? '-right-2.5' : '-left-2.5',
+      )}
     >
       <span
         className={cn(
@@ -368,12 +402,12 @@ function ColumnResize({
       <span
         role="tooltip"
         className={cn(
-          'pointer-events-none absolute bottom-8 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2.5 py-1 font-mono text-[11px] text-background normal-case tracking-normal shadow-float',
+          'pointer-events-none absolute top-full left-1/2 mt-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2.5 py-1 font-mono text-[11px] text-background normal-case tracking-normal shadow-float',
           'group-hover/resize:block group-focus-visible/resize:block',
           drag && 'block',
         )}
       >
-        {width} px · double-click to fit
+        {width} px · double-click to {onFit ? 'fit' : 'reset'}
       </span>
     </span>
   )
@@ -508,7 +542,7 @@ export function LogTable({
     }
     return { rows: out, repeats: counts }
   }, [lines, top])
-  const [colWidth, setColWidth] = useColumnWidth()
+  const [widths, setWidth] = useColumnWidths()
   // A worker source reads JOB: most recent rows have a job name and no HTTP request.
   const jobs = useMemo(() => {
     let job = 0
@@ -520,10 +554,22 @@ export function LogTable({
     }
     return job > req
   }, [lines])
-  const [resizing, setResizing] = useState(false)
+  /** The column being dragged and its handle, for the full-height guide and the footer. */
+  const [resizing, setResizing] = useState<{ key: ColKey; label: string; el: HTMLElement } | null>(null)
+  const dragFor = (key: ColKey, label: string) => (el: HTMLElement | null) =>
+    setResizing(el ? { key, label, el } : null)
+  const resizingWidth = resizing ? widths[resizing.key] : null
   useEffect(() => {
-    onResizing?.(resizing ? { label: jobs ? 'Job' : 'Request', width: colWidth } : null)
-  }, [resizing, colWidth, jobs, onResizing])
+    onResizing?.(resizing && resizingWidth != null ? { label: resizing.label, width: resizingWidth } : null)
+  }, [resizing, resizingWidth, onResizing])
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const [guideX, setGuideX] = useState<number | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure as the dragged width changes
+  useLayoutEffect(() => {
+    if (!resizing || !sheetRef.current) return setGuideX(null)
+    const h = resizing.el.getBoundingClientRect()
+    setGuideX(h.left + h.width / 2 - sheetRef.current.getBoundingClientRect().left)
+  }, [resizing, resizingWidth])
   // Row density from Appearance (07.9): 32 / 28 / 24 px.
   const rowH = DENSITY_ROW[readAppearance().density]
   const v = useVirtualizer({
@@ -656,35 +702,80 @@ export function LogTable({
       aria-label="Log lines"
       aria-busy={loading || refreshing || undefined}
       className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-      style={{ '--col-request': `${colWidth}px` } as CSSProperties}
+      style={
+        {
+          '--col-time': `${widths.time}px`,
+          '--col-level': `${widths.level}px`,
+          '--col-request': `${widths.request}px`,
+          '--col-id': `${widths.id}px`,
+          '--col-duration': `${widths.duration}px`,
+        } as CSSProperties
+      }
     >
       {/* soft · log table · current: a white sheet at radius 16 with 6px padding; the footer sits under it. */}
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-card p-1.5">
+      <div ref={sheetRef} className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-card p-1.5">
         <div className={cn(COLS, 'h-9 shrink-0 text-muted-foreground text-small')}>
-          <span aria-hidden>Time</span>
-          <span aria-hidden>Lvl</span>
-          <span className="relative" aria-hidden={false}>
+          <span className="relative flex h-full items-center">
+            <span aria-hidden>Time</span>
+            <ColumnResize
+              label="Time"
+              spec={COL_SPEC.time}
+              width={widths.time}
+              onWidth={(w) => setWidth('time', w)}
+              onDrag={dragFor('time', 'Time')}
+            />
+          </span>
+          <span className="relative flex h-full items-center">
+            <span aria-hidden>Lvl</span>
+            <ColumnResize
+              label="Lvl"
+              spec={COL_SPEC.level}
+              width={widths.level}
+              onWidth={(w) => setWidth('level', w)}
+              onDrag={dragFor('level', 'Lvl')}
+            />
+          </span>
+          <span className="relative flex h-full items-center">
             <span aria-hidden>{jobs ? 'Job' : 'Request'}</span>
             <ColumnResize
               label={jobs ? 'Job' : 'Request'}
-              width={colWidth}
-              onWidth={setColWidth}
-              onFit={() => setColWidth(fitWidth(rows))}
-              onDrag={setResizing}
+              spec={COL_SPEC.request}
+              width={widths.request}
+              onWidth={(w) => setWidth('request', w)}
+              onFit={() => setWidth('request', fitWidth(rows))}
+              onDrag={dragFor('request', jobs ? 'Job' : 'Request')}
             />
           </span>
           <span aria-hidden>Flow · result</span>
-          <span aria-hidden>Id</span>
-          <span aria-hidden className="text-right">
-            Duration
+          <span className="relative flex h-full items-center">
+            <span aria-hidden>Id</span>
+            <ColumnResize
+              side="left"
+              label="Id"
+              spec={COL_SPEC.id}
+              width={widths.id}
+              onWidth={(w) => setWidth('id', w)}
+              onDrag={dragFor('id', 'Id')}
+            />
+          </span>
+          <span className="relative flex h-full items-center justify-end">
+            <span aria-hidden>Duration</span>
+            <ColumnResize
+              side="left"
+              label="Duration"
+              spec={COL_SPEC.duration}
+              width={widths.duration}
+              onWidth={(w) => setWidth('duration', w)}
+              onDrag={dragFor('duration', 'Duration')}
+            />
           </span>
         </div>
         {/* While dragging, the divider runs the full table height (03 resize review). */}
-        {resizing && (
+        {guideX != null && (
           <span
             aria-hidden
-            className="pointer-events-none absolute top-0 bottom-0 z-20 w-0.5 bg-brand"
-            style={{ left: colWidth + 206 }}
+            className="pointer-events-none absolute top-0 bottom-0 z-20 w-0.5 -translate-x-1/2 bg-brand"
+            style={{ left: guideX }}
           />
         )}
         {banner}
