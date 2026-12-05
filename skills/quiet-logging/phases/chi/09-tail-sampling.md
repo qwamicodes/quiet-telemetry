@@ -11,11 +11,15 @@ when the request ends (tail sampling), once its status, duration and errors are 
 | Failed (any 4xx or 5xx) or has an error, including one handled with `qlog.Capture` | always | `error` |
 | Slow (`duration_ms` ≥ `SlowMS`) | always | `slow_request` |
 | A vital operation (the route's `qlog.Keep`, or `qlog.KeepLine(ctx)`) | always | `vital_operation_sampled` |
-| A clean, ordinary success | at `SampleRate` | `sampled` |
-| No route matched (bots probing `/wp-admin`, `/.env`) | always, or at its own rate | `error` or `sampled` |
+| A clean, ordinary success | at `SampleRate` | `sampled`, with `sample_rate` |
+| No route matched (bots probing `/wp-admin`, `/.env`) | always, or at its own rate | `error`, or `sampled` with `sample_rate` |
 
 A line that isn't kept is not written (`dropped`). Every written line says why it was
 kept in `sample_reason`, which quiet shows with the line.
+
+A `sampled` line also carries `sample_rate`: the share it was kept at (`0.1` keeps 10%).
+quiet counts it as 1 ÷ `sample_rate` lines, so request counts and error rates stay true
+however many lines are dropped.
 
 Dropped lines are gone: quiet can't show, search or count them. Only clean successes
 (and, if chosen, unmatched routes) can be dropped, so anything worth investigating is
@@ -123,11 +127,23 @@ func evaluateSampling(input sampleInput) string {
 	}
 	return draw(SampleRate)
 }
+
+// sampleRateFor is the share a "sampled" line was kept at, written as its sample_rate;
+// other lines were never drawn.
+func sampleRateFor(reason string, unmatched bool) (float64, bool) {
+	if reason != reasonSampled {
+		return 0, false
+	}
+	if unmatched {
+		return UnmatchedSampleRate, true
+	}
+	return SampleRate, true
+}
 ```
 
 Keep only what was selected: with "keep all" unmatched routes, remove `unmatched` and
-its check (they then reach the `error` rule); with "none" always kept, remove `forced`
-and its check.
+its check (they then reach the `error` rule), and `sampleRateFor` returns `SampleRate`
+for every sampled line; with "none" always kept, remove `forced` and its check.
 
 Its test (`sampling_test.go`):
 
@@ -193,6 +209,18 @@ func TestAnUnmatchedRouteIsKeptAtItsOwnRate(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestASampledLineCarriesTheRateItWasKeptAt(t *testing.T) {
+	if rate, drawn := sampleRateFor(reasonSampled, false); !drawn || rate != SampleRate {
+		t.Fatal(rate, drawn)
+	}
+	if rate, drawn := sampleRateFor(reasonSampled, true); !drawn || rate != UnmatchedSampleRate {
+		t.Fatal(rate, drawn)
+	}
+	if _, drawn := sampleRateFor(reasonError, false); drawn {
+		t.Fatal("an error line was never drawn")
+	}
+}
 ```
 
 In the request event test, `captureLines` now also draws 0, so every line the earlier
@@ -233,17 +261,21 @@ In the request event file:
   ```go
   	_, hasError := log.fields["error"]
   	_, routed := matched["route"]
+  	unmatched := status == http.StatusNotFound && !routed
   	reason := evaluateSampling(sampleInput{
   		status:     status,
   		durationMS: durationMS,
   		hasError:   hasError,
-  		unmatched:  status == http.StatusNotFound && !routed,
+  		unmatched:  unmatched,
   		forced:     log.kept,
   	})
   	if reason == reasonDropped {
   		return
   	}
   	line["sample_reason"] = reason
+  	if rate, drawn := sampleRateFor(reason, unmatched); drawn {
+  		line["sample_rate"] = rate
+  	}
   	emit(ctx, levelFor(status, durationMS, hasError), redact(line).(Fields))
   ```
 
@@ -311,7 +343,7 @@ unmatched routes are handled, and the routes and handlers that keep their lines.
 ## Done when
 - `go test` passes for the logging package.
 - Send 200 requests to a clean route: about `SampleRate` of them print a line, each
-  with `"sample_reason":"sampled"`.
+  with `"sample_reason":"sampled"` and `"sample_rate"` set to `SampleRate`.
 - A failing request, a handled error and (if selected) a `Keep` route and a
   `KeepLine` handler print a line every time, with `error` or
   `vital_operation_sampled`.

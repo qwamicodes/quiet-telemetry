@@ -110,6 +110,10 @@ def check_common(event, problems):
             problems.append(f"has the old `{key}` field")
     if not isinstance(event.get("duration_ms"), (int, float)):
         problems.append("no numeric `duration_ms`")
+    rate = event.get("sample_rate")
+    if event.get("sample_reason") == "sampled" and not (
+            isinstance(rate, (int, float)) and not isinstance(rate, bool) and 0 < rate <= 1):
+        problems.append(f"a `sampled` line needs a `sample_rate` from 0 to 1, has {rate!r}")
 
 
 def check_request_line(event, status):

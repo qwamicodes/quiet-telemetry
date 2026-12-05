@@ -124,6 +124,7 @@ export const CHECK_INFO: Record<string, { title: string; phase: string; fix?: st
   error_object: { title: 'Typed error on every failure', phase: 'errors', fix: 'make error an object' },
   secrets: { title: 'No secret-looking values', phase: 'redaction', fix: 'add the key to the redacted keys' },
   sample_reason: { title: 'sample_reason on every line', phase: 'tail_sampling' },
+  sample_rate: { title: 'sample_rate on sampled lines', phase: 'tail_sampling', fix: 'write the rate it was kept at' },
   job_id: { title: 'job_id on job lines', phase: 'job_event', fix: "log the queue's own id" },
   job_scope: { title: 'queue next to job_id', phase: 'job_event', fix: 'log queue and service' },
   job_request_id: { title: "Jobs carry the request's id", phase: 'job_event', fix: 'pass request_id in the job data' },

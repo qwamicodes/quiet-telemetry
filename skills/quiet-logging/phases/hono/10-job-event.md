@@ -148,7 +148,7 @@ import { addFields } from '<fields path>'
 import { levelFor } from '<level path>'
 import { logger } from '<logger path>'
 import { redact } from '<redact path>'
-import { evaluateSampling } from '<sampling path>'
+import { evaluateSampling, sampleRateFor } from '<sampling path>'
 
 type Fields = Record<string, unknown>
 
@@ -232,6 +232,7 @@ function createJobLog(job: JobAttempt) {
           queue_wait_ms: job.queueWaitMs,
           duration_ms,
           sample_reason,
+          sample_rate: sampleRateFor(sample_reason, false),
         }))
       } catch {
         // A logging failure must never affect the job.

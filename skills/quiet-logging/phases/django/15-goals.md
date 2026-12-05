@@ -125,10 +125,11 @@ it). Only the start of `write` changes. In the request event module, import `SLO
             if has_goal(flow):
                 self._kept = True
             level = level_for(status, duration_ms, self._handled, slow_ms=slow_ms)
+            unmatched = status == 404 and "route" not in matched
             sample_reason = evaluate_sampling(
                 status, duration_ms,
                 has_error="error" in self._fields,
-                unmatched=status == 404 and "route" not in matched,
+                unmatched=unmatched,
                 forced=self._kept,
                 slow_ms=slow_ms,
             )

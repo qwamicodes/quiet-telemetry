@@ -175,7 +175,7 @@ line:
             write_line(level, redact({
                 **self._fields, "request_id": self._request_id, "method": method, "path": path,
                 "request": request, "response": exchange.get("response"), "status_code": status,
-                "duration_ms": duration_ms, "sample_reason": sample_reason,
+                "duration_ms": duration_ms, **sampling_fields(sample_reason, unmatched),
             }))
 ```
 
