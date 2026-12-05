@@ -174,10 +174,18 @@ function SourceRowView({
   stopped,
 }: SourceRowProps & ReturnType<typeof useSourceStats>) {
   const live = isRecent(s.last_ts)
+  const navigate = useNavigate()
   return (
+    // The whole row opens the source's overview; the name stays the link for keyboard and screen readers,
+    // and clicks on the row's own controls (⋯ menu) do not navigate.
     <tr
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('a, button, [role="menuitem"], input, label')) return
+        navigate({ to: '/sources/$name', params: { name: s.name } })
+      }}
       className={cn(
         ROW,
+        'cursor-pointer',
         nested ? 'h-9' : 'h-11',
         nested && !live && !stopped && 'text-muted-foreground [&_a]:text-muted-foreground',
       )}
