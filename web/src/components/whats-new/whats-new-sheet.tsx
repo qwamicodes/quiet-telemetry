@@ -54,8 +54,9 @@ export function WhatsNewSheet() {
     if (!c.open) return
     w.markSeen([c.id])
     setOpen(false)
-    if (c.open.to === '/guide') navigate({ to: '/guide', search: { tab: c.open.tab } })
-    else navigate({ to: '/' })
+    if (c.open.to === 'changelog') openChangelog(RELEASE)
+    else if (c.open.to === '/guide') navigate({ to: '/guide', search: { tab: c.open.tab } })
+    else navigate({ to: c.open.to })
   }
 
   return (
@@ -76,19 +77,25 @@ export function WhatsNewSheet() {
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-5">
-          <Heading title="Changes to your logs" aside="affects code you already wrote" />
-          <List label="Changes to your logs">
-            {logs.map((c) => (
-              <li key={c.id} className="flex items-start gap-3 border-b px-3.5 py-3 last:border-b-0">
-                <Lane kind={c.kind} unseen={unseen.has(c.id)} className="pt-0.5" />
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <span className="font-medium text-foreground text-sm leading-5">{c.title}</span>
-                  {c.fields && <span className="font-mono text-muted-foreground text-xs leading-4.5">{c.fields}</span>}
-                  {c.summary && <span className="text-muted-foreground text-xs leading-4">{c.summary}</span>}
-                </div>
-              </li>
-            ))}
-          </List>
+          {logs.length > 0 && (
+            <>
+              <Heading title="Changes to your logs" aside="affects code you already wrote" />
+              <List label="Changes to your logs">
+                {logs.map((c) => (
+                  <li key={c.id} className="flex items-start gap-3 border-b px-3.5 py-3 last:border-b-0">
+                    <Lane kind={c.kind} unseen={unseen.has(c.id)} className="pt-0.5" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <span className="font-medium text-foreground text-sm leading-5">{c.title}</span>
+                      {c.fields && (
+                        <span className="font-mono text-muted-foreground text-xs leading-4.5">{c.fields}</span>
+                      )}
+                      {c.summary && <span className="text-muted-foreground text-xs leading-4">{c.summary}</span>}
+                    </div>
+                  </li>
+                ))}
+              </List>
+            </>
+          )}
 
           {old.length > 0 && (
             <div className="flex items-center gap-3 border-status-warn border-l-2 bg-level-warn-muted px-3.5 py-3">
@@ -114,7 +121,7 @@ export function WhatsNewSheet() {
             </div>
           )}
 
-          <Heading title="Changes to quiet" aside="no action needed" className="pt-3" />
+          <Heading title="Changes to quiet" aside="no action needed" className={logs.length > 0 ? 'pt-3' : undefined} />
           <List label="Changes to quiet">
             {app.map((c) => (
               <li key={c.id} className="border-b last:border-b-0">

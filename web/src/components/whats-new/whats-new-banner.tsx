@@ -26,11 +26,11 @@ export function WhatsNewBanner({ className }: { className?: string }) {
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-medium text-foreground text-sm leading-5">
-          quiet is now v{RELEASE} · the logging guide changed
+          quiet is now v{RELEASE} · flows, search and sources in the soft look
         </span>
         <span className="text-[13px] text-muted-foreground leading-4.5">
-          Logs you already send keep working. Set up logging now runs the quiet-logging skill one reviewed phase at a
-          time, and Verify names the phase to run again.
+          Nothing changes in the logs you send. The changelog now lives in the app, and a card in the sidebar says when
+          a newer release is out.
           {old.length > 0 &&
             ` ${old.length === 1 ? '1 source still uses' : `${old.length} sources still use`} the ${OLD_FORMAT} format.`}
         </span>
