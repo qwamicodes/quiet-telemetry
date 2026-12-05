@@ -9,7 +9,7 @@ import type { GuideTab } from '@/lib/search-params'
  * A release newer than this build is only known from GitHub (Settings →
  * About → Check for updates) and shows its notes as plain bullets.
  */
-export type Picture = 'phases' | 'story'
+export type Picture = 'phases' | 'story' | 'lines'
 
 export interface ReleaseItem {
   title: string
@@ -47,6 +47,7 @@ const NOTES: Omit<ReleaseNotes, 'url'>[] = [
     version: '0.1.7',
     date: '5 Dec 2026',
     title: 'The skill’s lines, read as written',
+    picture: 'lines',
     new: [
       {
         title: 'Retries show in the stream',
