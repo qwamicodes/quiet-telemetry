@@ -136,7 +136,7 @@ export function FlowMinimap({
       aria-valuetext={`${marks.length} steps${errors ? ` · ${errors} with errors` : ''} · at ${pct}%`}
       title="Minimap · click or drag to move"
       data-testid="flow-minimap"
-      className="absolute top-14 right-3 z-10 cursor-pointer touch-none border bg-popover/90 outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      className="absolute top-14 right-3 z-10 cursor-pointer touch-none rounded-lg bg-card/90 shadow-[0_6px_20px_rgb(17_18_20/8%)] outline-none focus-visible:ring-2 focus-visible:ring-brand"
       style={{ width: MINIMAP_W, height: MINIMAP_H }}
       onPointerDown={(e) => {
         dragging.current = true

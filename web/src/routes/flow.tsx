@@ -27,11 +27,12 @@ import { fmtD, fmtDYT } from '@/components/settings/storage/ui'
 import { SidebarToggle } from '@/components/sidebar-resize'
 import { Button } from '@/components/ui/button'
 import type { Flow, FlowHistory, FlowNotFound, LogLine, RetainedFlow } from '@/gen'
-import { activityCounts, buildActivity, JOB_EVIDENCE, type JobRow, jobBadge } from '@/lib/activity'
+import { activityCounts, buildActivity, JOB_EVIDENCE, type JobRow, jobBadge, type RequestRow } from '@/lib/activity'
 import { fetchJson, useHealth, useSources } from '@/lib/api'
 import { kindLabel } from '@/lib/connect'
 import { flowTone, fmtDuration, statusLabel } from '@/lib/flow'
 import { type FlowTarget, useFlow } from '@/lib/flow-api'
+import { useReportFlowSource } from '@/lib/flow-source'
 import { fmtBytes, fmtClock, fmtTime, fmtWindow } from '@/lib/format'
 import { fmtDays, useHistorySearch } from '@/lib/history-search'
 import { SAMPLE_FLOW_LINES } from '@/lib/samples'
@@ -288,6 +289,7 @@ function FlowView({
   }
   const wide = diagram !== 'off'
   const streamSearch = { source: home.source, q: opened?.value }
+  useReportFlowSource(home.source)
   const openInStream = () => navigate({ to: '/', search: streamSearch })
   // Flow + card keys (design 08.2): J/K step, O open in stream, Esc back to the stream.
   // The card itself owns C/F/1-3; a dialog on top owns Esc.
@@ -339,6 +341,16 @@ function FlowView({
       : openedJob
         ? jobBadge(openedJob)
         : statusLabel(flow, first)
+
+  const okRequest = activity.main.find((r): r is RequestRow => r.kind === 'request')
+  const okStatus =
+    !openedJob &&
+    !plain &&
+    tone === 'ok' &&
+    okRequest?.tone === 'ok' &&
+    (one ? /^\d{3} · 1 event$/ : /(^|· )ok$/).test(badge)
+      ? `${okRequest.label.replace(' · ', ' ')}${one ? ' · 1 event' : ''}`
+      : null
 
   const copyFlow = () =>
     copy(
@@ -416,16 +428,21 @@ function FlowView({
       />
       <div className="flex items-center gap-3">
         <h1 className="truncate font-mono font-semibold text-2xl tracking-tight">{title}</h1>
-        <span
-          className={cn(
-            'shrink-0 border px-1.5 py-0.5 font-mono text-[11px]',
-            tone === 'err' && 'border-status-err/40 bg-status-err/10 text-status-err',
-            tone === 'warn' && 'border-status-warn/40 bg-status-warn/10 text-status-warn',
-            tone === 'ok' && 'border-status-ok/40 bg-status-ok/10 text-status-ok',
-          )}
-        >
-          {badge}
-        </span>
+        {/* 04.1: a request that answered 2xx reads as plain text (`201 Created`); anything to look at is a pill (04.2, 04.3). */}
+        {okStatus ? (
+          <span className="shrink-0 font-medium text-muted-foreground text-ui">{okStatus}</span>
+        ) : (
+          <span
+            className={cn(
+              'flex h-6 shrink-0 items-center rounded-full px-2.5 font-medium text-ui',
+              tone === 'err' && 'bg-err-bg text-err-ink',
+              tone === 'warn' && 'bg-warn-bg text-warn-ink',
+              tone === 'ok' && 'bg-ok-bg text-ok-ink',
+            )}
+          >
+            {badge}
+          </span>
+        )}
       </div>
       <p className="mt-1 mb-4 font-mono text-muted-foreground text-xs">
         {meta.join(' · ')}
@@ -465,17 +482,24 @@ function FlowView({
         >
           <div className={cn('flex min-w-0 flex-1 flex-col gap-3', wide && 'hidden')}>
             {timing ? (
-              <>
-                <div className="flex items-center gap-2">
-                  <span className="flex-1 text-[13px]">Timing · {flow.steps} steps</span>
-                  <Button variant="outline" size="xs" onClick={() => setTiming(false)}>
+              // soft · flow column, Timing (04.19): one white card; the step graph sits on a grey inset.
+              <section className="flex min-h-0 flex-1 flex-col overflow-clip rounded-2xl bg-card">
+                <header className="flex h-10 shrink-0 items-center gap-2 border-b px-5">
+                  <span className="flex-1 text-foreground text-small">Timing · {flow.steps} steps</span>
+                  <button
+                    type="button"
+                    onClick={() => setTiming(false)}
+                    className="flex h-6 items-center gap-1.5 rounded-full bg-canvas px-2 text-foreground text-small outline-none hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring/35 [&_svg]:size-3.5"
+                  >
                     <ListIcon />
                     Activity
-                  </Button>
-                </div>
+                  </button>
+                </header>
                 <Timeline flow={flow} />
-                <FlowGraph flow={flow} selected={node.line_id} onSelect={select} />
-              </>
+                <div className="flex min-h-0 flex-1 flex-col p-3">
+                  <FlowGraph flow={flow} selected={node.line_id} onSelect={select} />
+                </div>
+              </section>
             ) : (
               <ActivityList
                 lines={allLines}
@@ -599,22 +623,22 @@ function shipperHint(source: string): { what: string; flag: string } | null {
 function PlainTextNote({ source, kind }: { source: string; kind?: string }) {
   const hint = shipperHint(source)
   return (
-    <div className="border border-dashed p-4" data-testid="plain-text-note">
-      <h2 className="flex items-center gap-2 font-medium">
-        <DiagramIcon className="size-4 text-muted-foreground" />
+    <div className="flex flex-col gap-2.5 rounded-lg bg-hover p-4" data-testid="plain-text-note">
+      <h2 className="flex items-center gap-2 font-semibold text-[13px] leading-[18px]">
+        <DiagramIcon className="size-3.5 text-muted-foreground" />
         No diagram for plain text
       </h2>
-      <p className="mt-2 text-muted-foreground">
+      <p className="text-muted-foreground text-small leading-[18px]">
         The Diagram and JSON tabs stay visible but disabled, so the card keeps its shape from line to line. Fields shows
         what quiet could read: level, time, status, path.
       </p>
-      <p className="mt-3 text-muted-foreground">
+      <p className="text-muted-foreground text-small leading-[18px]">
         {hint
           ? 'For structured fields and Diagram, enable JSON access logs:'
           : `For structured fields and Diagram, log one JSON object per line (pino, zap, structlog, slog's JSON handler)${kind ? ` or switch the ${kind} shipper to JSON` : ''}.`}
       </p>
       {hint && (
-        <div className="mt-2 flex items-center gap-2 border bg-code px-3 py-2 font-mono text-xs">
+        <div className="flex items-center gap-2 rounded-lg bg-surface py-1.5 pr-1.5 pl-3 font-mono text-xs">
           <span className="flex-1 truncate">{hint.flag}</span>
           <Button variant="ghost" size="xs" onClick={() => copy(hint.flag, 'flag')}>
             <CopyIcon />
@@ -648,45 +672,44 @@ function OneNodeAside({ line, since, until }: { line: LogLine; since: number; un
           kind={kind && kind !== 'docker' && kind !== 'http' ? kindLabel(kind) : undefined}
         />
       )}
-      <div className="border border-dashed p-4">
-        <h2 className="flex items-center gap-2 font-medium">
-          <GitForkIcon className="size-4 text-muted-foreground" />
+      {/* 04.4: a soft grey card, brand mono keys; "Nearby" is a quiet list on the canvas. */}
+      <div className="flex flex-col gap-2.5 rounded-lg bg-hover p-4">
+        <h2 className="flex items-center gap-2 font-semibold text-[13px] leading-[18px]">
+          <GitForkIcon className="size-3.5 text-muted-foreground" />
           Only one event observed
         </h2>
-        <p className="mt-2 text-muted-foreground">
+        <p className="text-muted-foreground text-small leading-[18px]">
           {id
             ? `This is the only event found for ${id.value}. Sampling, delivery gaps or expiry may leave related work unseen. Missing completion is not evidence of failure.`
             : 'This event carries no request, job, trace or correlation id, so there is nothing to correlate.'}
         </p>
-        <dl className="mt-3 font-mono text-xs">
+        <dl className="flex flex-col pt-1 font-mono text-[13px] leading-[18px]">
           {[
             ['checked', 'request_id → job_id → trace_id → correlation_id'],
             ['window', `last ${fmtWindow(until - since)} · all ${sources ?? ''} sources`.replace('  ', ' ')],
             ['matches', '1 event'],
           ].map(([k, v]) => (
-            <div key={k} className="grid grid-cols-[96px_1fr] border-border/60 border-b py-1.5">
-              <dt className="font-sans text-muted-foreground">{k}</dt>
-              <dd className="text-muted-foreground">{v}</dd>
+            <div key={k} className="flex min-h-7 items-start gap-3 px-1 py-[5px]">
+              <dt className="w-24 shrink-0 text-syntax-key">{k}</dt>
+              <dd className="min-w-0 flex-1 text-muted-foreground">{v}</dd>
             </div>
           ))}
         </dl>
       </div>
       {nearby.data && nearby.data.length > 0 && (
-        <div>
-          <h3 className="pb-2 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-            Nearby on {line.source}
-          </h3>
-          <ul className="border">
+        <div className="flex flex-col gap-2">
+          <h3 className="font-medium text-[11px] text-muted-foreground leading-[14px]">Nearby on {line.source}</h3>
+          <ul className="flex flex-col rounded-xl bg-canvas">
             {nearby.data.map((l) => (
-              <li key={l.id} className="border-border/60 border-b last:border-b-0">
+              <li key={l.id}>
                 <Link
                   to="/line/$lineId"
                   params={{ lineId: l.id }}
-                  className="flex h-8 items-center gap-3 px-3 font-mono text-xs hover:bg-row-hover"
+                  className="flex h-7 items-center gap-2.5 rounded-xl px-2.5 font-mono text-small hover:bg-hover"
                 >
                   <span className="text-muted-foreground tabular-nums">{fmtTime(l.ts).slice(0, 8)}</span>
-                  <LevelBadge level={l.level} />
-                  <span className="truncate">{l.msg}</span>
+                  <LevelBadge level={l.level} className="h-5 px-1.5 font-mono text-[11px]" />
+                  <span className="truncate text-foreground">{l.msg}</span>
                 </Link>
               </li>
             ))}
@@ -708,56 +731,60 @@ function NotFound({ nf }: { nf: FlowNotFound }) {
     <div className="flex flex-1 flex-col px-6 pb-4">
       <Crumbs label={/^req_/.test(nf.id) ? 'request_id' : undefined} value={nf.id} />
       <div className="flex items-center gap-3">
-        <h1 className="font-medium font-mono text-2xl">{nf.id}</h1>
-        <span className="border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">not found</span>
+        <h1 className="font-mono font-semibold text-2xl tracking-tight">{nf.id}</h1>
+        <span className="flex h-5 items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+          not found
+        </span>
       </div>
       <p className="mt-1 font-mono text-muted-foreground text-xs">
         searched {LOOKED_FOR} · every source · last {window}
       </p>
-      <div className="mx-auto mt-24 flex w-full max-w-[460px] flex-col gap-4">
-        <div className="flex flex-col items-center gap-3 border border-dashed p-8 text-center">
-          <span className="border p-1.5">
+      <div className="flex flex-1 flex-col items-center justify-center pb-20">
+        <div className="flex w-[460px] max-w-full flex-col items-center gap-3 px-6 py-8 text-center">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-surface">
             <GitForkIcon className="size-4 text-muted-foreground" />
           </span>
-          <h2 className="font-medium">No events with this ID</h2>
-          <p className="text-muted-foreground">
+          <h2 className="font-semibold text-body">No events with this ID</h2>
+          <p className="text-muted-foreground text-small leading-[18px]">
             No received event in the last {window} carries {nf.id}. Check the ID and source. Sampling, delivery gaps or
             expiry can also leave no match.
           </p>
-          <Button nativeButton={false} render={<Link to="/search" search={{ q: nf.id, range: '24h' }} />}>
-            <SearchIcon />
-            Search all sources
-          </Button>
-        </div>
-        {nf.close.length > 0 && (
-          <div>
-            <h3 className="pb-2 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-              Close matches
-            </h3>
-            <ul className="border">
-              {nf.close.map((c) => (
-                <li key={c.value} className="border-border/60 border-b last:border-b-0">
-                  <Link
-                    to="/flow/$id"
-                    params={{ id: c.value }}
-                    className="flex h-8 items-center gap-3 px-3 font-mono text-xs hover:bg-row-hover"
-                  >
-                    <span>{c.value}</span>
-                    <span className="flex-1" />
-                    <span className="truncate text-muted-foreground">
-                      {c.msg} · {fmtClock(c.ts)}
-                    </span>
-                    <ChevronRightIcon className="size-3.5 text-muted-foreground" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="pt-1">
+            <Button size="sm" nativeButton={false} render={<Link to="/search" search={{ q: nf.id, range: '24h' }} />}>
+              <SearchIcon />
+              Search all sources
+            </Button>
           </div>
-        )}
-        <p className="flex items-center gap-2 text-muted-foreground text-xs">
-          <ClockIcon className="size-3.5" />
-          <span>Showing the last {window}. Retention settings cannot restore expired events.</span>
-        </p>
+        </div>
+        <div className="flex w-[460px] max-w-full flex-col gap-2 pt-5">
+          {nf.close.length > 0 && (
+            <>
+              <h3 className="font-medium text-[11px] text-muted-foreground leading-[14px]">Close matches</h3>
+              <ul className="flex flex-col rounded-lg bg-surface">
+                {nf.close.map((c) => (
+                  <li key={c.value}>
+                    <Link
+                      to="/flow/$id"
+                      params={{ id: c.value }}
+                      className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 font-mono text-small hover:bg-hover"
+                    >
+                      <span className="text-foreground">{c.value}</span>
+                      <span className="flex-1" />
+                      <span className="truncate text-[11px] text-muted-foreground">
+                        {c.msg} · {fmtClock(c.ts)}
+                      </span>
+                      <ChevronRightIcon className="size-3 text-muted-foreground" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <p className="flex items-center gap-2 pt-2 text-muted-foreground text-small">
+            <ClockIcon className="size-3" />
+            <span>Showing the last {window}. Retention settings cannot restore expired events.</span>
+          </p>
+        </div>
       </div>
     </div>
   )

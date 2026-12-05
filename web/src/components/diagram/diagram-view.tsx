@@ -7,6 +7,7 @@ import {
   FilterIcon,
   ImageDownIcon,
   InfoIcon,
+  LayoutGridIcon,
   LockIcon,
   MaximizeIcon,
   MinimizeIcon,
@@ -18,16 +19,7 @@ import {
   SlidersHorizontalIcon,
   XIcon,
 } from 'lucide-react'
-import {
-  type CSSProperties,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { renderPng } from '@/components/diagram/export-png'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -56,6 +48,7 @@ import {
   loadSettings,
   type Match,
   matchesUnder,
+  moveCards,
   openFor,
   pathId,
   saveFolds,
@@ -254,7 +247,7 @@ export default function DiagramView({ line, full, onFullChange, onExit, parsed }
     }
     return s
   }, [matches])
-  const layout: Layout = useMemo(
+  const auto: Layout = useMemo(
     () =>
       layoutGraph(graph, {
         direction: settings.direction,
@@ -265,6 +258,18 @@ export default function DiagramView({ line, full, onFullChange, onExit, parsed }
           (searchOn && r.count ? 4 : 0),
       }),
     [graph, settings.direction, settings.wrap, flowIds, line.level, searchOn],
+  )
+  // Cards the user dragged keep their place for this line and direction; edges follow them.
+  const [moved, setMoved] = useState<Map<string, { x: number; y: number }>>(() => new Map())
+  const arrangedFor = `${line.id}:${settings.direction}`
+  const [arrangedKey, setArrangedKey] = useState(arrangedFor)
+  if (arrangedKey !== arrangedFor) {
+    setArrangedKey(arrangedFor)
+    setMoved(new Map())
+  }
+  const layout: Layout = useMemo(
+    () => moveCards(auto, graph, moved, settings.direction),
+    [auto, graph, moved, settings.direction],
   )
   const cur = matches.length ? Math.min(current, matches.length - 1) : -1
   const currentMatch = cur >= 0 ? matches[cur] : null
@@ -337,6 +342,27 @@ export default function DiagramView({ line, full, onFullChange, onExit, parsed }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   }, [])
+
+  // Drag a card by its header to rearrange it; zoom-aware, so it tracks the pointer.
+  const cardDrag = useRef<{ id: string; x: number; y: number; ox: number; oy: number } | null>(null)
+  const onCardDragStart = (id: string, e: React.PointerEvent) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    const o = moved.get(id) ?? { x: 0, y: 0 }
+    cardDrag.current = { id, x: e.clientX, y: e.clientY, ox: o.x, oy: o.y }
+    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+    setMenu(null)
+  }
+  const onCardDrag = (e: React.PointerEvent) => {
+    const d = cardDrag.current
+    if (!d) return
+    const x = d.ox + (e.clientX - d.x) / view.zoom
+    const y = d.oy + (e.clientY - d.y) / view.zoom
+    setMoved((m) => new Map(m).set(d.id, { x, y }))
+  }
+  const onCardDragEnd = () => {
+    cardDrag.current = null
+  }
 
   // Drag the background to pan.
   const drag = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null)
@@ -543,20 +569,13 @@ export default function DiagramView({ line, full, onFullChange, onExit, parsed }
     return 'click a value to copy · right-click for actions'
   })()
 
-  const dots: CSSProperties = {
-    backgroundImage:
-      'radial-gradient(circle, color-mix(in oklab, var(--muted-foreground) 32%, transparent) 1px, transparent 1.3px)',
-    backgroundSize: `${20 * view.zoom}px ${20 * view.zoom}px`,
-    backgroundPosition: `${view.x}px ${view.y}px`,
-  }
-
   return (
     <div data-testid="diagram" className="flex min-h-0 flex-1 flex-col">
       <div
         ref={viewportRef}
         data-testid="diagram-canvas"
-        className="relative min-h-0 flex-1 cursor-grab overflow-hidden bg-background select-none active:cursor-grabbing"
-        style={dots}
+        // soft · diagram (04.8): a plain white canvas; the cards carry the structure.
+        className="relative min-h-0 flex-1 cursor-grab overflow-hidden bg-card select-none active:cursor-grabbing"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -610,6 +629,9 @@ export default function DiagramView({ line, full, onFullChange, onExit, parsed }
               highlight={highlight}
               selected={selected}
               wrap={settings.wrap}
+              onDragStart={(e) => onCardDragStart(n.id, e)}
+              onDrag={onCardDrag}
+              onDragEnd={onCardDragEnd}
               onSelect={(r) => {
                 setSelected((s) => (s === r.id ? null : r.id))
                 setMenu(null)
@@ -629,7 +651,7 @@ export default function DiagramView({ line, full, onFullChange, onExit, parsed }
         {stats.large && (
           <div
             data-ui
-            className="absolute top-3 left-3 flex h-8 items-center gap-2 border bg-card px-3 font-mono text-[11px] shadow-sm"
+            className="absolute top-3 left-3 flex h-8 items-center gap-2 rounded-full bg-card px-3 font-mono text-[11px] shadow-[0_6px_20px_rgb(17_18_20/10%)]"
           >
             <InfoIcon className="size-3.5 text-muted-foreground" />
             <span>
@@ -647,8 +669,8 @@ export default function DiagramView({ line, full, onFullChange, onExit, parsed }
 
         {searching && (
           <div data-ui className="absolute top-3 right-3 flex flex-col items-end gap-1">
-            <div className="flex items-center gap-1 border bg-card p-1 shadow-sm">
-              <div className="flex h-7 w-60 items-center gap-2 border border-ring px-2 font-mono text-xs">
+            <div className="flex items-center gap-1 rounded-xl bg-card p-1 shadow-[0_6px_20px_rgb(17_18_20/10%)]">
+              <div className="flex h-7 w-60 items-center gap-2 rounded-lg bg-hover px-2 font-mono text-xs ring-2 ring-brand-tint">
                 <input
                   ref={searchRef}
                   aria-label="Search keys and values"
@@ -712,11 +734,16 @@ export default function DiagramView({ line, full, onFullChange, onExit, parsed }
           data-ui
           role="toolbar"
           aria-label="Diagram"
-          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 border bg-card p-1 shadow-md"
+          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-xl bg-card p-1 shadow-[0_6px_20px_rgb(17_18_20/10%)]"
         >
           <ToolButton label="Fit" keys="0" onClick={fitAll}>
             <ScanIcon />
           </ToolButton>
+          {moved.size > 0 && (
+            <ToolButton label="Reset layout" onClick={() => setMoved(new Map())}>
+              <LayoutGridIcon />
+            </ToolButton>
+          )}
           <ToolButton label={full ? 'Exit full screen' : 'Full screen'} onClick={() => onFullChange(!full)}>
             {full ? <MinimizeIcon /> : <MaximizeIcon />}
           </ToolButton>
@@ -772,7 +799,12 @@ export default function DiagramView({ line, full, onFullChange, onExit, parsed }
               </TooltipTrigger>
               <TooltipContent>Diagram settings</TooltipContent>
             </Tooltip>
-            <PopoverContent side="top" align="end" sideOffset={8} className="w-[340px] gap-0 p-0">
+            <PopoverContent
+              side="top"
+              align="end"
+              sideOffset={8}
+              className="w-[340px] gap-0 rounded-2xl p-0 shadow-[0_6px_20px_rgb(17_18_20/8%)]"
+            >
               <SettingsPanel settings={settings} onChange={setSettings} />
             </PopoverContent>
           </Popover>
@@ -830,6 +862,9 @@ function Card({
   highlight,
   selected,
   wrap,
+  onDragStart,
+  onDrag,
+  onDragEnd,
   onSelect,
   onCopy,
   onFilter,
@@ -851,6 +886,10 @@ function Card({
   highlight: string | null
   selected: string | null
   wrap: boolean
+  /** The header is the handle: drag it to move the card. */
+  onDragStart: (e: React.PointerEvent) => void
+  onDrag: (e: React.PointerEvent) => void
+  onDragEnd: () => void
   onSelect: (r: DRow) => void
   onCopy: (r: DRow) => void
   onFilter: (r: DRow) => void
@@ -867,18 +906,22 @@ function Card({
       data-node={n.id}
       aria-label={n.title}
       className={cn(
-        'absolute border bg-card font-mono text-xs shadow-sm transition-opacity',
-        n.error && 'border-level-error/40',
+        'absolute rounded-xl border border-line bg-card font-mono text-xs transition-opacity',
+        n.error && 'border-err-bg',
         dim && 'opacity-40',
       )}
       style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
     >
       <header
         className={cn(
-          'flex items-center justify-between gap-2 border-b px-2.5',
-          n.error ? 'border-level-error/30 bg-level-error-muted text-level-error' : 'bg-muted/60',
+          'flex cursor-grab touch-none items-center justify-between gap-2 rounded-t-[11px] px-2.5 active:cursor-grabbing',
+          n.error ? 'bg-err-bg text-err-ink' : 'bg-hover',
         )}
         style={{ height: LAYOUT.header }}
+        onPointerDown={onDragStart}
+        onPointerMove={onDrag}
+        onPointerUp={onDragEnd}
+        onPointerCancel={onDragEnd}
       >
         <span className="truncate">{n.title}</span>
         {parsed?.has(n.id) && (
@@ -936,9 +979,9 @@ function Card({
               onMenu(r, e.clientX, e.clientY)
             }}
             className={cn(
-              'group/row relative flex cursor-default gap-0 border-border/60 border-t px-2.5 outline-none hover:bg-row-hover',
+              'group/row relative flex cursor-default gap-0 px-2.5 outline-none hover:bg-hover',
               wrap ? 'items-start py-[3px] leading-[18px]' : 'items-center',
-              selected === r.id && 'bg-row-selected shadow-[inset_2px_0_0_var(--brand)]',
+              selected === r.id && 'bg-row-selected hover:bg-row-selected',
               currentRow === r.id && 'ring-1 ring-brand ring-inset',
               searchOn && !isMatch && !under && 'opacity-45',
             )}
@@ -1023,7 +1066,7 @@ function Card({
                   onToggle(r)
                 }}
                 className={cn(
-                  'absolute top-1/2 -right-[7px] z-10 flex size-3.5 -translate-y-1/2 items-center justify-center border bg-card text-muted-foreground hover:border-brand hover:text-foreground',
+                  'absolute top-1/2 -right-[7px] z-10 flex size-3.5 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-card text-muted-foreground hover:border-brand hover:text-foreground',
                   r.open && selected === r.id && 'border-brand text-brand',
                 )}
               >
@@ -1164,7 +1207,8 @@ function SettingsPanel({
   settings: DiagramSettings
   onChange: (patch: Partial<DiagramSettings>) => void
 }) {
-  const row = 'flex min-h-10 items-center justify-between gap-3 border-b px-3.5 py-1.5'
+  // soft · popover (04.14): 34px rows with no rules, labels in sans 12/500.
+  const row = 'flex h-[34px] items-center justify-between gap-3 font-medium text-foreground text-small'
   const num = (value: number, min: number, max: number, set: (n: number) => void, label: string) => (
     <input
       type="number"
@@ -1176,17 +1220,18 @@ function SettingsPanel({
         const n = Number(e.target.value)
         if (Number.isInteger(n) && n >= min && n <= max) set(n)
       }}
-      className="h-7 w-16 border bg-background px-2 font-mono text-xs outline-none focus-visible:border-ring"
+      className="h-6 w-16 rounded-[11px] bg-canvas pr-1 pl-2.5 font-medium font-mono text-foreground text-small outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
     />
   )
   return (
-    <div className="flex flex-col text-xs">
-      <div className="px-3.5 pt-3 pb-1 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-        Diagram
-      </div>
+    <div className="flex flex-col gap-1 px-3.5 py-3 text-small">
+      <div className="font-medium text-[11px] text-muted-foreground leading-[14px]">Diagram</div>
       <div className={row}>
         <span>Direction</span>
-        <fieldset className="m-0 flex min-w-0 border p-0" aria-label="Direction">
+        <fieldset
+          className="m-0 flex h-6 min-w-0 items-center gap-0.5 rounded-[11px] border-0 bg-canvas p-0.5"
+          aria-label="Direction"
+        >
           {(
             [
               ['lr', 'Left → right'],
@@ -1199,8 +1244,10 @@ function SettingsPanel({
               aria-pressed={settings.direction === v}
               onClick={() => onChange({ direction: v })}
               className={cn(
-                'h-7 px-2.5 text-xs',
-                settings.direction === v ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+                'h-[18px] rounded-[9px] px-2.5 font-medium text-small',
+                settings.direction === v
+                  ? 'bg-surface text-foreground shadow-[0_1px_2px_rgb(17_18_20/8%)]'
+                  : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {label}
@@ -1210,7 +1257,7 @@ function SettingsPanel({
       </div>
       <div className={row}>
         <span>Value types</span>
-        <span className="font-mono text-[11px] text-muted-foreground">
+        <span className="font-mono font-normal text-[11px] text-muted-foreground">
           <span className="text-syntax-string">str</span> · <span className="text-syntax-number">num</span> ·{' '}
           <span className="text-syntax-literal">bool</span> shown by colour
         </span>
@@ -1235,9 +1282,9 @@ function SettingsPanel({
           onCheckedChange={(v) => onChange({ remember: v })}
         />
       </div>
-      <p className="flex gap-2 px-3.5 py-3 text-[11px] text-muted-foreground leading-relaxed">
+      <p className="flex gap-2 pt-1.5 font-mono text-[11px] text-muted-foreground leading-4">
         <LockIcon className="mt-0.5 size-3 shrink-0" />
-        Masked fields stay masked here and in Export image (source settings). Saved in this browser.
+        Redacted values stay removed here, in copy and in exports. No original value is available.
       </p>
     </div>
   )
@@ -1281,7 +1328,7 @@ function Minimap({
       aria-label="Minimap"
       width={MINI_W}
       height={MINI_H}
-      className="absolute right-3 bottom-4 cursor-pointer border bg-card shadow-sm"
+      className="absolute right-3 bottom-4 cursor-pointer rounded-lg bg-card shadow-[0_6px_20px_rgb(17_18_20/10%)]"
       onPointerDown={(e) => {
         dragging.current = true
         e.currentTarget.setPointerCapture?.(e.pointerId)

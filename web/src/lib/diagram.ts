@@ -400,17 +400,25 @@ export function layoutGraph(
     height = Math.max(height, b.y + b.h)
   }
 
-  const edges = g.edges.flatMap((e) => {
+  const edges = layoutEdges(g, boxes, opts.direction)
+  return { boxes, edges, width, height }
+}
+
+/** The connectors from each parent row to its child card, for boxes wherever they sit. */
+export function layoutEdges(g: Graph, boxes: Map<string, Box>, direction: 'lr' | 'tb'): Layout['edges'] {
+  const L = LAYOUT
+  return g.edges.flatMap((e) => {
     const p = boxes.get(e.from)
     const c = boxes.get(e.to)
     if (!p || !c) return []
     const x1 = p.x + p.w
     const y1 = p.y + p.rowY[e.row] + p.rowH[e.row] / 2
     let d: string
-    if (opts.direction === 'lr') {
+    if (direction === 'lr') {
       const y2 = c.y + L.header / 2
-      const xm = x1 + L.gapX / 2
-      d = `M${x1} ${y1}H${xm}V${y2}H${c.x}`
+      // A card dragged behind its parent still gets a line: out, down, back to its left edge.
+      const xm = c.x > x1 + 8 ? x1 + Math.min(L.gapX / 2, (c.x - x1) / 2) : x1 + 12
+      d = c.x > x1 + 8 ? `M${x1} ${y1}H${xm}V${y2}H${c.x}` : `M${x1} ${y1}H${xm}V${y2}H${c.x - 12}H${c.x}`
     } else {
       const x2 = c.x + 20
       const ym = c.y - L.gapX / 2
@@ -418,7 +426,30 @@ export function layoutGraph(
     }
     return [{ key: `${e.from}>${e.to}`, d, from: e.from, to: e.to, row: e.row }]
   })
-  return { boxes, edges, width, height }
+}
+
+/**
+ * The layout with cards the user dragged moved by their offsets: edges follow,
+ * and the canvas grows to hold them (nothing moves above or left of 0).
+ */
+export function moveCards(
+  base: Layout,
+  g: Graph,
+  offsets: ReadonlyMap<string, { x: number; y: number }>,
+  direction: 'lr' | 'tb',
+): Layout {
+  if (!offsets.size) return base
+  const boxes = new Map<string, Box>()
+  let width = 0
+  let height = 0
+  for (const [id, b] of base.boxes) {
+    const o = offsets.get(id)
+    const nb = o ? { ...b, x: Math.max(0, b.x + o.x), y: Math.max(0, b.y + o.y) } : b
+    boxes.set(id, nb)
+    width = Math.max(width, nb.x + nb.w)
+    height = Math.max(height, nb.y + nb.h)
+  }
+  return { boxes, edges: layoutEdges(g, boxes, direction), width, height }
 }
 
 /** Scale and offset that fit `w × h` inside the viewport (never above 100%). */

@@ -17,19 +17,20 @@ function NodeCard({ node, selected, onSelect }: { node: FlowNode; selected: bool
       data-node={node.index}
       onClick={onSelect}
       className={cn(
-        'flex w-full flex-col gap-1 border bg-card px-3 py-2 text-left font-mono text-xs hover:bg-row-hover',
-        node.error && 'border-status-err/50 bg-status-err/10',
-        node.warn && 'border-status-warn/50 bg-status-warn/10',
-        selected && 'outline-2 outline-brand',
+        // soft · flow node (04.19): a white card at radius 16; errors on the error tint; selection rings in brand.
+        'flex w-full flex-col gap-1.5 rounded-2xl bg-card px-4 py-3.5 text-left text-small outline-none transition-shadow hover:shadow-[0_6px_20px_rgb(17_18_20/8%)] focus-visible:ring-2 focus-visible:ring-ring/35',
+        node.error && 'bg-row-error',
+        node.warn && 'bg-warn-tint',
+        selected && 'shadow-[0_0_0_2px_rgb(79_85_224/35%),0_6px_20px_rgb(17_18_20/8%)]',
       )}
     >
       <span className="flex items-center gap-2">
         <StatusDot status={nodeTone(node)} />
-        <span className="min-w-0 flex-1 truncate font-medium text-[13px]">{node.name}</span>
+        <span className="min-w-0 flex-1 truncate font-medium font-mono text-[13px] text-foreground">{node.name}</span>
         <span
           className={cn(
-            'tabular-nums',
-            node.error ? 'text-status-err' : node.warn ? 'text-status-warn' : 'text-muted-foreground',
+            'font-mono tabular-nums',
+            node.error ? 'text-err-ink' : node.warn ? 'text-warn-ink' : 'text-muted-foreground',
           )}
         >
           {fmtDuration(node.duration_ms)}
@@ -39,14 +40,14 @@ function NodeCard({ node, selected, onSelect }: { node: FlowNode; selected: bool
         <span
           className={cn(
             'truncate',
-            node.error ? 'text-status-err' : node.warn ? 'text-status-warn' : 'text-muted-foreground',
+            node.error ? 'text-err-ink' : node.warn ? 'text-warn-ink' : 'text-muted-foreground',
           )}
         >
           {node.summary}
         </span>
       )}
       {node.children.length > 0 && (
-        <span className="mt-1 flex flex-col gap-1 border border-dashed p-1.5">
+        <span className="mt-1 flex flex-col gap-1 rounded-lg bg-canvas p-2 font-mono">
           {node.children.map((c, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: children never reorder
             <span key={i} className="flex items-center gap-2">
@@ -97,7 +98,7 @@ function Connector({ edge, lanes, nodes }: { edge: FlowEdge; lanes: string[]; no
     <div
       className={cn(
         'flex items-center gap-2 pl-4 font-mono text-[11px]',
-        edge.kind === 'retry' ? 'text-status-warn' : 'text-muted-foreground',
+        edge.kind === 'retry' ? 'text-warn-ink' : 'text-muted-foreground',
       )}
       style={{ gridColumn: toLane + 1 }}
     >
@@ -115,7 +116,7 @@ function Connector({ edge, lanes, nodes }: { edge: FlowEdge; lanes: string[]; no
 
 function RunCard({ item, onExpand }: { item: Extract<FlowItem, { kind: 'run' }>; onExpand: () => void }) {
   return (
-    <div className="flex items-center gap-3 border border-dashed bg-card/50 px-3 py-2 font-mono text-xs">
+    <div className="flex items-center gap-3 rounded-2xl border border-sunken border-dashed bg-card/60 px-4 py-3 font-mono text-xs">
       <ChevronsUpDownIcon className="size-3.5 text-muted-foreground" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-medium text-[13px]">{item.nodes.length} steps collapsed</span>
@@ -159,7 +160,10 @@ export function FlowGraph({
   const foldable = flow.nodes.length > 8 || items.some((i) => i.kind === 'run') || expanded.size > 0 || expandAll
 
   return (
-    <section aria-label="Flow steps" className="relative flex min-h-0 flex-1 flex-col border">
+    <section
+      aria-label="Flow steps"
+      className="relative flex min-h-0 flex-1 flex-col overflow-clip rounded-[11px] bg-background"
+    >
       {foldable && (
         <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
           <ToggleGroup
@@ -219,7 +223,7 @@ export function FlowGraph({
           })}
         </div>
       </div>
-      <div className="absolute bottom-3 left-3 flex items-center border bg-popover font-mono text-xs">
+      <div className="absolute bottom-3 left-3 flex h-7 items-center rounded-full bg-card px-0.5 font-mono text-xs shadow-[0_6px_20px_rgb(17_18_20/8%)] *:rounded-full">
         <Button
           variant="ghost"
           size="icon-sm"
