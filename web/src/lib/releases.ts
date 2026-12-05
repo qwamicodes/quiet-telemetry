@@ -44,6 +44,28 @@ const TAG_URL = (v: string) => `https://github.com/qwamicodes/quiet-telemetry/re
 
 const NOTES: Omit<ReleaseNotes, 'url'>[] = [
   {
+    version: '0.1.7',
+    date: '5 Dec 2026',
+    title: 'The skill’s lines, read as written',
+    new: [
+      {
+        title: 'Retries show in the stream',
+        text: 'An attempt the queue will retry reads `2 retries left`, from the skill’s `retry.retries_left`.',
+      },
+    ],
+    improved: [
+      { title: 'Request rows name their route once', text: '`GET /orders → 200`, not `GET /orders 200 → 200`.' },
+      { title: 'Errors read by their message when the type name says nothing' },
+      { title: 'Flows are titled by route template', text: '`POST /orders/:user`, not one user’s path.' },
+      { title: 'Logging setup reads the language and body capture off your lines' },
+    ],
+    fixed: [
+      { title: 'A worker’s Overview names job_id, like its stream' },
+      { title: 'Route mutes read `request.route`' },
+      { title: 'The lint no longer flags boot lines or scheduled runs' },
+    ],
+  },
+  {
     version: '0.1.6',
     date: '5 Dec 2026',
     title: 'Settings, storage and the guide in the soft look',
