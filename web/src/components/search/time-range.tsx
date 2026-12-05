@@ -50,7 +50,8 @@ export function WindowBrush({
   return (
     <figure aria-label="Lines in the window" className="flex flex-col gap-1">
       <div
-        className="flex h-9 cursor-crosshair touch-none select-none items-end gap-px"
+        // soft · window ruler (05.2): a grey track of ticks; the picked range ticks in brand on a brand tint.
+        className="flex h-8 cursor-crosshair touch-none select-none items-stretch overflow-hidden rounded-lg bg-canvas px-1.5"
         onPointerUp={finish}
         onPointerLeave={finish}
       >
@@ -66,11 +67,11 @@ export function WindowBrush({
               setDrag([i, i])
             }}
             onPointerEnter={() => drag && setDrag([drag[0], i])}
-            className={cn('flex h-full flex-1 items-end', inRange(i) && 'bg-brand/15')}
+            className={cn('flex h-full flex-1 items-center justify-center', inRange(i) && 'bg-brand-tint')}
           >
             <span
-              className={cn('w-full', inRange(i) ? 'bg-brand' : 'bg-muted-foreground/35')}
-              style={{ height: `${b.count ? Math.max(8, (b.count / max) * 100) : 4}%` }}
+              className={cn('w-0.5 rounded-full', inRange(i) ? 'bg-brand' : 'bg-faint/70')}
+              style={{ height: `${b.count ? Math.round(6 + (b.count / max) * 8) : 4}px` }}
             />
           </span>
         ))}
@@ -276,12 +277,14 @@ export function TimeRange({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="outline" className="h-9 font-normal" />}>
+      <PopoverTrigger
+        render={<Button variant="outline" className="h-9 rounded-[11px] px-2.5 font-medium text-small" />}
+      >
         <ClockIcon />
         {label}
         <ChevronDownIcon className="text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent align="end" className={cn('gap-0 p-0', timeline ? 'w-[420px]' : 'w-80')}>
+      <PopoverContent align="end" className={cn('gap-0 rounded-2xl p-0', timeline ? 'w-[420px]' : 'w-80')}>
         <div className="flex flex-col p-1" role="listbox" aria-label="Time range">
           {ranges.map((r) => {
             const on = !from && r === range
@@ -295,11 +298,11 @@ export function TimeRange({
                   onRange(r)
                   setOpen(false)
                 }}
-                className="flex h-8 items-center gap-2 px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent aria-selected:bg-accent"
+                className="flex h-[30px] items-center gap-2 rounded-[9px] px-2 text-left font-medium text-small outline-none hover:bg-hover focus-visible:bg-hover aria-selected:bg-hover"
               >
                 <CheckIcon className={on ? 'size-3.5' : 'size-3.5 opacity-0'} />
                 <span className="flex-1">{LABEL[r]}</span>
-                <span className="font-mono text-muted-foreground text-xs">
+                <span className="font-mono font-normal text-[11px] text-muted-foreground">
                   {r}
                   {!timeline && RANGE_MS[r] === retentionMs ? ' · whole window' : ''}
                 </span>
@@ -308,7 +311,7 @@ export function TimeRange({
           })}
         </div>
         <div className="border-t p-3">
-          <p className="mb-2 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+          <p className="mb-2 font-medium text-[11px] text-muted-foreground leading-[14px]">
             {timeline ? 'Available history' : `${fmtWindow(retentionMs)} window`}
           </p>
           {timeline ? (
@@ -337,7 +340,7 @@ export function TimeRange({
           )}
         </div>
         <div className="border-t p-3">
-          <p className="mb-2 font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">Custom range</p>
+          <p className="mb-2 font-medium text-[11px] text-muted-foreground leading-[14px]">Custom range</p>
           <div className="flex items-center gap-2">
             <input
               type="text"
@@ -346,7 +349,7 @@ export function TimeRange({
               value={start}
               onChange={(e) => setStart(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && apply()}
-              className="h-8 min-w-0 flex-1 border bg-transparent px-2 font-mono text-xs outline-none focus:border-ring aria-invalid:border-status-err"
+              className="h-8 min-w-0 flex-1 rounded-[11px] bg-canvas px-2.5 font-mono text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/35 aria-invalid:ring-2 aria-invalid:ring-destructive/35"
             />
             <span className="text-muted-foreground">→</span>
             <input
@@ -357,10 +360,10 @@ export function TimeRange({
               placeholder="now"
               onChange={(e) => setEnd(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && apply()}
-              className="h-8 min-w-0 flex-1 border bg-transparent px-2 font-mono text-xs outline-none focus:border-ring aria-invalid:border-status-err"
+              className="h-8 min-w-0 flex-1 rounded-[11px] bg-canvas px-2.5 font-mono text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/35 aria-invalid:ring-2 aria-invalid:ring-destructive/35"
             />
           </div>
-          <p className="mt-2 text-muted-foreground text-xs">
+          <p className="mt-2 text-[11px] text-muted-foreground leading-4">
             Times in {tz}
             {tzShort ? ` (${tzShort})` : ''}.{' '}
             {timeline

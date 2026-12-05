@@ -570,7 +570,7 @@ function FlowView({
           defaultGzip={false}
           summary={
             <>
-              <div className="flex min-h-7 items-center gap-3 border-border/60 border-b py-1">
+              <div className="flex min-h-7 items-center gap-3 py-1">
                 <span className="w-24 shrink-0 font-mono text-muted-foreground text-xs">flow</span>
                 <span className="truncate font-mono text-xs">
                   {flow.ids.map((i, n) => (
@@ -581,10 +581,13 @@ function FlowView({
                   ))}
                 </span>
               </div>
-              <div className="flex min-h-7 flex-wrap items-center gap-1.5 border-border/60 border-b py-1">
+              <div className="flex min-h-7 flex-wrap items-center gap-1.5 py-1">
                 <span className="w-24 shrink-0 font-mono text-muted-foreground text-xs">sources</span>
                 {flow.sources.map((s) => (
-                  <span key={s} className="border px-1.5 font-mono text-xs">
+                  <span
+                    key={s}
+                    className="flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground"
+                  >
                     {s}
                   </span>
                 ))}
@@ -798,9 +801,11 @@ function RetainedStrip({ retained, back }: { retained: RetainedFlow; back?: stri
   return (
     <section
       aria-label="Retained history"
-      className="mb-4 flex min-h-12 shrink-0 items-center gap-3 border bg-card px-3.5 py-2 text-[13px]"
+      className="mb-4 flex min-h-12 shrink-0 items-center gap-3 rounded-xl bg-card px-3.5 py-2 text-[13px]"
     >
-      <span className="border px-1.5 font-mono text-[11px] text-muted-foreground leading-[18px]">Retained history</span>
+      <span className="flex h-[18px] items-center rounded-full bg-brand-tint px-1.5 font-medium font-mono text-[11px] text-brand">
+        Retained history
+      </span>
       <span>
         {fmtDYT(retained.at)} · {retained.location === 'garage-local' ? 'Garage' : retained.location}
       </span>

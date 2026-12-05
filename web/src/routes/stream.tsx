@@ -769,12 +769,14 @@ export function StreamPage() {
           rangeNote="from the stream view"
           summary={
             <>
-              <div className="flex min-h-7 items-center gap-3 border-border/60 border-b py-1">
+              <div className="flex min-h-7 items-center gap-3 py-1">
                 <span className="w-24 shrink-0 font-mono text-muted-foreground text-xs">source</span>
-                <span className="rounded-sm bg-secondary px-1.5 font-mono text-xs">{sourceName}</span>
+                <span className="flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+                  {sourceName}
+                </span>
                 <span className="font-mono text-muted-foreground text-xs">{info?.kind}</span>
               </div>
-              <div className="flex min-h-7 flex-wrap items-center gap-1.5 border-border/60 border-b py-1">
+              <div className="flex min-h-7 flex-wrap items-center gap-1.5 py-1">
                 <span className="w-24 shrink-0 font-mono text-muted-foreground text-xs">filters</span>
                 {chips.map((c) => (
                   <FilterChip key={c} chip={c} />

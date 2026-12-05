@@ -367,6 +367,8 @@ export default function DiagramView({ line, full, onFullChange, onExit, parsed }
   // Drag the background to pan.
   const drag = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null)
   const onPointerDown = (e: React.PointerEvent) => {
+    // Portaled popovers (settings, menus) bubble through React to here: only pan from the canvas itself.
+    if (!e.currentTarget.contains(e.target as Node)) return
     if (e.button !== 0 || (e.target as HTMLElement).closest('[data-card],[data-ui]')) return
     drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }
     ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)

@@ -166,7 +166,7 @@ function Progress({ j }: { j: Job }) {
   const pct = j.ready ? 100 : Math.min(99, Math.floor((j.done / Math.max(1, j.total)) * 100))
   const left = j.etaMs != null ? Math.max(1, Math.round(j.etaMs / 1000)) : null
   return (
-    <section aria-label="Export progress" className="flex flex-col gap-2 border bg-background/40 p-3">
+    <section aria-label="Export progress" className="flex flex-col gap-2 rounded-2xl bg-hover p-3">
       <div className="flex items-center gap-3 font-mono text-xs">
         <StatusDot status={j.ready ? 'ok' : 'warn'} />
         <span className="font-sans font-medium text-sm">
@@ -180,14 +180,14 @@ function Progress({ j }: { j: Job }) {
         )}
         <span className="flex-1" />
         {!j.ready && (
-          <Button variant="outline" size="xs" onClick={() => cancelServerExport()}>
+          <Button variant="secondary" size="xs" onClick={() => cancelServerExport()}>
             <XIcon />
             Cancel
           </Button>
         )}
       </div>
-      <div className="h-1 bg-muted">
-        <div className="h-full bg-brand transition-[width]" style={{ width: `${pct}%` }} />
+      <div className="h-1 overflow-hidden rounded-full bg-track">
+        <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${pct}%` }} />
       </div>
       <p className="text-muted-foreground text-xs">
         Export uses a saved snapshot. You can close this and download when ready. Sampled-out or expired events cannot
@@ -201,9 +201,11 @@ function Progress({ j }: { j: Job }) {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-7 items-center gap-3 border-border/60 border-b py-1 last:border-b-0">
+    <div className="flex min-h-7 items-center gap-3 py-1">
       <span className="w-24 shrink-0 font-mono text-muted-foreground text-xs">{label}</span>
-      <div className="flex min-w-0 flex-1 items-center gap-2 font-mono text-xs">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 break-all font-mono text-foreground text-xs">
+        {children}
+      </div>
     </div>
   )
 }
@@ -223,10 +225,10 @@ function Option({
 }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the Switch inside is the control
-    <label className="flex items-center justify-between gap-6 border-b py-3 last:border-b-0">
-      <span>
-        <span className={cn('block font-medium text-sm', disabled && 'text-muted-foreground')}>{title}</span>
-        <span className="block text-muted-foreground text-xs">{hint}</span>
+    <label className={cn('flex items-center justify-between gap-4 py-2.5', disabled && 'opacity-50')}>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-medium text-[13px] text-foreground leading-[18px]">{title}</span>
+        <span className="text-muted-foreground text-small leading-[18px]">{hint}</span>
       </span>
       <Switch aria-label={title} checked={checked} onCheckedChange={onChange} disabled={disabled} />
     </label>
@@ -350,13 +352,14 @@ export function ExportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] gap-5 overflow-y-auto p-6 sm:max-w-[620px]">
-        <DialogHeader>
-          <DialogTitle className="text-base">{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+      {/* soft · dialog (05.4–05.6): 600 wide at radius 16; the summary sits in a grey well. */}
+      <DialogContent className="max-h-[92vh] gap-4 overflow-y-auto rounded-2xl px-6 py-5 sm:max-w-[600px]">
+        <DialogHeader className="gap-1">
+          <DialogTitle className="font-semibold text-lg tracking-[-0.01em]">{title}</DialogTitle>
+          <DialogDescription className="text-small">{description}</DialogDescription>
         </DialogHeader>
 
-        <div className="border bg-background/40 px-3 py-1">
+        <div className="flex min-w-0 flex-col rounded-2xl bg-hover px-3 pt-1 pb-3">
           {summary}
           {muted && (
             <Row label="muted lines">
@@ -398,8 +401,8 @@ export function ExportDialog({
               </>
             )}
           </Row>
-          <div className="flex items-center gap-2 py-2 font-mono text-muted-foreground text-xs">
-            <InfoIcon className="size-3.5" />
+          <div className="flex items-center gap-2 pt-2 font-mono text-foreground text-xs">
+            <InfoIcon className="size-3 shrink-0 text-muted-foreground" />
             {footnote
               ? footnote({ total, bytes })
               : total == null
@@ -409,31 +412,34 @@ export function ExportDialog({
         </div>
 
         <section className="flex flex-col gap-2">
-          <h3 className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">Format</h3>
+          <h3 className="font-medium text-[11px] text-muted-foreground leading-[14px]">Format</h3>
           <RadioGroup
             aria-label="Format"
             value={opts.format}
             onValueChange={(v) => set({ format: v as ExportFormat })}
-            className="grid-cols-3"
+            className="grid-cols-3 gap-2"
           >
             {FORMATS.map((f) => (
               // biome-ignore lint/a11y/noLabelWithoutControl: the radio inside is the control
               <label
                 key={f.value}
                 className={cn(
-                  'flex cursor-pointer gap-2.5 border p-3 hover:bg-accent/40',
-                  opts.format === f.value && 'border-brand bg-brand/10',
+                  'flex min-w-0 cursor-pointer items-start gap-2.5 rounded-2xl bg-hover px-3 py-2.5 hover:bg-canvas',
+                  opts.format === f.value &&
+                    'bg-row-selected shadow-[0_0_0_2px_rgb(79_85_224/35%)] hover:bg-row-selected',
                 )}
               >
                 <RadioGroupItem value={f.value} aria-label={f.title} className="mt-0.5" />
-                <span>
-                  <span className="flex items-center gap-2 font-medium text-sm">
+                <span className="flex min-w-0 flex-col gap-[3px]">
+                  <span className="flex items-center gap-1.5 font-semibold text-[13px] leading-[18px]">
                     {f.title}
                     {f.value === 'ndjson' && (
-                      <span className="border px-1 font-mono text-[10px] text-muted-foreground">default</span>
+                      <span className="flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
+                        default
+                      </span>
                     )}
                   </span>
-                  <span className="block text-muted-foreground text-xs">
+                  <span className="block text-[11px] text-muted-foreground leading-4">
                     {opts.format === f.value && f.picked ? f.picked : f.hint}
                   </span>
                 </span>
@@ -445,7 +451,7 @@ export function ExportDialog({
         {opts.format === 'csv' && (
           <section className="flex flex-col gap-2" aria-label="Columns">
             <div className="flex items-center justify-between">
-              <h3 className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+              <h3 className="font-medium text-[11px] text-muted-foreground leading-[14px]">
                 Columns · drag to reorder
               </h3>
               <Button variant="ghost" size="xs" onClick={() => set({ columns: DEFAULT_COLUMNS })}>
@@ -465,8 +471,8 @@ export function ExportDialog({
                   onDragEnd={() => setDrag(null)}
                   title={`Column ${i + 1}`}
                   className={cn(
-                    'flex h-7 items-center gap-1.5 border border-brand/40 bg-brand/5 px-1.5',
-                    drag === c && 'bg-brand/15',
+                    'flex h-7 items-center gap-1.5 rounded-full bg-brand-tint pr-2.5 pl-1.5',
+                    drag === c && 'bg-brand/20',
                   )}
                 >
                   <GripVerticalIcon className="size-3.5 cursor-grab text-muted-foreground" aria-hidden />
@@ -481,7 +487,7 @@ export function ExportDialog({
                 // biome-ignore lint/a11y/noLabelWithoutControl: the checkbox inside is the control
                 <label
                   key={c}
-                  className="flex h-7 cursor-pointer items-center gap-1.5 border px-1.5 hover:text-foreground"
+                  className="flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-hover pr-2.5 pl-1.5 hover:text-foreground"
                 >
                   <Checkbox checked={false} onCheckedChange={() => toggleColumn(c, true)} aria-label={`Add ${c}`} />
                   {c}
@@ -492,8 +498,8 @@ export function ExportDialog({
           </section>
         )}
 
-        <section>
-          <h3 className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">Options</h3>
+        <section className="flex flex-col">
+          <h3 className="font-medium text-[11px] text-muted-foreground leading-[14px]">Options</h3>
           <Option
             title="Include stored JSON"
             hint={
@@ -505,10 +511,10 @@ export function ExportDialog({
             disabled={opts.format === 'ndjson'}
             onChange={(raw) => set({ raw })}
           />
-          <div className="flex items-center justify-between gap-6 border-b py-3">
-            <span>
-              <span className="block font-medium text-sm">Redaction always applied</span>
-              <span className="block text-muted-foreground text-xs">
+          <div className="flex items-center justify-between gap-4 py-2.5">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-medium text-[13px] text-foreground leading-[18px]">Redaction always applied</span>
+              <span className="text-muted-foreground text-small leading-[18px]">
                 {member
                   ? 'Secrets stay redacted. Members’ exports also mask email, phone, name, IP and user agent.'
                   : 'Secrets stay redacted. Email and phone stay visible unless your source rules hide them.'}
@@ -532,7 +538,7 @@ export function ExportDialog({
             </p>
             <pre
               data-testid="curl"
-              className="overflow-x-auto whitespace-pre-wrap break-all border bg-background p-3 font-mono text-xs"
+              className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-hover p-3 font-mono text-xs"
             >
               {curl}
             </pre>
@@ -541,17 +547,17 @@ export function ExportDialog({
 
         {running && <Progress j={running} />}
 
-        <footer className="flex items-center gap-2">
+        <footer className="flex items-center gap-2 pt-1">
           <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate font-mono text-muted-foreground text-xs">
             <FileDownIcon className="size-3.5 shrink-0" />
             {running ? running.file : file}
           </span>
           {running ? (
-            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+            <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
               Close
             </Button>
           ) : (
-            <Button variant="outline" size="sm" onClick={onCopy} disabled={busy}>
+            <Button variant="secondary" size="sm" onClick={onCopy} disabled={busy}>
               {curl ? <CheckIcon /> : <TerminalIcon />}
               {curl ? 'Copied' : 'Copy curl'}
             </Button>
@@ -611,7 +617,7 @@ function FieldAdder({ onAdd }: { onAdd: (c: string) => void }) {
       autoFocus
       aria-label="Field path"
       placeholder="field.path"
-      className="h-6 w-32 border bg-transparent px-1.5 font-mono text-xs outline-none focus:border-ring"
+      className="h-7 w-32 rounded-full bg-hover px-2.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
       value={v}
       onChange={(e) => setV(e.target.value)}
       onBlur={() => setEditing(false)}
