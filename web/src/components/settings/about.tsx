@@ -19,6 +19,7 @@ import {
 import { isOwner, useMe } from '@/lib/auth-api'
 import { dockerEndpoint, dockerEngine } from '@/lib/docker'
 import { fmtBytes, fmtDay, fmtTime, getDisplayTimeZone, publicOrigin } from '@/lib/format'
+import { openChangelog } from '@/lib/releases'
 import { useSaveGeneral, useSettings } from '@/lib/settings-api'
 import { toast } from '@/lib/toast'
 
@@ -67,13 +68,8 @@ function UpdateCallout({ latest, running }: { latest: Release; running: string }
           {bumpKind(latest.tag_name, running)}
         </span>
         <span className="flex-1" />
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={<a href={latest.html_url} target="_blank" rel="noreferrer" />}
-        >
-          Changelog <ExternalLinkIcon />
+        <Button variant="ghost" size="sm" onClick={() => openChangelog(latest.tag_name)}>
+          What's new
         </Button>
       </div>
       {bullets.length > 0 && (
@@ -162,7 +158,12 @@ export function About() {
 
   return (
     <div className="flex max-w-190 flex-col gap-5">
-      <PageHeader title="About" sub="quiet · a calm realtime log viewer" />
+      <div className="flex items-end justify-between gap-4">
+        <PageHeader title="About" sub="quiet · a calm realtime log viewer" />
+        <Button variant="outline" onClick={() => openChangelog()}>
+          Changelog
+        </Button>
+      </div>
       <div className="flex gap-3">
         <Stat
           label="Running"

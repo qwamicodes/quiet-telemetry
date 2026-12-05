@@ -1,5 +1,6 @@
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { type CSSProperties, useState } from 'react'
+import { ChangelogSheet } from '@/components/changelog/changelog-sheet'
 import { CommandPalette } from '@/components/command-palette'
 import { MobileTabBar } from '@/components/mobile/tab-bar'
 import { useIsMobile } from '@/components/mobile/use-mobile'
@@ -98,6 +99,7 @@ export function AppShell() {
         <ShortcutsSheet open={keys} onOpenChange={setKeys} />
         <SessionExpired />
         <WhatsNewSheet />
+        <ChangelogSheet />
       </div>
     </SidebarProvider>
   )

@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Marker } from '@/components/whats-new/marker'
 import { useSources } from '@/lib/api'
+import { openChangelog } from '@/lib/releases'
 import {
-  CHANGELOG_URL,
   CHANGES,
   type Change,
   OLD_FORMAT,
@@ -138,7 +138,14 @@ export function WhatsNewSheet() {
           <span className="min-w-0 flex-1 text-muted-foreground text-xs leading-4">
             Markers clear when you open each change, or at the next version.
           </span>
-          <Button variant="outline" size="sm" render={<a href={CHANGELOG_URL} target="_blank" rel="noreferrer" />}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setOpen(false)
+              openChangelog(RELEASE)
+            }}
+          >
             Full changelog
           </Button>
           <Button size="sm" onClick={w.markAllSeen} disabled={!w.active || w.unseen.length === 0}>

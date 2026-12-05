@@ -1,6 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { KeyboardIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { UpdateCard } from '@/components/changelog/update-card'
 import { Logo } from '@/components/logo'
 import { SIDEBAR_ID, SidebarResizeHandle } from '@/components/sidebar-resize'
 import { SourceGroupHeader } from '@/components/source-group-header'
@@ -205,6 +206,7 @@ export function Sidebar({
         </Link>
       </div>
 
+      <UpdateCard />
       <div className="relative">
         <UserMenu />
         {onOpenShortcuts && (
