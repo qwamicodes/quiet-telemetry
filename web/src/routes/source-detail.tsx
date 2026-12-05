@@ -296,6 +296,14 @@ function useDayHistogram(name: string, windowMs: number) {
   })
 }
 
+/** The bucket's tick colour: the level most of its lines carry, like the row sparkline (06.2). */
+function tickTone(b: { count: number; warn: number; error: number }): string {
+  if (b.count === 0) return 'bg-faint/50'
+  if (b.error * 2 > b.count) return 'bg-err'
+  if (b.warn * 2 > b.count) return 'bg-warn'
+  return 'bg-brand'
+}
+
 export function DayHistogram({ name, windowMs }: { name: string; windowMs: number }) {
   const r = useDayHistogram(name, windowMs).data
   const h = r?.histogram ?? []
@@ -303,34 +311,30 @@ export function DayHistogram({ name, windowMs }: { name: string; windowMs: numbe
   const span = r ? r.until - r.since : windowMs
   const ticks = r ? [0.25, 0.5, 0.75].map((f) => r.since + span * f) : []
   return (
-    <section className="flex flex-col gap-2 border bg-card px-4 py-3" aria-label="Lines per 15 minutes">
+    <section className="flex flex-col gap-2.5 rounded-2xl bg-card px-4 py-3.5" aria-label="Lines per 15 minutes">
       <div className="flex items-center justify-between">
         <Caps>Lines per 15 min · {fmtWindow(windowMs)}</Caps>
-        <span className="flex gap-3 font-mono text-[11px] text-muted-foreground">
-          <span>info</span>
-          <span className="text-status-warn">warn</span>
-          <span className="text-status-err">error</span>
+        <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+          <span className="size-1.5 rounded-full bg-brand" />
+          info
+          <span className="ml-1 size-1.5 rounded-full bg-warn" />
+          warn
+          <span className="ml-1 size-1.5 rounded-full bg-err" />
+          error
         </span>
       </div>
-      <div className="flex h-12 items-end gap-px">
+      <div className="flex h-10 items-center justify-between overflow-clip rounded-[11px] bg-canvas px-3">
         {r
-          ? h.map((b, i) => {
-              const info = b.count - b.warn - b.error
-              return (
-                <span
-                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position buckets
-                  key={i}
-                  data-testid="day-bar"
-                  title={`${fmtClock(b.start)} · ${fmtCount(b.count)} lines`}
-                  className="flex flex-1 flex-col-reverse"
-                  style={{ height: b.count ? `${Math.max(6, (b.count / max) * 100)}%` : 0 }}
-                >
-                  <span className="bg-chart-1" style={{ flexGrow: info }} />
-                  <span className="bg-chart-3" style={{ flexGrow: b.warn }} />
-                  <span className="bg-chart-2" style={{ flexGrow: b.error }} />
-                </span>
-              )
-            })
+          ? h.map((b, i) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position buckets
+                key={i}
+                data-testid="day-bar"
+                title={`${fmtClock(b.start)} · ${fmtCount(b.count)} lines`}
+                className={cn('w-[3px] shrink-0 rounded-full', b.count ? '' : 'h-[3px]', tickTone(b))}
+                style={b.count ? { height: Math.max(4, Math.round((b.count / max) * 26)) } : undefined}
+              />
+            ))
           : null}
       </div>
       <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
