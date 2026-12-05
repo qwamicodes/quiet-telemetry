@@ -37,10 +37,10 @@ export function Tag({ children, tone }: { children: ReactNode; tone?: 'ok' | 'wa
   return (
     <span
       className={cn(
-        'inline-flex w-max shrink-0 items-center border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground leading-[14px]',
-        tone === 'ok' && 'bg-row-selected text-status-ok',
-        tone === 'warn' && 'text-status-warn',
-        tone === 'err' && 'text-status-err',
+        'inline-flex h-[18px] w-max shrink-0 items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground leading-[14px]',
+        tone === 'ok' && 'bg-ok-bg text-ok-ink',
+        tone === 'warn' && 'bg-warn-bg text-warn-ink',
+        tone === 'err' && 'bg-err-bg text-err-ink',
       )}
     >
       {children}
@@ -63,10 +63,10 @@ export function Card({
   label?: string
 }) {
   return (
-    <section aria-label={label} className={cn('flex flex-col border bg-card', className)}>
+    <section aria-label={label} className={cn('flex flex-col overflow-clip rounded-2xl bg-card', className)}>
       {title != null && (
-        <div className="flex min-h-10 items-center gap-3 border-b px-4 py-2">
-          <h3 className="flex-1 font-medium text-[13px] leading-[18px]">{title}</h3>
+        <div className="flex min-h-10 items-center gap-3 px-4 py-2">
+          <h3 className="flex-1 font-semibold text-[13px] leading-[18px]">{title}</h3>
           {aside}
         </div>
       )}
@@ -108,7 +108,7 @@ export function KV({
 /** A card row with a top border: `Pending data   143 MB · 14,280 events`. */
 export function Row({ k, children, width = 'w-[200px]' }: { k: ReactNode; children: ReactNode; width?: string }) {
   return (
-    <div className="flex items-center gap-3 border-t px-4 py-3 first:border-t-0">
+    <div className="flex items-center gap-3 border-line border-t px-4 py-3 first:border-t-0">
       <span className={cn('shrink-0 text-xs leading-[18px]', width)}>{k}</span>
       <span className="min-w-0 flex-1 break-words font-mono text-muted-foreground text-xs leading-[18px]">
         {children}
@@ -118,9 +118,9 @@ export function Row({ k, children, width = 'w-[200px]' }: { k: ReactNode; childr
 }
 
 const CALLOUT = {
-  brand: 'bg-card border-l-brand',
-  err: 'bg-level-error-muted border-l-status-err',
-  warn: 'bg-level-warn-muted border-l-status-warn',
+  brand: 'bg-brand-tint',
+  err: 'bg-row-error',
+  warn: 'bg-warn-tint',
 } as const
 
 /** The boards' left-ruled note: brand (info), err, warn. */
@@ -138,9 +138,9 @@ export function Callout({
   role?: 'alert' | 'status'
 }) {
   return (
-    <div role={role} className={cn('flex items-start gap-3 border-l-2 px-4 py-3.5', CALLOUT[tone])}>
+    <div role={role} className={cn('flex items-start gap-3 rounded-2xl px-4 py-3.5', CALLOUT[tone])}>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <p className="font-medium text-[13px] leading-[18px]">{title}</p>
+        <p className="font-semibold text-[13px] leading-[18px]">{title}</p>
         {children && <div className="text-muted-foreground text-xs leading-[18px]">{children}</div>}
       </div>
       {action && <div className="flex shrink-0 gap-3">{action}</div>}
@@ -209,7 +209,7 @@ export function Field({
       <label htmlFor={inputId} className="font-medium text-xs leading-[18px]">
         {label}
       </label>
-      <span className="flex h-8 items-center gap-3 border border-input bg-card px-2.5 focus-within:border-ring">
+      <span className="flex h-8 items-center gap-3 rounded-[11px] bg-canvas px-2.5 focus-within:bg-surface focus-within:ring-2 focus-within:ring-ring/35">
         <input
           id={inputId}
           aria-describedby={hint ? `${inputId}-hint` : undefined}

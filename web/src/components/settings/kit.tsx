@@ -17,7 +17,7 @@ export function PageHeader({
     <header className={cn('flex items-end justify-between gap-4', className)}>
       <div className="flex min-w-0 flex-col gap-1.5">
         <h2 className="font-semibold text-xl leading-6 tracking-tight">{title}</h2>
-        {sub && <p className="text-muted-foreground text-sm">{sub}</p>}
+        {sub && <p className="text-[13px] text-muted-foreground leading-[18px]">{sub}</p>}
       </div>
       {aside && <div className="flex shrink-0 items-center gap-2">{aside}</div>}
     </header>
@@ -40,18 +40,19 @@ export function SettingRow({
   htmlFor?: string
 }) {
   return (
-    <div className="flex items-center justify-between gap-6 border-b py-4">
+    <div className="flex items-center justify-between gap-6 border-line border-b py-4">
       <div className="flex min-w-48 max-w-xl flex-col gap-1">
         {htmlFor ? (
-          <label htmlFor={htmlFor} className="font-medium text-sm">
+          <label htmlFor={htmlFor} className="font-medium text-[13px] leading-[18px]">
             {label}
           </label>
         ) : (
-          <span className="font-medium text-sm">{label}</span>
+          <span className="font-medium text-[13px] leading-[18px]">{label}</span>
         )}
         {hint && <span className="text-muted-foreground text-xs leading-[18px]">{hint}</span>}
       </div>
-      <div className="flex min-w-0 max-w-[55%] shrink-0 flex-col items-end gap-1.5">
+      {/* soft · 07.10: on the canvas, fields are white shapes, 32 tall at radius 11. */}
+      <div className="flex min-w-0 max-w-[55%] shrink-0 flex-col items-end gap-1.5 [&_[data-slot=input]]:h-8 [&_[data-slot=input]]:rounded-[11px] [&_[data-slot=input]]:bg-surface [&_[data-slot=select-trigger]]:h-8 [&_[data-slot=select-trigger]]:rounded-[11px] [&_[data-slot=select-trigger]]:bg-surface [&_[data-slot=toggle-group]]:bg-track">
         {children}
         {under && (
           <span className="max-w-full break-all text-right font-mono text-[11px] text-muted-foreground">{under}</span>

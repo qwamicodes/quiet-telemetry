@@ -103,10 +103,10 @@ export function PolicyTab() {
             disabled={!owner}
             onClick={() => setChoice(c)}
             className={cn(
-              'h-7 border px-3 text-xs leading-4 disabled:opacity-60',
+              'h-[26px] rounded-[9px] px-3 font-medium text-xs leading-4 disabled:opacity-60',
               choice === c
                 ? 'border-foreground bg-foreground text-background'
-                : 'border-input bg-background hover:bg-muted',
+                : 'bg-surface text-ink-2 hover:text-foreground',
             )}
           >
             {c === 'custom' ? 'Custom' : c === 'forever' ? 'Keep indefinitely' : `${c} days`}
@@ -124,7 +124,7 @@ export function PolicyTab() {
           hint="Use a whole number of days. Age is measured from the event’s timestamp."
         />
       )}
-      <div className="flex items-start gap-3 border-y py-5">
+      <div className="flex items-start gap-3 border-line border-y py-5">
         <div className="flex flex-1 flex-col gap-1.5">
           <h3 className="font-medium text-[13px] leading-[18px]">Maximum stored history</h3>
           <p className="text-muted-foreground text-xs leading-[18px]">
@@ -150,7 +150,7 @@ export function PolicyTab() {
             : 'Age-based expiry continues under either policy.'}
         </p>
       </div>
-      <div role="radiogroup" aria-label="When the size limit is reached" className="flex flex-col border">
+      <div role="radiogroup" aria-label="When the size limit is reached" className="flex flex-col gap-2">
         {(
           [
             ['evict', 'Remove oldest history', 'Remove the oldest stored events to make room for new history.'],
@@ -166,8 +166,8 @@ export function PolicyTab() {
             disabled={!owner}
             onClick={() => setAtCap(v)}
             className={cn(
-              'flex items-center gap-3 border-b p-4 text-left last:border-b-0',
-              atCap === v ? 'bg-row-selected' : 'bg-card hover:bg-row-hover',
+              'flex items-center gap-3 rounded-2xl bg-card p-4 text-left',
+              atCap === v ? 'shadow-[0_0_0_2px_rgb(79_85_224/35%)]' : 'hover:bg-hover',
             )}
           >
             <span
@@ -251,7 +251,7 @@ function ShortenDialog({
             This changes the shared policy on every saved connector.
           </DialogDescription>
         </div>
-        <div className="grid grid-cols-2 border bg-card p-4">
+        <div className="grid grid-cols-2 rounded-2xl bg-card p-4">
           {(
             [
               ['Current', label(current)],
@@ -259,7 +259,7 @@ function ShortenDialog({
             ] as const
           ).map(([k, v]) => (
             <div key={k} className="flex flex-col gap-1.5">
-              <span className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">{k}</span>
+              <span className="font-medium font-mono text-[11px] text-muted-foreground">{k}</span>
               <span className="text-[13px] leading-[18px]">{v}</span>
             </div>
           ))}

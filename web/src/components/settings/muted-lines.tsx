@@ -47,7 +47,7 @@ import { cn } from '@/lib/utils'
 
 function Callout({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mt-4 flex gap-2.5 border border-brand/40 bg-brand/5 px-4 py-3">
+    <div className="mt-4 flex gap-2.5 rounded-2xl bg-brand-tint px-4 py-3">
       <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-brand" aria-hidden />
       <div className="flex flex-col gap-0.5">
         <span className="font-medium text-sm">{title}</span>
@@ -120,7 +120,7 @@ export function MutedLinesSettings() {
         sub="Global rules hide matching lines on every source, including new ones."
         aside={
           <>
-            <span className="border px-1.5 py-px font-mono text-[11px] text-muted-foreground">
+            <span className="inline-flex h-[18px] items-center rounded-full bg-track px-1.5 font-medium font-mono text-[11px] text-muted-foreground">
               {owner ? 'owner' : 'member'}
             </span>
             {owner ? (
@@ -150,10 +150,10 @@ export function MutedLinesSettings() {
 
       {global.length === 0 ? (
         <div
-          className="mt-4 flex flex-col items-center gap-3 border border-dashed px-6 py-10 text-center"
+          className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-10 text-center"
           data-testid="muted-empty"
         >
-          <span className="flex size-8 items-center justify-center border bg-secondary text-muted-foreground">
+          <span className="flex size-8 items-center justify-center rounded-full bg-canvas text-muted-foreground">
             <GlobeIcon className="size-3.5" />
           </span>
           <span className="font-semibold text-sm">No global rules yet</span>
@@ -179,8 +179,11 @@ export function MutedLinesSettings() {
           )}
         </div>
       ) : (
-        <table className="mt-4 w-full border bg-card text-sm" aria-label="Global rules">
-          <thead className="border-b font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+        <table
+          className="mt-4 w-full border-separate border-spacing-0 rounded-2xl bg-card text-sm"
+          aria-label="Global rules"
+        >
+          <thead className="font-medium font-mono text-[11px] text-muted-foreground [&_th]:font-medium">
             <tr>
               <th className="px-3 py-2 text-left font-normal">Rule</th>
               <th className="px-3 py-2 text-right font-normal">Hidden · 24h</th>
@@ -194,7 +197,11 @@ export function MutedLinesSettings() {
               const off = offOn(data, r.id)
               const h = hiddenBy(r)
               return (
-                <tr key={r.id} className="border-b hover:bg-muted/30" data-rule={r.id}>
+                <tr
+                  key={r.id}
+                  className="[&:hover>td]:bg-row-hover [&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px]"
+                  data-rule={r.id}
+                >
                   <td className="px-3 py-2.5">
                     <button
                       type="button"
@@ -370,7 +377,7 @@ function DeleteGlobal({
           </DialogDescription>
         </DialogHeader>
         {rule && same.length === 0 && (
-          <div className="flex gap-2.5 border border-brand/40 bg-brand/5 px-3 py-2.5">
+          <div className="flex gap-2.5 rounded-[11px] bg-brand-tint px-3 py-2.5">
             <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-brand" aria-hidden />
             <span className="flex flex-col gap-0.5">
               <span className="font-medium text-sm">No source has its own {rule.value} rule</span>
@@ -379,7 +386,7 @@ function DeleteGlobal({
           </div>
         )}
         {rule && same.length > 0 && (
-          <div className="flex gap-2.5 border px-3 py-2.5">
+          <div className="flex gap-2.5 rounded-[11px] bg-hover px-3 py-2.5">
             <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             <span className="text-muted-foreground text-xs">
               {same.join(', ')} {same.length === 1 ? 'keeps its' : 'keep their'} own {rule.value} rule.
@@ -437,7 +444,7 @@ function RuleDetail({
                 <ShapeChip shape={rule.shape} />
                 <span className="font-mono text-[11px] text-muted-foreground">applies to all sources</span>
               </div>
-              <div className="bg-muted/40 px-3 py-3">
+              <div className="rounded-xl bg-hover px-3 py-3">
                 <Pattern rule={rule} className="text-base" />
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -495,8 +502,8 @@ function RuleDetail({
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 border px-3 py-2.5">
-      <span className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">{label}</span>
+    <div className="flex min-w-0 flex-col gap-1 rounded-[11px] bg-hover px-3 py-2.5">
+      <span className="font-medium font-mono text-[11px] text-muted-foreground">{label}</span>
       <span className="font-mono text-xl">{value}</span>
       <span className="truncate font-mono text-[11px] text-muted-foreground" title={sub}>
         {sub}
@@ -544,18 +551,22 @@ function IncludeDefault({ owner }: { owner: boolean }) {
           onCheckedChange={(v) => set(Boolean(v))}
         />
       </SettingRow>
-      <section aria-label="Which setting wins" className="flex flex-col gap-3 border bg-card p-4">
-        <span className="font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-          Which setting wins (first that is set)
-        </span>
+      <section aria-label="Which setting wins" className="flex flex-col gap-3 rounded-2xl bg-card p-4">
+        <span className="font-mono text-[11px] text-muted-foreground ">Which setting wins (first that is set)</span>
         <ol className="grid grid-cols-3 gap-2">
           {[
             ['Show muted', 'One search. URL muted=include.'],
             ['Source override', 'On or Off on the source’s Muted lines tab.'],
             ['This default', `${ms.include ? 'On' : 'Off'}. Every source on Inherit follows it.`],
           ].map(([title, body], i) => (
-            <li key={title} className={cn('flex gap-2.5 border p-2.5', i === 2 && 'border-brand bg-brand/5')}>
-              <span className="flex size-5 shrink-0 items-center justify-center border font-mono text-[11px]">
+            <li
+              key={title}
+              className={cn(
+                'flex gap-2.5 rounded-[11px] bg-hover p-2.5',
+                i === 2 && 'bg-brand-tint shadow-[0_0_0_2px_rgb(79_85_224/35%)]',
+              )}
+            >
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface font-medium font-mono text-[11px]">
                 {i + 1}
               </span>
               <span className="flex flex-col gap-0.5">

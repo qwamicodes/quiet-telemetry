@@ -51,7 +51,7 @@ function NavLink({
     <Link
       to={to}
       activeOptions={{ exact: true }}
-      className="flex h-7 shrink-0 items-center gap-2.5 px-2.5 font-medium text-sidebar-foreground text-xs outline-none hover:bg-sidebar-accent focus-visible:bg-sidebar-accent data-[status=active]:bg-sidebar-accent data-[status=active]:text-sidebar-accent-foreground [&_svg]:size-3.5"
+      className="flex h-7 shrink-0 items-center gap-2.5 rounded-[9px] px-2.5 font-medium text-ink-2 text-xs outline-none hover:bg-sunken/60 focus-visible:ring-2 focus-visible:ring-ring/35 data-[status=active]:bg-surface data-[status=active]:text-foreground [&_svg]:size-3.5"
     >
       {icon}
       {children}
@@ -69,9 +69,7 @@ export function SettingsLayout() {
   return (
     <div className="flex min-h-0 flex-1 gap-12 overflow-y-auto p-8">
       <nav className="flex w-50 shrink-0 flex-col gap-0.5" aria-label="Settings">
-        <span className="pb-2 font-medium font-mono text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
-          Settings
-        </span>
+        <span className="pb-2 font-medium font-mono text-[11px] text-muted-foreground leading-[14px]">Settings</span>
         <NavLink to="/settings" icon={<SettingsIcon />}>
           General
         </NavLink>
@@ -158,20 +156,20 @@ function ThemeCard({ value, label, on, pick }: { value: ThemePref; label: string
       aria-pressed={on}
       onClick={pick}
       className={cn(
-        'flex flex-1 flex-col gap-2.5 border bg-card p-2.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring',
-        on && 'border-brand shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand)_25%,transparent)]',
+        'flex flex-1 flex-col gap-2.5 rounded-2xl bg-card p-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/35',
+        on && 'shadow-[0_0_0_2px_rgb(79_85_224/35%)]',
       )}
     >
       <span
         className={cn(
-          'relative flex h-24 flex-col overflow-hidden border p-3',
-          value === 'light' ? 'border-[#E6E7EA] bg-white' : 'border-[#1A1B1F] bg-[#0B0C0E]',
+          'relative flex h-24 flex-col overflow-hidden rounded-xl p-3',
+          value === 'light' ? 'bg-white' : 'bg-[#0B0C0E]',
         )}
       >
         {value === 'system' && <span aria-hidden className="absolute inset-y-0 right-0 w-1/2 bg-white" />}
         <ThemeThumb theme={value === 'light' ? 'light' : 'dark'} />
       </span>
-      <span className="flex items-center justify-between font-medium text-sm">
+      <span className="flex items-center justify-between px-1 pb-1 font-medium text-[13px]">
         {label}
         {on && <CheckIcon className="size-3.5 text-brand" />}
       </span>
@@ -219,7 +217,7 @@ export function SettingsAppearance() {
     <div className="flex flex-col gap-5">
       <PageHeader title="Appearance" sub="Saved to this browser." />
       <fieldset className="flex flex-col gap-2.5">
-        <legend className="pb-2.5 font-semibold text-sm">Theme</legend>
+        <legend className="pb-2.5 font-semibold text-[13px]">Theme</legend>
         <div className="flex gap-3">
           {THEMES.map((t) => (
             <ThemeCard key={t.value} {...t} on={pref === t.value} pick={() => setTheme(t.value)} />
@@ -279,7 +277,7 @@ export function SettingsAppearance() {
                 aria-label={ACCENTS[k].label}
                 onClick={() => set({ accent: k })}
                 className={cn(
-                  'size-[22px] outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  'size-5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/35',
                   a.accent === k && 'shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--swatch)]',
                 )}
                 style={{ background: ACCENTS[k][theme], ['--swatch' as string]: ACCENTS[k][theme] }}

@@ -209,8 +209,8 @@ export function ConnectForm({ kind, editing, go }: { kind: DestinationKind; edit
             )}
           </div>
         </Card>
-        <section aria-label="Connection test" className="flex flex-col border bg-card">
-          <div className="flex min-h-10 items-center gap-3 border-b px-4 py-2">
+        <section aria-label="Connection test" className="flex flex-col overflow-clip rounded-2xl bg-card">
+          <div className="flex min-h-10 items-center gap-3 px-4 py-2">
             <h3 className="flex-1 font-medium text-[13px] leading-[18px]">Connection test</h3>
             <span className="font-mono text-muted-foreground text-xs leading-[18px]">
               {passed === result.steps.length
@@ -221,7 +221,10 @@ export function ConnectForm({ kind, editing, go }: { kind: DestinationKind; edit
             </span>
           </div>
           {steps.map((s) => (
-            <div key={s.step} className="flex items-center gap-3 border-t px-4 py-3 first-of-type:border-t-0">
+            <div
+              key={s.step}
+              className="flex items-center gap-3 border-line border-t px-4 py-3 first-of-type:border-t-0"
+            >
               <Dot tone={s.ok ? 'ok' : s.skipped ? 'idle' : 'err'} />
               <span className="w-[190px] shrink-0 text-xs leading-[18px]">{STEP_LABEL[s.step]}</span>
               <span
@@ -366,7 +369,7 @@ export function ConnectForm({ kind, editing, go }: { kind: DestinationKind; edit
                 <label className="flex w-[220px] flex-col gap-1.5">
                   <span className="font-medium text-xs leading-[18px]">Addressing</span>
                   <select
-                    className="h-8 border border-input bg-card px-2.5 font-mono text-xs outline-none focus:border-ring"
+                    className="h-8 rounded-[11px] bg-canvas px-2.5 font-mono text-xs outline-none focus:bg-surface focus:ring-2 focus:ring-ring/35"
                     value={f.pathStyle ? 'path' : 'virtual'}
                     onChange={(e) => setF((p) => ({ ...p, pathStyle: e.target.value === 'path' }))}
                   >
@@ -382,7 +385,11 @@ export function ConnectForm({ kind, editing, go }: { kind: DestinationKind; edit
         {kind === 's3' && (
           <div className="flex flex-col gap-1.5">
             <span className="font-medium text-xs leading-[18px]">Authentication</span>
-            <div role="radiogroup" aria-label="Authentication" className="flex">
+            <div
+              role="radiogroup"
+              aria-label="Authentication"
+              className="flex w-max gap-0.5 rounded-[11px] bg-canvas p-0.5"
+            >
               {(
                 [
                   ['host', 'Host credentials'],
@@ -397,8 +404,8 @@ export function ConnectForm({ kind, editing, go }: { kind: DestinationKind; edit
                   aria-checked={f.auth === v}
                   onClick={() => setF((p) => ({ ...p, auth: v }))}
                   className={cn(
-                    'h-7 border border-input px-3 text-xs leading-4 -ml-px first:ml-0',
-                    f.auth === v ? 'bg-foreground text-background' : 'bg-background text-foreground hover:bg-muted',
+                    'h-[26px] rounded-[9px] px-3 font-medium text-xs leading-4',
+                    f.auth === v ? 'bg-surface text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   {label}
@@ -499,7 +506,7 @@ export function ConnectForm({ kind, editing, go }: { kind: DestinationKind; edit
           </div>
         )}
 
-        <div className="flex items-center gap-3 border-t pt-4">
+        <div className="flex items-center gap-3 border-line border-t pt-4">
           <span className="flex-1 text-muted-foreground text-xs leading-[18px]">
             {kind === 's3' && keys
               ? 'Keys need list, read, write and delete access for the Quiet prefix.'

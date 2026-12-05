@@ -275,7 +275,7 @@ function GeneralForm({
         )}
       </fieldset>
       {!full && (
-        <div className="mt-5 flex items-center gap-2 border border-dashed px-4 py-3 text-muted-foreground text-xs">
+        <div className="mt-5 flex items-center gap-2 rounded-[11px] bg-hover px-4 py-3 text-muted-foreground text-xs">
           <InfoIcon className="size-3.5" />
           <span>How long lines are kept (24h default, 3d / 7d, 5 GB disk cap) lives in</span>
           <Link to="/settings/storage" className="flex items-center gap-1 font-medium text-foreground hover:underline">

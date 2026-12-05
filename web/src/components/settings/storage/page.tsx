@@ -30,7 +30,7 @@ const TABS = [
 export function StorageTabs({ tab }: { tab: StorageSearch['tab'] }) {
   const current = tab ?? 'overview'
   return (
-    <nav aria-label="Storage" className="flex items-center gap-6 border-b">
+    <nav aria-label="Storage" className="flex items-center gap-6 border-line border-b">
       {TABS.map((t) => (
         <Link
           key={t.id}
@@ -39,7 +39,7 @@ export function StorageTabs({ tab }: { tab: StorageSearch['tab'] }) {
           aria-current={current === t.id ? 'page' : undefined}
           className={cn(
             '-mb-px border-transparent border-b-2 pb-2.5 text-xs leading-[18px] outline-none focus-visible:text-foreground',
-            current === t.id ? 'border-brand text-foreground' : 'text-muted-foreground hover:text-foreground',
+            current === t.id ? 'border-foreground font-medium text-foreground' : 'text-ink-2 hover:text-foreground',
           )}
         >
           {t.label}

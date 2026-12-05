@@ -39,7 +39,7 @@ const ICON: Record<IssueKind, typeof AlertTriangleIcon> = {
 
 /** Where each banner sends you. */
 function Action({ kind }: { kind: IssueKind }) {
-  const cls = 'flex h-6 items-center border px-2 text-xs hover:bg-muted'
+  const cls = 'flex h-6 shrink-0 items-center rounded-full bg-surface px-2.5 font-medium text-xs hover:bg-hover'
   if (kind === 'disk_near_cap' || kind === 'disk_at_cap' || kind === 'disk_low' || kind.startsWith('history_'))
     return (
       <Link to="/settings/storage" className={cn(cls, 'gap-1.5')}>
@@ -90,13 +90,14 @@ function Banner({ issue, onDismiss }: { issue: Issue; onDismiss: () => void }) {
       role={error ? 'alert' : 'status'}
       data-issue={issue.kind}
       className={cn(
-        'border-b px-6 py-2 text-sm',
-        error ? 'border-status-err/40 bg-status-err/10' : 'border-status-warn/40 bg-status-warn/10',
+        // soft · 07.5: an inset rounded strip under the page header, not a ruled bar.
+        'mx-6 mt-3 rounded-[11px] py-2 pr-2 pl-3 text-xs',
+        error ? 'bg-row-error' : 'bg-warn-tint',
       )}
     >
       <div className="flex items-center gap-3">
-        <Icon className={cn('size-4 shrink-0', error ? 'text-status-err' : 'text-status-warn')} />
-        <span className="font-medium">{issue.title}</span>
+        <Icon className={cn('size-3.5 shrink-0', error ? 'text-status-err' : 'text-status-warn')} />
+        <span className="shrink-0 font-semibold">{issue.title}</span>
         <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground text-xs" title={issue.detail}>
           {issue.detail}
         </span>
@@ -105,7 +106,7 @@ function Banner({ issue, onDismiss }: { issue: Issue; onDismiss: () => void }) {
             type="button"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
-            className="flex h-6 items-center gap-1 border px-2 text-xs hover:bg-muted"
+            className="flex h-6 shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 font-medium text-xs hover:bg-hover"
           >
             Troubleshoot <ChevronDownIcon className={cn('size-3 transition-transform', open && 'rotate-180')} />
           </button>
@@ -115,7 +116,7 @@ function Banner({ issue, onDismiss }: { issue: Issue; onDismiss: () => void }) {
           type="button"
           aria-label={`Dismiss: ${issue.title}`}
           onClick={onDismiss}
-          className="flex size-6 items-center justify-center hover:bg-muted"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-surface"
         >
           <XIcon className="size-3.5" />
         </button>

@@ -278,7 +278,7 @@ function ActiveOverview({
           </div>
         </div>
         {state === 'ok' && (
-          <div className="flex items-center gap-3 border-t px-4 py-3">
+          <div className="flex items-center gap-3 border-line border-t px-4 py-3">
             <div className="flex flex-1 flex-col gap-1.5">
               <span className="text-xs leading-[18px]">{policyLine(h.policy)}</span>
               <span className="text-muted-foreground text-xs leading-[18px]">
@@ -522,7 +522,7 @@ function LocalCard({ local, active, go }: { local: StorageReport; active: Destin
           </span>
         </div>
       </div>
-      <div className="flex items-center gap-3 border-t px-4 py-3">
+      <div className="flex items-center gap-3 border-line border-t px-4 py-3">
         <span className="flex-1 text-muted-foreground text-xs leading-[18px]">
           {active
             ? `Local expiry does not remove history already uploaded to ${connectorName(active)}.`

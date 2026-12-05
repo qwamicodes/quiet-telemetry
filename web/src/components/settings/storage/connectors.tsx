@@ -108,13 +108,13 @@ function ConnectorList({ h, go }: { h: HistoryStatus | undefined; go: Go }) {
         </Callout>
       )}
       {h && h.destinations.length > 0 && (
-        <ul aria-label="Connectors" className="flex flex-col border bg-card">
+        <ul aria-label="Connectors" className="flex flex-col gap-2">
           {h.destinations.map((d) => {
             const historyOnly = !d.active && d.hours > 0
             const verified = d.last_verify?.ok
             return (
-              <li key={d.id} className="border-b last:border-b-0">
-                <div className="flex items-center gap-3 border-b p-4">
+              <li key={d.id} className="overflow-clip rounded-2xl bg-card">
+                <div className="flex items-center gap-3 p-4">
                   <div className="flex w-[356px] shrink-0 flex-col gap-1.5">
                     <span className="flex items-center gap-3">
                       <span className="font-medium text-[13px] leading-[18px]">{connectorName(d)}</span>
@@ -215,9 +215,9 @@ function AddConnector({ h, go }: { h: HistoryStatus | undefined; go: Go }) {
           { label: 'Add connector' },
         ]}
       />
-      <ul aria-label="Storage providers" className="flex flex-col border bg-card">
+      <ul aria-label="Storage providers" className="flex flex-col overflow-clip rounded-2xl bg-card p-1">
         {OPTIONS.map((o) => (
-          <li key={o.kind} className="flex items-center gap-3 border-b p-4 last:border-b-0">
+          <li key={o.kind} className="flex items-center gap-3 rounded-[10px] p-3 hover:bg-hover">
             <div className="flex flex-1 flex-col gap-1.5">
               <span className="flex items-center gap-3">
                 <span className="font-medium text-[13px] leading-[18px]">{KIND_NAME[o.kind]}</span>
@@ -347,7 +347,7 @@ function Details({ d, h, go }: { d: Destination; h: HistoryStatus; go: Go }) {
 
 function DetailRow({ k, children }: { k: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 border-t px-4 py-3 first-of-type:border-t-0">
+    <div className="flex items-center gap-3 border-line border-t px-4 py-3 first-of-type:border-t-0">
       <span className="w-[160px] shrink-0 text-xs leading-[18px]">{k}</span>
       <span className="min-w-0 break-all font-mono text-xs leading-[18px]">{children}</span>
     </div>
@@ -392,7 +392,7 @@ function ActivateDialog({ d, h, onClose }: { d: Destination; h: HistoryStatus; o
             New logs and traces will be written to {KIND_NAME[d.kind]}.
           </DialogDescription>
         </div>
-        <div className="flex flex-col gap-4 border bg-card p-4">
+        <div className="flex flex-col gap-4 rounded-2xl bg-card p-4">
           <KV k="Current destination" width="w-[172px]" muted>
             {current
               ? `${connectorName(current)} · ${isLocalGarage(current) ? 'this host' : KIND_SHORT[current.kind]}`
@@ -449,7 +449,7 @@ function RemoveDialog({ d, h, onClose }: { d: Destination; h: HistoryStatus; onC
             This disconnects historical access. Objects in {connectorName(d)} will be left untouched.
           </DialogDescription>
         </div>
-        <div className="flex flex-col gap-3 border bg-card p-4">
+        <div className="flex flex-col gap-3 rounded-2xl bg-card p-4">
           <span className="text-[13px] leading-[18px]">
             {fmtSize(d.bytes_stored)}
             {d.first != null && ` · ${fmtRange(d.first, d.last)}`}
