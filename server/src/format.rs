@@ -1,8 +1,9 @@
 //! Which logging contract a source writes (plan slice 7, board v0.1.1-00.3).
 //!
 //! A record is **v0.1.0** when it carries a field only the old prompt asked
-//! for: `outcome`, `wideEvents.calls`, `msg` without `flow`, or `status`
-//! without `status_code`. It is **v0.1.1** when it has `flow` and none of
+//! for: `outcome`, `wideEvents.calls`, a request or job event with `msg` but
+//! no `flow`, or `status` without `status_code`. A plain message line (pool
+//! stats, gc, startup) isn't an event, so a `msg` there says nothing. It is **v0.1.1** when it has `flow` and none of
 //! those. Anything else (plain text, a library's own log) says nothing.
 //!
 //! Every line updates its source's last old / new arrival in the hub, so
@@ -53,6 +54,26 @@ fn has(m: &Map<String, Value>, k: &str) -> bool {
     m.get(k).is_some_and(|v| !v.is_null())
 }
 
+/// Fields only a request or job event carries; a bare message line has none.
+const EVENT_KEYS: &[&str] = &[
+    "method",
+    "path",
+    "route",
+    "url",
+    "status",
+    "status_code",
+    "duration_ms",
+    "outcome",
+    "job_id",
+    "queue",
+    "attempt",
+];
+
+/// A request or job event, as opposed to a process message (pool stats, gc).
+fn is_event(m: &Map<String, Value>) -> bool {
+    EVENT_KEYS.iter().any(|k| has(m, k))
+}
+
 fn status_number(v: &Value) -> bool {
     match v {
         Value::Number(_) => true,
@@ -85,7 +106,7 @@ const CHANGES: &[Change] = &[
         from: "msg without flow",
         to: "flow (the operation name)",
         old: true,
-        test: |m| (has(m, "msg") || has(m, "message")) && !has(m, "flow"),
+        test: |m| (has(m, "msg") || has(m, "message")) && !has(m, "flow") && is_event(m),
     },
     Change {
         id: "status",
@@ -316,6 +337,20 @@ mod tests {
             Some(LogFormat::V011)
         );
         assert_eq!(c(r#"{"level":"info"}"#), None);
+        // A process message next to phased events is neither format.
+        assert_eq!(
+            c(r#"{"level":"debug","service":"api","message":"db pool stats","db":{"active":3}}"#),
+            None
+        );
+        // A request event with a message but no flow is still the old shape.
+        assert_eq!(
+            c(r#"{"message":"POST /orders","method":"POST","status_code":201}"#),
+            Some(LogFormat::V010)
+        );
+        assert_eq!(
+            c(r#"{"msg":"settle","job_id":"j1","queue":"payouts"}"#),
+            Some(LogFormat::V010)
+        );
         assert_eq!(c("plain text"), None);
     }
 
