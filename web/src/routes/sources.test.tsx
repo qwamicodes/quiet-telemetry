@@ -398,10 +398,10 @@ describe('source detail (06.2 / 06.4 / 06.5)', () => {
     renderAt('/sources/legivent-api')
     expect(await screen.findByText('Fields detected', {}, { timeout: 5000 })).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByTestId('day-bar')).toHaveLength(96))
-    expect(await screen.findByText('2 fields · last 1.0k stored records')).toBeInTheDocument()
+    expect(await screen.findByText('2 fields · last 1K stored records')).toBeInTheDocument()
     expect(screen.getByText('req_8f2a8c')).toBeInTheDocument()
     expect(screen.getByText('Correlation detected')).toBeInTheDocument()
-    expect(screen.getByText('in the last 1.0k stored records')).toBeInTheDocument()
+    expect(screen.getByText('in the last 1K stored records')).toBeInTheDocument()
     expect(screen.getByText('Open setup')).toBeInTheDocument()
     expect(screen.getByText('0.4% errors · 0% warn')).toBeInTheDocument()
   })
@@ -431,7 +431,7 @@ describe('source detail (06.2 / 06.4 / 06.5)', () => {
     expect(calls.some((c) => c.url === '/api/storage/purge')).toBe(false)
     await waitFor(() => expect(router.state.location.pathname).toBe('/sources'))
     const removed = success.mock.calls.find((c) => c[0] === 'Removed legivent-api')?.[1]
-    expect(removed?.description).toBe('1.0k stored lines deleted · token qi_••••77e0 revoked; new lines are dropped.')
+    expect(removed?.description).toBe('1K stored lines deleted · token qi_••••77e0 revoked; new lines are dropped.')
 
     // Undo: the token is restored and the settings put back.
     removed?.button?.onClick()

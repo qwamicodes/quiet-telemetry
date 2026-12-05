@@ -636,7 +636,7 @@ export function FieldCard({
               <dl className="font-mono text-small">
                 {plainRead(line).map(([k, v]) => (
                   <div key={k} className="flex h-7 items-center gap-3 px-1.5">
-                    <dt className="w-32 shrink-0 text-syntax-key">{k}</dt>
+                    <dt className="w-32 shrink-0 font-sans text-muted-foreground">{k}</dt>
                     <dd className="min-w-0 truncate">{v}</dd>
                   </div>
                 ))}
@@ -663,7 +663,7 @@ export function FieldCard({
                     onClick={() => toggleGroup(groupKey)}
                     className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_32px] gap-3 rounded-md px-1.5 py-1.5 text-left hover:bg-hover"
                   >
-                    <span className="flex items-center gap-1 truncate text-syntax-key">
+                    <span className="flex items-center gap-1 truncate font-sans text-muted-foreground">
                       {isOpen ? <ChevronDownIcon className="size-3" /> : <ChevronRightIcon className="size-3" />}
                       {group}
                     </span>
@@ -702,7 +702,7 @@ export function FieldCard({
                     onClick={() => setPicked(picked === k ? null : k)}
                     className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-inset"
                   />
-                  <span className={cn('truncate text-syntax-key', groupKey && 'pl-3')}>{label}</span>
+                  <span className={cn('truncate font-sans text-muted-foreground', groupKey && 'pl-3')}>{label}</span>
                   <span className="break-all">
                     {root && <ParsedBadge root={root} />}
                     {truncated ? (
@@ -724,7 +724,7 @@ export function FieldCard({
                       {typeof v === 'string' ? v : JSON.stringify(v, null, 2)}
                     </pre>
                     <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_32px] gap-3">
-                      <span className="text-syntax-key">body_capture</span>
+                      <span className="font-sans text-muted-foreground">body_capture</span>
                       <span className="text-muted-foreground">truncated</span>
                       <span className="text-right text-[11px] text-muted-foreground">str</span>
                     </div>
@@ -784,7 +784,7 @@ export function FieldCard({
               ] as [string, string][]
             ).map(([k, v]) => (
               <div key={k + v} className="grid grid-cols-[120px_1fr] px-1 py-1.5">
-                <dt className="text-syntax-key">{k}</dt>
+                <dt className="font-sans text-muted-foreground">{k}</dt>
                 <dd className="break-all">{v}</dd>
               </div>
             ))}

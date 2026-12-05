@@ -983,10 +983,15 @@ export function RowStory({ line, actions }: { line: LogLine; actions: StoryActio
       {io && http ? (
         <InOutOpen http={http} duration={story.duration} onClose={() => setIo(false)} />
       ) : (
-        <div className="flex items-start gap-6">
+        // Expanded row · in and out across (DS workshop, variant 3): the fields take the full
+        // width, then request, response (or the job) and connected sit side by side under them,
+        // so a line that records little leaves no gap beside a tall column.
+        <div className="flex flex-col gap-4">
           <Recorded story={story} onFilter={actions.onFilter} />
-          <aside className="flex w-[296px] shrink-0 flex-col gap-1.5">
-            <h3 className="pb-1 font-semibold text-ui">{job ? 'The job' : 'In and out'}</h3>
+          <aside
+            aria-label={job ? 'The job' : 'In and out'}
+            className="flex items-stretch gap-1.5 *:min-w-0 *:flex-1 *:basis-0"
+          >
             {job ? (
               <QueueCard job={job} open={queue} onToggle={() => setQueue((o) => !o)} />
             ) : http ? (

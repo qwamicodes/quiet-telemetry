@@ -132,7 +132,7 @@ export function CommandPalette({
         onSelect={() => run(() => navigate({ to: '/', search: { source: s.name } }))}
       >
         <StatusDot status={s.paused ? 'warn' : live ? 'ok' : 'idle'} />
-        <span className="font-mono">{s.display_name ?? s.name}</span>
+        <span className="font-medium font-sans">{s.display_name ?? s.name}</span>
         <span className="font-mono text-muted-foreground text-xs">
           {kindLabel(s.kind).toLowerCase()} ·{' '}
           {s.paused ? 'paused' : live && rate ? `${rate < 10 ? Number(rate.toFixed(1)) : Math.round(rate)}/s` : 'idle'}
@@ -171,7 +171,7 @@ export function CommandPalette({
               }
             }}
           />
-          <span className="pointer-events-none absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-2 font-mono text-[11px] text-muted-foreground">
+          <span className="pointer-events-none absolute top-1/2 right-3.5 flex -translate-y-1/2 items-center gap-2.5 font-sans text-muted-foreground text-xs">
             sources, groups, flow ids, actions <Kbd className="font-mono">esc</Kbd>
           </span>
         </div>
@@ -239,7 +239,7 @@ export function CommandPalette({
                   onSelect={() => run(() => navigate({ to: '/sources', search: { group: g.key } }))}
                 >
                   <GroupIcon kind={g.kind} />
-                  <span className="font-mono">{g.name}</span>
+                  <span className="font-medium font-sans">{g.name}</span>
                   <span className="font-mono text-muted-foreground text-xs">
                     {KIND_TAG[g.kind]} · {g.sending}/{g.total} sending
                   </span>
@@ -387,7 +387,7 @@ export function CommandPalette({
             </CommandItem>
           </CommandGroup>
         </CommandList>
-        <div className="flex items-center justify-between border-t px-3 py-2 text-[11px] text-muted-foreground">
+        <div className="flex h-9 items-center justify-between border-t px-3.5 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <Kbd>↑</Kbd>
             <Kbd>↓</Kbd> move{' '}
@@ -396,7 +396,7 @@ export function CommandPalette({
             </Kbd>{' '}
             stream source
           </span>
-          <span>a group opens Sources filtered to it; it never streams</span>
+          <span className="font-mono">sources stream one at a time</span>
         </div>
       </Command>
     </CommandDialog>

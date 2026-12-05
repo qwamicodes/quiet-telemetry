@@ -18,7 +18,7 @@ import type { LevelTally, LogLine } from '@/gen'
 import { useHealth, useSources } from '@/lib/api'
 import { readAppearance } from '@/lib/appearance'
 import { useConnection } from '@/lib/connection'
-import { fmtClock, fmtTime, fmtWindow } from '@/lib/format'
+import { fmtClock, fmtCount, fmtTime, fmtWindow } from '@/lib/format'
 import { bufferCovers, fetchHistory, historyQuery, mergeHistory, type Span } from '@/lib/histogram-jump'
 import { chipOf, isOn, type LevelChip, levelsFromParam, levelsToParam, toggleChip } from '@/lib/levels'
 import { ruleText, useMuted } from '@/lib/mute'
@@ -426,29 +426,28 @@ export function StreamPage() {
     if (rowMute.previewing) {
       const pv = rowMute.previewing
       const onScreen = lines.filter((l) => previewHits(pv, l)).length
-      return `preview · ${pv.total != null ? `${pv.total.toLocaleString()} lines in 24h match ` : ''}${ruleText(pv.rule)}${pv.source ? ` on ${pv.source}` : ' on every source'} · ${onScreen.toLocaleString()} on screen highlighted`
+      return `preview · ${pv.total != null ? `${fmtCount(pv.total)} lines in 24h match ` : ''}${ruleText(pv.rule)}${pv.source ? ` on ${pv.source}` : ' on every source'} · ${fmtCount(onScreen)} on screen highlighted`
     }
     if (resizingCol) return `resizing ${resizingCol.label} · ${resizingCol.width} px · release to save column width`
-    if (expired) return `paused · session expired · ${lines.length.toLocaleString()} lines kept on screen`
+    if (expired) return `paused · session expired · ${fmtCount(lines.length)} lines kept on screen`
     if (conn.down)
-      return `disconnected · showing ${lines.length.toLocaleString()} lines received before ${conn.since ? fmtTime(conn.since).slice(0, 8) : 'the drop'}`
+      return `disconnected · showing ${fmtCount(lines.length)} lines received before ${conn.since ? fmtTime(conn.since).slice(0, 8) : 'the drop'}`
     if (live === 'connecting') return 'loading recent lines · then streaming live'
     if (pending) return filtered ? 'loading matching lines · then streaming live' : 'loading recent lines'
-    if (offline) return `offline · showing the last ${lines.length.toLocaleString()} lines`
+    if (offline) return `offline · showing the last ${fmtCount(lines.length)} lines`
     if (jump && !jump.ready) return `paused · loading ${fmtClock(jump.span.from)} from history…`
     if (live === 'paused' && jump)
-      return `paused · at ${fmtClock(jump.span.from)}${history?.truncated ? ` · first ${history.lines.length.toLocaleString()} lines from then, more before the live buffer` : ''} · ${unseen.toLocaleString()} new lines buffered`
+      return `paused · at ${fmtClock(jump.span.from)}${history?.truncated ? ` · first ${fmtCount(history.lines.length)} lines from then, more before the live buffer` : ''} · ${fmtCount(unseen)} new lines buffered`
     if (live === 'paused')
-      return `paused · ${scrolledUp ? `scrolled ${scrolledUp.toLocaleString()} ${scrolledUp === 1 ? 'line' : 'lines'} up · ` : ''}${unseen.toLocaleString()} new lines buffered`
-    if (filtered && countsFresh && matched === 0)
-      return `filtered · 0 of ${total.toLocaleString()} lines · still listening`
+      return `paused · ${scrolledUp ? `scrolled ${fmtCount(scrolledUp)} ${scrolledUp === 1 ? 'line' : 'lines'} up · ` : ''}${fmtCount(unseen)} new lines buffered`
+    if (filtered && countsFresh && matched === 0) return `filtered · 0 of ${fmtCount(total)} lines · still listening`
     if (filtered) return `filtered · ${filterWords.join(' · ')}`
     if (quiet) return `listening · 0 lines in 5 min`
     if (spike) {
       const errs = lines.filter((l) => (l.level === 'error' || l.level === 'fatal') && Date.now() - l.ts < 15 * 60_000)
-      return `streaming · ${errs.length.toLocaleString()} errors in the last 15 min`
+      return `streaming · ${fmtCount(errs.length)} errors in the last 15 min`
     }
-    return `streaming · newest at ${direction} · ${total.toLocaleString()} ${total === 1 ? 'event' : 'events'} · last ${windowLabel}`
+    return `streaming · newest at ${direction} · ${fmtCount(total)} ${total === 1 ? 'event' : 'events'} · last ${windowLabel}`
   })()
 
   const onUnseen = useCallback((u: number, up: number) => {
@@ -615,6 +614,7 @@ export function StreamPage() {
         levels={levels}
         loading={!snap}
         dim={offline || conn.down}
+        paused={live === 'paused'}
         lastLine={newest}
         selected={jump?.span.from ?? null}
         onJump={source ? jumpTo : undefined}
@@ -651,15 +651,19 @@ export function StreamPage() {
             banner={
               filtered && countsFresh && matched != null && matched > 0 ? (
                 // log table · current, filtered state (03.3): a brand-tint bar at radius 10 above the rows.
-                <div className="mb-0.5 flex h-9 shrink-0 items-center gap-2 rounded-row bg-brand-tint px-3.5 text-muted-foreground text-small">
-                  <span className="flex-1 truncate">
-                    <span className="text-foreground">{matched.toLocaleString()}</span> of {total.toLocaleString()}{' '}
-                    lines match · still streaming, matches appear live
+                <div className="mb-0.5 flex h-9 shrink-0 items-center gap-2 rounded-row bg-brand-tint pr-2 pl-3.5 text-ui">
+                  <span className="shrink-0 font-semibold text-foreground">
+                    {fmtCount(matched)} of {fmtCount(total)} lines match
                   </span>
-                  <Button variant="ghost" size="xs" onClick={clearFilters}>
+                  <span className="flex-1 truncate text-muted-foreground">· still streaming, matches appear live</span>
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="flex h-[26px] shrink-0 items-center gap-1.5 rounded-full bg-surface px-2.5 font-medium text-foreground text-small outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35 [&_svg]:size-[11px]"
+                  >
                     <XIcon />
                     Clear filters
-                  </Button>
+                  </button>
                 </div>
               ) : spike ? (
                 // 03.4: the error spike sits inside the sheet, under the column titles.
@@ -873,7 +877,7 @@ function QuietState({
       </span>
       <h2 className="font-semibold">{name} is quiet</h2>
       <p className="text-muted-foreground">
-        No lines in the last 5 min. The connection is healthy, so new lines will stream in the moment they are written.
+        No lines in the last 5 min. The connection is healthy, so new lines stream in the moment they are written.
       </p>
       <p className="font-mono text-muted-foreground text-xs">
         <span className="text-status-ok">●</span> still listening
@@ -882,7 +886,7 @@ function QuietState({
           <>
             {' · '}
             <button type="button" onClick={onShow} className="text-brand hover:underline">
-              show the last {count.toLocaleString()} {count === 1 ? 'line' : 'lines'}
+              show the last {fmtCount(count)} {count === 1 ? 'line' : 'lines'}
             </button>
           </>
         )}

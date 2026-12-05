@@ -334,7 +334,7 @@ describe('sources page', () => {
     expect(within(row('cron-runner')).getByText('fluent bit')).toBeInTheDocument()
     expect(within(row('cron-runner')).getByText('3h ago')).toBeInTheDocument()
     expect(within(row('payments-svc')).getByText('otlp')).toBeInTheDocument()
-    expect(within(row('legivent-api')).getByText('1.2k')).toBeInTheDocument()
+    expect(within(row('legivent-api')).getByText('1.2K')).toBeInTheDocument()
     expect(screen.getByText('2 / 3')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Idle 1' }))
     expect(within(table).queryByRole('link', { name: 'payments-svc' })).not.toBeInTheDocument()

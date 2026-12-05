@@ -4,7 +4,7 @@ import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
 import type { DockerStatus } from '@/gen'
 import { useConnection } from '@/lib/connection'
-import { fmtTime } from '@/lib/format'
+import { fmtCount, fmtTime } from '@/lib/format'
 
 export function useCountdown(at: number | null) {
   const [now, setNow] = useState(() => Date.now())
@@ -127,7 +127,7 @@ export function ErrorRateBanner({
 export function GapBanner({ dropped }: { dropped: number }) {
   return (
     <div role="status" className="mx-3 mb-3 rounded-lg bg-warn-bg px-3.5 py-2 text-warn-ink text-xs">
-      {dropped.toLocaleString()} lines skipped while the view caught up.
+      {fmtCount(dropped)} lines skipped while the view caught up.
     </div>
   )
 }

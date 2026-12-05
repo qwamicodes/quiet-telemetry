@@ -1,5 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { ChevronsDownUpIcon, KeyboardIcon, PlusIcon, SearchIcon } from 'lucide-react'
+import { KeyboardIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Logo } from '@/components/logo'
 import { SIDEBAR_ID, SidebarResizeHandle } from '@/components/sidebar-resize'
@@ -79,8 +79,7 @@ export function Sidebar({
   // Grouping off: no headers, just the list. A single group (say, only
   // Ingest) keeps its header, like any other (06.7).
   const flat = groups.length === 0
-  const { isCollapsed, toggle, toggleAll, allCollapsed } = useCollapsedGroups()
-  const keys = groups.map((g) => g.key)
+  const { isCollapsed, toggle } = useCollapsedGroups()
   const onStream = useRouterState({ select: (s) => s.location.pathname === '/' })
   const { hidden } = useSidebar()
   const whatsNew = useWhatsNew()
@@ -152,20 +151,7 @@ export function Sidebar({
 
       <div className="mt-6 flex items-center justify-between px-5 pb-2 text-muted-foreground text-small">
         <span>Sources</span>
-        <span className="flex items-center gap-1">
-          {listed?.length ?? ''}
-          {!flat && (
-            <button
-              type="button"
-              aria-label={allCollapsed(keys) ? 'Expand all groups' : 'Collapse all groups'}
-              title={allCollapsed(keys) ? 'Expand all groups' : 'Collapse all groups'}
-              onClick={() => toggleAll(keys)}
-              className="flex size-5 items-center justify-center rounded-sm hover:bg-sunken hover:text-foreground [&_svg]:size-3"
-            >
-              <ChevronsDownUpIcon />
-            </button>
-          )}
-        </span>
+        <span className="flex items-center gap-1">{listed?.length ?? ''}</span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3">
         {sources?.length === 0 && (

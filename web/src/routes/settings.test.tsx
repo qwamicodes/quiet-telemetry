@@ -549,7 +549,7 @@ describe('Settings → Storage tabs (v1.1-01…29)', () => {
     renderAt('/settings/storage')
     expect(await screen.findByText('History uploads are delayed')).toBeInTheDocument()
     expect(screen.getByText('Waiting to upload')).toBeInTheDocument()
-    expect(screen.getByText('143 MB · 14,280 events')).toBeInTheDocument()
+    expect(screen.getByText('143 MB · 14K events')).toBeInTheDocument()
     expect(screen.getByText('Last stored event')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Retry now' }))
     await waitFor(() => expect(calls.some((c) => c.url === '/api/storage/destinations/1/verify')).toBe(true))
@@ -1130,7 +1130,7 @@ describe('Settings → Muted lines (07.12–07.20)', () => {
     expect(within(table).getByText('/metrics')).toBeInTheDocument()
     expect(within(table).getByText('off on traefik')).toBeInTheDocument()
     // Hidden counts leave out sources that switched the rule off.
-    expect(await within(table).findByText('1,980')).toBeInTheDocument()
+    expect(await within(table).findByText('2K')).toBeInTheDocument()
     expect(within(table).getByText('on 2 sources')).toBeInTheDocument()
     await user.click(within(table).getByRole('switch', { name: 'Pause path:/metrics' }))
     await waitFor(() =>
@@ -1243,7 +1243,7 @@ describe('Sources → edit → Muted lines (06.13–06.25)', () => {
     expect(await within(mine).findByText('312 hidden')).toBeInTheDocument()
     expect(within(mine).getByText('would hide 41')).toBeInTheDocument()
     const global = within(sheet).getByRole('region', { name: 'Global from Settings' })
-    expect(within(global).getByText('1,020 hidden here')).toBeInTheDocument()
+    expect(within(global).getByText('1K hidden here')).toBeInTheDocument()
     // Don't apply here: a popover first.
     await user.click(within(global).getByRole('switch', { name: 'Apply path:/metrics on legivent-api' }))
     await user.click(await screen.findByRole('button', { name: "Don't apply here" }))
@@ -1268,7 +1268,7 @@ describe('Sources → edit → Muted lines (06.13–06.25)', () => {
     const user = userEvent.setup()
     renderAt('/sources/legivent-api?edit=muted')
     const del = await screen.findByRole('button', { name: 'Delete user_agent=ELB-HealthChecker/*' })
-    await screen.findByText('1,052 hidden')
+    await screen.findByText('1.1K hidden')
     await user.click(del)
     const confirm = await screen.findByRole('dialog', { name: 'Delete this rule?' })
     expect(calls).toHaveLength(0)

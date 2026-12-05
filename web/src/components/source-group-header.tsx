@@ -90,9 +90,13 @@ export function SourceGroupHeader({
         <ChevronRightIcon
           className={cn('size-3 shrink-0 text-muted-foreground transition-transform', !collapsed && 'rotate-90')}
         />
-        <GroupIcon kind={group.kind} />
+        {/* soft · sidebar and picker: chevron, name and count only; the stack icon is for the Sources table. */}
+        {!compact && <GroupIcon kind={group.kind} />}
         <span
-          className={cn('truncate text-foreground', compact ? '' : 'font-mono font-semibold text-[13px]')}
+          className={cn(
+            'truncate',
+            compact ? 'font-medium text-ink-2 text-ui' : 'font-mono font-semibold text-[13px] text-foreground',
+          )}
           title={compact ? group.name : undefined}
         >
           {group.name}

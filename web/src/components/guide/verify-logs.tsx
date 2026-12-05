@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import type { LintCheck, LintReport } from '@/gen'
 import { useSources } from '@/lib/api'
+import { fmtCount } from '@/lib/format'
 import { useLint } from '@/lib/lint-api'
 import type { GuideTab } from '@/lib/search-params'
 import { CHECK_INFO, PHASE_SHORT, PHASES, phaseProgress } from '@/lib/skill'
@@ -166,7 +167,7 @@ function CheckRow({ c, next, sampled }: { c: LintCheck; next: string | null; sam
       <span className="flex w-[130px] shrink-0 items-center gap-2 font-mono text-[11px] leading-3.5">
         {c.id === 'secrets' || c.share == null ? (
           <span className={cn(c.share == null ? 'text-muted-foreground' : 'text-foreground')}>
-            {c.share == null ? '—' : `${Math.round((1 - c.share) * sampled).toLocaleString()} lines`}
+            {c.share == null ? '—' : `${fmtCount(Math.round((1 - c.share) * sampled))} lines`}
           </span>
         ) : (
           <>
@@ -231,7 +232,7 @@ function SourceSelect({ current, sampled }: { current: string; sampled?: number 
         ))}
       </select>
       {sampled != null && (
-        <span className="font-mono text-[11px] text-muted-foreground">· last {sampled.toLocaleString()} lines</span>
+        <span className="font-mono text-[11px] text-muted-foreground">· last {fmtCount(sampled)} lines</span>
       )}
       <ChevronsUpDownIcon className="pointer-events-none absolute right-2 size-3.5 text-muted-foreground" />
     </label>

@@ -17,6 +17,7 @@ import { CodeBlock } from '@/components/connect/code-block'
 import { KindIcon } from '@/components/connect/kind-icon'
 import { Live } from '@/components/connect/live'
 import { CopyButton } from '@/components/copy-button'
+import { LogBackdrop } from '@/components/log-backdrop'
 import { Mark } from '@/components/logo'
 import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
@@ -518,7 +519,9 @@ export function ConnectPage() {
     )
   }
   return (
-    <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-8 pt-7 pb-8">
+    <div className="relative isolate flex flex-1 flex-col gap-6 overflow-y-auto px-8 pt-7 pb-8">
+      {/* 02.3, 02.11–02.14: faded log lines fill the space under the source list. */}
+      <LogBackdrop fade="top" className="-z-10" />
       <header className="flex flex-col gap-1">
         <h1 className="font-semibold text-[28px] leading-[34px] tracking-tight">Connect a source</h1>
         <p className="text-muted-foreground text-sm">
@@ -550,7 +553,9 @@ export function Welcome() {
   const health = useHealth().data
   const pipe = 'bun run start | quiet pipe --name my-app'
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto px-18">
+    <div className="relative isolate flex flex-1 flex-col overflow-y-auto px-18">
+      {/* 02.1: faded log lines fill the empty right side. */}
+      <LogBackdrop fade="left" className="-z-10" />
       <div className="flex flex-1 flex-col justify-center gap-10 py-10">
         <div className="flex flex-col gap-5">
           <Mark size={44} />

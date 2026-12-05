@@ -19,7 +19,7 @@ import { Kbd } from '@/components/ui/kbd'
 import type { LogLine } from '@/gen'
 import { DENSITY_ROW, readAppearance } from '@/lib/appearance'
 import { fmtDuration } from '@/lib/flow'
-import { fmtRowTime } from '@/lib/format'
+import { fmtCount, fmtRowTime } from '@/lib/format'
 import { inSpan, jumpIndex, nearestIndex, type Span } from '@/lib/histogram-jump'
 import { matchesMute } from '@/lib/mute'
 import { chip, lineDuration, type RowParts, rowParts } from '@/lib/row'
@@ -120,6 +120,8 @@ const LogRow = memo(function LogRow({
   repeats?: number
 }) {
   const bad = line.level === 'error' || line.level === 'fatal'
+  /** Debug and trace rows step back (03.2): muted event and status, faint id. */
+  const low = line.level === 'debug' || line.level === 'trace'
   const dur = lineDuration(line)
   const p = useMemo(() => rowParts(line), [line])
   const f = line.fields ?? {}
@@ -169,8 +171,7 @@ const LogRow = memo(function LogRow({
         )}
       </span>
       <span>
-        {/* The pill hangs 9px left so its dot lines up with the column (03.1). */}
-        <LevelBadge level={line.level} className="-ml-[9px]" />
+        <LevelBadge level={line.level} row />
       </span>
       <span className={cn('flex min-w-0 gap-1.5 font-mono text-ink-2', !wrap && 'truncate')}>
         {p.path ? (
@@ -190,7 +191,12 @@ const LogRow = memo(function LogRow({
       </span>
       <span className={cn('flex min-w-0 items-baseline gap-2 font-mono', wrap ? 'flex-wrap break-all' : 'truncate')}>
         <span
-          className={cn('font-medium text-foreground', !wrap && 'truncate', !line.fields && 'font-normal text-ink-2')}
+          className={cn(
+            'font-medium text-foreground',
+            !wrap && 'truncate',
+            !line.fields && 'font-normal text-ink-2',
+            low && 'font-normal text-muted-foreground',
+          )}
         >
           {p.event}
         </span>
@@ -201,7 +207,7 @@ const LogRow = memo(function LogRow({
               k={p.outcomeKey}
               v={p.outcomeKey ? f[p.outcomeKey] : p.outcome}
               onFilter={actions.onFilter}
-              className={cn('shrink-0 font-medium', TONE[p.tone])}
+              className={cn('shrink-0 font-medium', low ? 'text-muted-foreground' : TONE[p.tone])}
             >
               {p.outcome}
             </Pick>
@@ -222,7 +228,7 @@ const LogRow = memo(function LogRow({
         k={line.display_id?.key}
         v={line.display_id?.value}
         onFilter={actions.onFilter}
-        className="font-mono text-muted-foreground text-small"
+        className={cn('font-mono text-small', low ? 'text-faint' : 'text-muted-foreground')}
       >
         {line.display_id?.value ?? ''}
       </Pick>
@@ -743,7 +749,7 @@ export function LogTable({
                 top ? 'top-12' : 'bottom-4',
               )}
             >
-              {unseen > 0 ? `${unseen.toLocaleString()} new ${unseen === 1 ? 'line' : 'lines'}` : 'Jump to latest'}
+              {unseen > 0 ? `${fmtCount(unseen)} new ${unseen === 1 ? 'line' : 'lines'}` : 'Jump to latest'}
               {top ? <ArrowUpIcon className="size-3.5" /> : <ArrowDownIcon className="size-3.5" />}
               <Kbd>G</Kbd>
             </button>

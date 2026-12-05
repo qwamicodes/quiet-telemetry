@@ -665,7 +665,7 @@ function OneNodeAside({ line, since, until }: { line: LogLine; since: number; un
             ['matches', '1 event'],
           ].map(([k, v]) => (
             <div key={k} className="grid grid-cols-[96px_1fr] border-border/60 border-b py-1.5">
-              <dt className="text-syntax-key">{k}</dt>
+              <dt className="font-sans text-muted-foreground">{k}</dt>
               <dd className="text-muted-foreground">{v}</dd>
             </div>
           ))}

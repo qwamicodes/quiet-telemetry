@@ -541,7 +541,7 @@ describe('export dialog', () => {
     renderAt('/search?q=huge&source=api')
     await user.click(await screen.findByRole('button', { name: 'Export' }))
     const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByText(/≈ 250k stored events/)).toBeInTheDocument()
+    expect(await within(dialog).findByText(/≈ 250K stored events/)).toBeInTheDocument()
 
     // Large: Download is a button that starts a server job (no direct href).
     let download = within(dialog).getByRole('button', { name: 'Download' })
@@ -550,8 +550,8 @@ describe('export dialog', () => {
     const progress = await within(dialog).findByRole('region', { name: 'Export progress' })
     expect(JSON.parse(bodies['/api/export/jobs']).query).toContain('q=huge')
     expect(within(progress).getByText(/Export uses a saved snapshot/)).toBeInTheDocument()
-    expect(await within(progress).findByText('Preparing 250k events · 40%')).toBeInTheDocument()
-    expect(progress).toHaveTextContent('100k / 250k · ~6s left')
+    expect(await within(progress).findByText('Preparing 250K events · 40%')).toBeInTheDocument()
+    expect(progress).toHaveTextContent('100K / 250K · ~6s left')
     expect(within(dialog).getByRole('button', { name: 'Download' })).toBeDisabled()
 
     // Cancel: DELETE, progress goes away.
@@ -562,7 +562,7 @@ describe('export dialog', () => {
 
     // Again, to the end: a toast with the file and its size, and Download works.
     await user.click(within(dialog).getByRole('button', { name: 'Download' }))
-    await within(dialog).findByText('Preparing 250k events · 40%')
+    await within(dialog).findByText('Preparing 250K events · 40%')
     jobReady = true
     await waitFor(() => expect(success).toHaveBeenCalledWith('Export ready', expect.anything()), { timeout: 3000 })
     const opts = success.mock.calls.find((c) => c[0] === 'Export ready')?.[1]

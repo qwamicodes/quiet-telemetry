@@ -1,9 +1,9 @@
 import { useNavigate } from '@tanstack/react-router'
-import { CheckIcon, ChevronsUpDownIcon, CornerDownLeftIcon, SearchIcon } from 'lucide-react'
+import { CheckIcon, ChevronsUpDownIcon, SearchIcon } from 'lucide-react'
 import { type KeyboardEvent, useMemo, useState } from 'react'
 import { SourceGroupHeader } from '@/components/source-group-header'
 import { StatusDot } from '@/components/status-dot'
-import { Kbd } from '@/components/ui/kbd'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { SourceInfo } from '@/gen'
 import { useSources } from '@/lib/api'
@@ -23,13 +23,10 @@ type Item = { type: 'group'; group: SourceGroup } | { type: 'source'; source: So
 export function SourcePicker({
   source,
   name,
-  status,
   onOpenChange,
 }: {
   source: SourceInfo | undefined
   name: string | null
-  /** The stream's state dot, drawn inside the trigger (03.8). */
-  status?: 'ok' | 'warn' | 'err' | 'idle'
   /** The stream footer says `one source at a time` while it is open. */
   onOpenChange?: (open: boolean) => void
 }) {
@@ -113,17 +110,27 @@ export function SourcePicker({
       <PopoverTrigger
         aria-label="Pick a source"
         className={cn(
-          'flex h-8 min-w-0 items-center gap-2 rounded-md px-2 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35',
-          open && 'bg-hover',
+          'flex h-10 min-w-0 items-center gap-2 rounded-xl px-2 outline-none transition-[background-color,box-shadow,padding] hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35',
+          open && 'bg-surface px-3 ring-2 ring-brand-tint hover:bg-surface',
         )}
       >
-        {status && <StatusDot status={status} />}
-        <h1 className="truncate font-medium text-base">{source?.display_name ?? name ?? 'No source'}</h1>
+        <h1 className="truncate font-semibold text-[22px] tracking-tight leading-7">
+          {source?.display_name ?? name ?? 'No source'}
+        </h1>
         <ChevronsUpDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
+        {/* The kind chip rides inside the trigger, so the open field wraps it (03.8). */}
+        {source && (
+          <span className="flex h-5 items-center rounded-full bg-track px-[7px] font-medium font-mono text-muted-foreground text-small">
+            {source.kind}
+          </span>
+        )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-110 gap-0 p-0">
-        <div className="flex items-center gap-2 border-b px-3">
-          <SearchIcon className="size-3.5 text-muted-foreground" />
+      <PopoverContent
+        align="start"
+        className="w-[440px] gap-0 overflow-clip rounded-2xl p-0 shadow-[0_12px_40px_rgb(17_18_20/12%)]"
+      >
+        <div className="flex h-10 items-center gap-2 border-b px-2.5">
+          <SearchIcon className="size-3.5 text-foreground" />
           <input
             // biome-ignore lint/a11y/noAutofocus: the picker opens to type into
             autoFocus
@@ -135,17 +142,17 @@ export function SourcePicker({
               setActive(0)
             }}
             onKeyDown={onKey}
-            className="h-10 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+            className="h-full flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
           />
-          <span className="font-mono text-[11px] text-muted-foreground">
+          <span className="font-mono text-[11px] text-muted-foreground leading-[14px]">
             {listed.length} sources
             {groups.length ? ` · ${groups.length} ${groups.length === 1 ? 'group' : 'groups'}` : ''}
           </span>
         </div>
-        <div role="listbox" aria-label="Sources" className="max-h-[60vh] overflow-y-auto py-1">
+        <div role="listbox" aria-label="Sources" className="max-h-[60vh] overflow-y-auto p-1">
           {items.map((it, i) =>
             it.type === 'group' ? (
-              <div key={it.group.key} className={cn('px-2', i === active && 'bg-muted')}>
+              <div key={it.group.key} className={cn('rounded-[9px] px-1', i === active && 'bg-brand-tint')}>
                 <SourceGroupHeader
                   group={it.group}
                   compact
@@ -164,42 +171,48 @@ export function SourcePicker({
                 onClick={() => choose(it.source)}
                 onKeyDown={() => {}}
                 className={cn(
-                  'relative flex h-7 cursor-default items-center gap-2.5 pr-3 text-[13px]',
-                  it.nested ? 'pl-9' : 'pl-3',
-                  i === active &&
-                    'bg-muted before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-brand',
-                  !rates[it.source.name] && 'text-muted-foreground',
+                  'flex h-7 cursor-default items-center gap-2 rounded-[9px] pr-2 font-medium text-popover-foreground text-small',
+                  it.nested ? 'pl-[30px]' : 'pl-2.5',
+                  i === active && 'bg-brand-tint',
+                  it.source.name === name && 'font-semibold',
                 )}
               >
                 <StatusDot status={sourceStatus(it.source)} />
                 <span className="flex-1 truncate">{it.source.display_name ?? it.source.name}</span>
-                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                <span className="font-mono font-normal text-[11px] text-muted-foreground tabular-nums leading-[14px]">
                   {fmtRate(rates[it.source.name])}
                 </span>
-                <span className="flex w-4 justify-end">
-                  {it.source.name === name ? (
-                    <CheckIcon className="size-3.5" />
-                  ) : i === active ? (
-                    <CornerDownLeftIcon className="size-3 text-muted-foreground" />
-                  ) : null}
+                <span className="flex w-[18px] shrink-0 justify-end">
+                  {it.source.name === name ? <CheckIcon className="size-3.5" /> : i === active ? <Kbd>↵</Kbd> : null}
                 </span>
               </div>
             ),
           )}
           {items.length === 0 && <p className="px-3 py-3 text-muted-foreground">No source matches.</p>}
         </div>
-        <div className="flex items-center gap-2 border-t px-3 py-2 font-mono text-[11px] text-muted-foreground">
-          <Kbd>↑</Kbd>
-          <Kbd>↓</Kbd> move
+        <div className="flex h-8 items-center gap-3 border-t px-2.5 text-[11px] text-muted-foreground leading-[14px]">
+          <span className="flex items-center gap-1.5">
+            <KbdGroup>
+              <Kbd>↑</Kbd>
+              <Kbd>↓</Kbd>
+            </KbdGroup>
+            move
+          </span>
           {groups.length > 0 && (
-            <>
-              <Kbd>←</Kbd>
-              <Kbd>→</Kbd> fold
-            </>
+            <span className="flex items-center gap-1.5">
+              <KbdGroup>
+                <Kbd>←</Kbd>
+                <Kbd>→</Kbd>
+              </KbdGroup>
+              fold
+            </span>
           )}
-          <Kbd>↵</Kbd> stream
+          <span className="flex items-center gap-1.5">
+            <Kbd>↵</Kbd>
+            stream
+          </span>
           <span className="flex-1" />
-          one source at a time
+          <span className="font-mono">one source at a time</span>
         </div>
       </PopoverContent>
     </Popover>

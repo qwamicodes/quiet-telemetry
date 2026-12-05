@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { StatusDot } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { fmtCount } from '@/lib/format'
 import type { LiveState } from './top-bar'
 
 /** Lines hidden by mute rules on this source (03.17): shown in the footer. */
@@ -49,8 +50,7 @@ export function StreamFooter({
           <EyeOffIcon className="size-3.5" />
           <span>
             {muted.rules} mute {muted.rules === 1 ? 'rule' : 'rules'} ·{' '}
-            <span className="text-foreground">{muted.count.toLocaleString()}</span>{' '}
-            {muted.shown ? 'muted · shown' : 'hidden'}
+            <span className="text-foreground">{fmtCount(muted.count)}</span> {muted.shown ? 'muted · shown' : 'hidden'}
           </span>
           <Button variant="ghost" size="xs" onClick={muted.onToggle} aria-pressed={muted.shown}>
             {muted.shown ? 'Hide muted' : 'Show muted'}

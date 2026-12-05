@@ -3,7 +3,7 @@ import type { Ref } from 'react'
 import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { LevelTally } from '@/gen'
-import { LEVEL_FILTERS } from '@/lib/format'
+import { fmtCount, LEVEL_FILTERS } from '@/lib/format'
 import { isOn, type LevelChip } from '@/lib/levels'
 import { cn } from '@/lib/utils'
 
@@ -176,7 +176,7 @@ export function FilterBar({
                     aria-label={`${l} lines`}
                     onClick={() => onToggleLevel(l)}
                     className={cn(
-                      'flex h-chip items-center gap-1.5 rounded-md px-2.5 text-ui capitalize transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/35',
+                      'flex h-chip items-center gap-1.5 rounded-md px-2.5 text-ui transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/35',
                       on ? cn('font-medium', tone[l].on) : 'text-muted-foreground opacity-60 hover:opacity-100',
                     )}
                   />
@@ -188,7 +188,7 @@ export function FilterBar({
                 />
                 {l}
                 <span className={cn('font-normal tabular-nums', on ? 'opacity-70' : 'opacity-60')}>
-                  {counts ? counts[l].toLocaleString() : '–'}
+                  {counts ? fmtCount(counts[l]) : '–'}
                 </span>
               </TooltipTrigger>
               <TooltipContent>

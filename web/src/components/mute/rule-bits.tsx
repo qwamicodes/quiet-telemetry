@@ -1,7 +1,7 @@
 import { GlobeIcon, LockIcon, MousePointer2Icon, PencilLineIcon, TriangleAlertIcon } from 'lucide-react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { LogLine, MutePreview, MuteRule, MuteShape } from '@/gen'
-import { fmtRowTime } from '@/lib/format'
+import { fmtCount, fmtRowTime } from '@/lib/format'
 import { methodOf, pickRoute, rulePattern, SHAPE_LABEL } from '@/lib/mute'
 import { cn } from '@/lib/utils'
 
@@ -13,7 +13,8 @@ export const DELETE_CONFIRM_AT = 1000
 export const OWNERS_ONLY = 'Only owners can edit muted lines'
 export const OWNERS_ONLY_GLOBAL = 'Only owners can add global rules'
 
-export const fmtN = (n: number) => n.toLocaleString('en-US')
+/** Counts as `5K`, `1.3M` (see `fmtCount`). */
+export const fmtN = fmtCount
 
 /** `2h ago`, `yesterday`, `Oct 19`. */
 export function fmtWhen(ms: number | null | undefined, now = Date.now()): string {

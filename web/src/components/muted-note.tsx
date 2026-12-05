@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { EyeOffIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { fmtCount } from '@/lib/format'
 
 /**
  * "N muted · show" (06.3): lines hidden by the source's muted-lines rules.
@@ -45,7 +46,7 @@ export function MutedNote({
         <EyeOffIcon className="size-3.5 text-brand" />
         <span className="min-w-0 truncate">
           <span className="font-medium font-sans text-foreground">
-            {count.toLocaleString()} muted {count === 1 ? 'event' : 'events'} included
+            {fmtCount(count)} muted {count === 1 ? 'event' : 'events'} included
           </span>
           {' · '}from {ruleCount} mute {ruleCount === 1 ? 'rule' : 'rules'}
           {sources?.length ? ` on ${sources.length > 2 ? `${sources.length} sources` : sources.join(', ')}` : ''} ·
@@ -75,17 +76,16 @@ export function MutedNote({
       <EyeOffIcon className="size-3.5" />
       {included ? (
         <span>
-          <span className="text-foreground">{count.toLocaleString()}</span> muted {count === 1 ? 'line' : 'lines'}{' '}
-          included
+          <span className="text-foreground">{fmtCount(count)}</span> muted {count === 1 ? 'line' : 'lines'} included
         </span>
       ) : rules ? (
         <span>
           {rules.source} source {rules.source === 1 ? 'rule' : 'rules'} + {rules.global} global ·{' '}
-          <span className="text-foreground">{count.toLocaleString()}</span> {shown ? 'muted · shown' : 'hidden'}
+          <span className="text-foreground">{fmtCount(count)}</span> {shown ? 'muted · shown' : 'hidden'}
         </span>
       ) : (
         <span>
-          <span className="text-foreground">{count.toLocaleString()}</span> muted
+          <span className="text-foreground">{fmtCount(count)}</span> muted
           {shown ? ' · shown' : ' · hidden by muted-lines rules'}
         </span>
       )}

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Bucket, HistoryTimeline } from '@/gen'
 import { fetchJson } from '@/lib/api'
-import { fmtClock, fmtWindow } from '@/lib/format'
+import { fmtClock, fmtCount, fmtWindow } from '@/lib/format'
 import { fmtDay, useHistoryTimeline } from '@/lib/history-search'
 import { searchResponse } from '@/lib/schemas'
 import { toQuery } from '@/lib/search-api'
@@ -60,7 +60,7 @@ export function WindowBrush({
             key={i}
             data-testid="brush-bar"
             data-on={inRange(i) || undefined}
-            title={`${fmtClock(since + i * width)} · ${b.count.toLocaleString()} lines`}
+            title={`${fmtClock(since + i * width)} · ${fmtCount(b.count)} lines`}
             onPointerDown={(e) => {
               e.preventDefault()
               setDrag([i, i])
@@ -138,7 +138,7 @@ export function AvailableHistory({
             type="button"
             data-testid="history-bar"
             data-local={b.local || undefined}
-            title={`${fmtDay(b.start)} ${fmtClock(b.start)} · ${b.lines.toLocaleString('en-US')} events${b.local ? ' · recent' : ' · stored'}`}
+            title={`${fmtDay(b.start)} ${fmtClock(b.start)} · ${fmtCount(b.lines)} events${b.local ? ' · recent' : ' · stored'}`}
             aria-label={`Search from ${fmtDay(b.start)} ${fmtClock(b.start)}`}
             onClick={() => onPick(b.start, b.end >= timeline.now ? undefined : b.end)}
             className="flex h-full flex-1 items-end outline-none hover:opacity-80 focus-visible:ring-1 focus-visible:ring-ring"
