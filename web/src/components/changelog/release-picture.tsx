@@ -24,7 +24,7 @@ export function ReleasePicture({ kind, size }: { kind: Picture; size: 'sheet' | 
         style={panel}
         className="absolute flex h-[230px] w-[400px] origin-top-left flex-col gap-3 rounded-2xl bg-white p-5 shadow-[0_6px_20px_rgb(17_18_20/8%)] dark:bg-surface"
       >
-        {kind === 'phases' ? <Phases /> : <Story />}
+        {kind === 'phases' ? <Phases /> : kind === 'lines' ? <Lines /> : <Story />}
       </div>
     </div>
   )
@@ -97,6 +97,37 @@ function Story() {
         <span className="size-1.5 rounded-full bg-status-ok" />
         <span className={cn(bar, 'w-10 bg-track')} />
         <span className={cn(bar, 'w-32 bg-track')} />
+      </div>
+    </>
+  )
+}
+
+const mono = 'font-mono text-[11px] leading-none'
+
+/** v0.1.7: the skill's lines, read as written — a route, a retry, an error by its message, a sampled line's rate. */
+function Lines() {
+  return (
+    <>
+      <div className="flex h-7 shrink-0 items-center gap-2.5 px-1">
+        <span className="size-1.5 shrink-0 rounded-full bg-status-ok" />
+        <span className={cn(mono, 'text-foreground')}>GET /orders/:user → 200</span>
+        <span className="flex-1" />
+        <span className={cn(mono, 'text-faint')}>41ms</span>
+      </div>
+      <div className="flex h-7 shrink-0 items-center gap-2.5 px-1">
+        <span className="size-1.5 shrink-0 rounded-full bg-status-warn" />
+        <span className={cn(mono, 'text-foreground')}>send_receipt</span>
+        <span className={cn(mono, 'text-muted-foreground')}>attempt 1 · 2 retries left</span>
+      </div>
+      <div className="flex h-8 shrink-0 items-center gap-2.5 rounded-[9px] bg-row-error px-2">
+        <span className="size-1.5 shrink-0 rounded-full bg-status-err" />
+        <span className={cn(mono, 'text-err-ink')}>create_order → 500 · paystack timeout</span>
+      </div>
+      <div className="flex h-7 shrink-0 items-center gap-2.5 px-1">
+        <span className="size-1.5 shrink-0 rounded-full bg-status-ok" />
+        <span className={cn(mono, 'text-foreground')}>GET /health → 200</span>
+        <span className="flex-1" />
+        <span className={cn(mono, 'rounded-full bg-brand/10 px-2 py-1 text-brand')}>sample_rate 0.1</span>
       </div>
     </>
   )
