@@ -166,7 +166,7 @@ function Metrics() {
           </span>
         ))}
       </div>
-      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="block shrink-0 overflow-visible">
+      <svg aria-hidden width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="block shrink-0 overflow-visible">
         <path d={`${line} L${w},${h} L0,${h} Z`} fill="var(--soft-brand)" opacity={0.1} />
         <path d={line} fill="none" stroke="var(--soft-brand)" strokeWidth={1.5} strokeLinejoin="round" />
       </svg>
