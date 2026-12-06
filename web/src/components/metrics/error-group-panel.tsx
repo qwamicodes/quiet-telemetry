@@ -1,4 +1,4 @@
-import { XIcon } from 'lucide-react'
+import { VolumeXIcon, XIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Skeleton } from 'skullet/react'
 import { TrendBars } from '@/components/metrics/trend-bars'
@@ -24,7 +24,8 @@ export type ErrorGroup = {
   /** Routes and shared fields: [what, count]. */
   affected: [string, string][]
   latest: { at: string; id: string; note?: string }
-  muted?: boolean
+  /** Muted (03.2): who and why, and the events per bar that bring it back. */
+  muted?: { note: ReactNode; reopenAt?: number }
 }
 
 /**
@@ -63,8 +64,13 @@ export function ErrorGroupPanel({
       <header className="flex items-center justify-between gap-2">
         <Skeleton id="metrics-error-group-head" loading={loading} className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-5 shrink-0 items-center rounded-full bg-err-bg px-[7px] font-medium font-mono text-err-ink text-micro">
-              {g.badge}
+            <span
+              className={cn(
+                'flex h-5 shrink-0 items-center rounded-full px-[7px] font-medium font-mono text-micro',
+                g.muted ? 'bg-sunken text-muted-foreground' : 'bg-err-bg text-err-ink',
+              )}
+            >
+              {g.muted ? 'muted' : g.badge}
             </span>
             <span className="truncate font-mono text-micro text-muted-foreground">{g.meta}</span>
           </div>
@@ -85,8 +91,27 @@ export function ErrorGroupPanel({
         <div className="flex flex-col gap-3.5">
           <h3 className="font-medium font-mono text-[15px] text-ink leading-[21px]">{g.title}</h3>
 
+          {g.muted && (
+            <p className="flex items-start gap-2.5 rounded-row bg-sunken px-3 py-2.5 text-ink-2 text-small leading-[18px]">
+              <VolumeXIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+              <span>{g.muted.note}</span>
+            </p>
+          )}
+
           <div className="flex flex-col gap-1.5">
-            <TrendBars size="panel" tone="err" values={g.histogram} label={`${g.title}, events over the window`} />
+            {g.muted?.reopenAt != null && (
+              <div className="flex flex-col items-end gap-0.5">
+                <span className="font-mono text-[9px] text-faint">unmutes at 2× rate</span>
+                <span aria-hidden className="w-full border-faint border-t border-dashed" />
+              </div>
+            )}
+            <TrendBars
+              size="panel"
+              tone={g.muted ? 'muted' : 'err'}
+              ceiling={g.muted?.reopenAt}
+              values={g.histogram}
+              label={`${g.title}, events over the window`}
+            />
             <div className="flex justify-between font-mono text-faint text-micro">
               <span>{g.window[0]}</span>
               <span>{g.window[1]}</span>
@@ -147,7 +172,7 @@ export function ErrorGroupPanel({
             onClick={onToggleMute}
             disabled={loading}
           >
-            {g.muted ? 'Unmute group' : 'Mute group'}
+            {g.muted ? 'Unmute' : 'Mute group'}
           </Button>
         </div>
       </div>

@@ -179,7 +179,7 @@ describe('error group panel', () => {
         group={{
           ...base,
           badge: '503',
-          muted: true,
+          muted: { note: 'Muted by kwaame on Dec 2. Comes back if it doubles.', reopenAt: 4 },
           evidence: {
             kind: 'fields',
             title: 'What the line says · a 503 with no error object',
@@ -191,6 +191,9 @@ describe('error group panel', () => {
     )
     expect(screen.getByText('status_code').tagName).toBe('DT')
     expect(screen.getByText('Grouped by route and status.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Unmute group' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unmute' })).toBeInTheDocument()
+    expect(screen.getByText('muted')).toBeInTheDocument()
+    expect(screen.getByText('Muted by kwaame on Dec 2. Comes back if it doubles.')).toBeInTheDocument()
+    expect(screen.getByText('unmutes at 2× rate')).toBeInTheDocument()
   })
 })
