@@ -16,6 +16,8 @@ mod history_search_api;
 mod hub;
 mod idpolicy;
 mod lint;
+mod metrics;
+mod metrics_api;
 mod mute;
 mod mute_api;
 mod normalize;

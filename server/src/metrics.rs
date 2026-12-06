@@ -1,0 +1,932 @@
+//! Metrics from logs (v0.2): per-minute totals per source and per route,
+//! counted from the lines the pipeline stores.
+//!
+//! - **What counts.** Every line adds to its source's `lines`. A *request* is a
+//!   line with an HTTP `status_code` (or the v0.1.0 `status`) and no `job_id`;
+//!   it adds to `reqs`, to its weight, to 4xx / 5xx, and to the latency
+//!   sketch when it carries `duration_ms`.
+//! - **Weighting.** A line kept by tail sampling counts as `1 ÷ sample_rate`
+//!   (a 10% line stands for 10). A `sample_reason: "sampled"` line without a
+//!   usable rate counts as 1 and is tallied in `unweighted`, so the card can
+//!   say its numbers are lines kept, not requests served (board 01.6).
+//! - **Routes.** `METHOD request.route` (or `route`). A request without a
+//!   route counts in the source total and in the `(no route)` row; quiet never
+//!   guesses a route from a raw path.
+//! - **Latency.** A log-bucket sketch (±2%), so p50 / p95 / p99 merge across
+//!   any window.
+//! - **Deploys.** The first time a source shows a `version` (or
+//!   `commit_sha`, …) it is kept with when it was first seen; every version
+//!   after the first is a deploy marker.
+//!
+//! The current minutes stay in memory and are written to `quiet.db`
+//! (`metric_minutes`) every few seconds and at shutdown; minutes older than
+//! [`KEEP_MS`] are dropped. After an upgrade, [`backfill`] counts the lines
+//! already stored, newest hour first, and records how far it has got
+//! (board 01.4, "filling in after upgrade").
+
+use crate::hub::Line;
+use crate::normalize::IdKey;
+use crate::search::{field_at, Order, SearchQuery};
+use crate::settings::{Settings, HOUR_MS};
+use crate::store::Store;
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio_util::sync::CancellationToken;
+use ts_rs::TS;
+
+pub const MINUTE_MS: i64 = 60_000;
+/// How long per-minute totals are kept: past the 7d window, so it always fills.
+pub const KEEP_MS: i64 = 8 * 24 * HOUR_MS;
+/// The route row for requests that carry no route field.
+pub const NO_ROUTE: &str = "(no route)";
+/// The total row of a source (every line, every route).
+const TOTAL: &str = "";
+
+const STATUS_KEYS: &[&str] = &["status_code", "status", "statusCode", "http.status_code"];
+const ROUTE_KEYS: &[&str] = &["request.route", "route"];
+const METHOD_KEYS: &[&str] = &["method", "request.method", "http.method"];
+const VERSION_KEYS: &[&str] = &["version", "commit_sha", "service.version", "git_sha"];
+
+// ---- latency sketch -----------------------------------------------------------------
+
+/// Bucket growth: each bucket is 4% wider than the last, so any value read
+/// back from a bucket is within ±2% of what was recorded.
+const GAMMA: f64 = 1.04;
+
+/// Durations (ms) in log buckets with weights. Bucket 0 holds everything up
+/// to 1ms; bucket `i` holds `(GAMMA^(i-1), GAMMA^i]`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Sketch(BTreeMap<u16, f64>);
+
+impl Sketch {
+    fn index(ms: f64) -> u16 {
+        if ms <= 1.0 {
+            return 0;
+        }
+        (ms.ln() / GAMMA.ln()).ceil().clamp(1.0, u16::MAX as f64) as u16
+    }
+
+    /// A value standing for bucket `i`: the middle of its range.
+    fn value(i: u16) -> f64 {
+        if i == 0 {
+            return 1.0;
+        }
+        2.0 * GAMMA.powi(i as i32) / (GAMMA + 1.0)
+    }
+
+    pub fn add(&mut self, ms: f64, weight: f64) {
+        if ms.is_finite() && ms >= 0.0 && weight > 0.0 {
+            *self.0.entry(Self::index(ms)).or_default() += weight;
+        }
+    }
+
+    pub fn merge(&mut self, o: &Sketch) {
+        for (i, w) in &o.0 {
+            *self.0.entry(*i).or_default() += w;
+        }
+    }
+
+    /// The `q` quantile (0 to 1), weighted. `None` with nothing recorded.
+    pub fn quantile(&self, q: f64) -> Option<f64> {
+        let total: f64 = self.0.values().sum();
+        if total <= 0.0 {
+            return None;
+        }
+        let rank = q.clamp(0.0, 1.0) * total;
+        let mut seen = 0.0;
+        for (i, w) in &self.0 {
+            seen += w;
+            if seen >= rank {
+                return Some(Self::value(*i));
+            }
+        }
+        self.0.keys().last().map(|i| Self::value(*i))
+    }
+
+    /// Little-endian `(u16 bucket, f32 weight)` pairs.
+    fn to_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(self.0.len() * 6);
+        for (i, w) in &self.0 {
+            out.extend_from_slice(&i.to_le_bytes());
+            out.extend_from_slice(&(*w as f32).to_le_bytes());
+        }
+        out
+    }
+
+    fn from_bytes(b: &[u8]) -> Self {
+        let mut m = BTreeMap::new();
+        for c in b.as_chunks::<6>().0 {
+            let i = u16::from_le_bytes([c[0], c[1]]);
+            let w = f32::from_le_bytes([c[2], c[3], c[4], c[5]]) as f64;
+            *m.entry(i).or_default() += w;
+        }
+        Sketch(m)
+    }
+}
+
+// ---- one minute ---------------------------------------------------------------------
+
+/// One minute of one source (route `""`) or one route.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Acc {
+    /// Every line (total row only).
+    pub lines: u64,
+    /// Request lines as written.
+    pub reqs: u64,
+    /// Requests weighted by `1 ÷ sample_rate`.
+    pub weighted: f64,
+    /// Weighted 5xx and 4xx.
+    pub w5: f64,
+    pub w4: f64,
+    /// Sampled request lines with no usable `sample_rate` (counted as 1).
+    pub unweighted: u64,
+    /// Request lines carrying `duration_ms`.
+    pub timed: u64,
+    pub sketch: Sketch,
+}
+
+impl Acc {
+    fn merge(&mut self, o: &Acc) {
+        self.lines += o.lines;
+        self.reqs += o.reqs;
+        self.weighted += o.weighted;
+        self.w5 += o.w5;
+        self.w4 += o.w4;
+        self.unweighted += o.unweighted;
+        self.timed += o.timed;
+        self.sketch.merge(&o.sketch);
+    }
+}
+
+/// What a line says, for the totals.
+#[derive(Debug, Clone, PartialEq)]
+struct Obs {
+    minute: i64,
+    request: Option<Req>,
+    version: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Req {
+    route: String,
+    status: u16,
+    duration: Option<f64>,
+    weight: f64,
+    unweighted: bool,
+}
+
+fn get<'a>(v: &'a Value, keys: &[&str]) -> Option<&'a Value> {
+    keys.iter()
+        .find_map(|k| field_at(v, k).filter(|x| !x.is_null()))
+}
+
+fn number(v: &Value) -> Option<f64> {
+    match v {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => s.trim().parse().ok(),
+        _ => None,
+    }
+}
+
+fn text(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+fn observe(l: &Line) -> Obs {
+    let minute = l.ts.div_euclid(MINUTE_MS) * MINUTE_MS;
+    let Some(f) = l.fields.as_ref() else {
+        return Obs {
+            minute,
+            request: None,
+            version: None,
+        };
+    };
+    let version = get(f, VERSION_KEYS).and_then(text);
+    let job = l.ids.iter().any(|i| i.key == IdKey::JobId);
+    let status = get(f, STATUS_KEYS)
+        .and_then(number)
+        .filter(|s| (100.0..600.0).contains(s))
+        .map(|s| s as u16);
+    let request = match status {
+        Some(status) if !job => {
+            let route = match get(f, ROUTE_KEYS).and_then(text) {
+                Some(r) => {
+                    let method = get(f, METHOD_KEYS)
+                        .and_then(text)
+                        .map(|m| m.to_ascii_uppercase())
+                        .unwrap_or_default();
+                    format!("{method} {r}").trim().to_string()
+                }
+                None => NO_ROUTE.to_string(),
+            };
+            let rate = get(f, &["sample_rate"])
+                .and_then(number)
+                .filter(|r| *r > 0.0 && *r <= 1.0);
+            let sampled = get(f, &["sample_reason"]).and_then(Value::as_str) == Some("sampled");
+            Some(Req {
+                route,
+                status,
+                duration: get(f, &["duration_ms"]).and_then(number),
+                weight: rate.map_or(1.0, |r| 1.0 / r),
+                unweighted: sampled && rate.is_none(),
+            })
+        }
+        _ => None,
+    };
+    Obs {
+        minute,
+        request,
+        version,
+    }
+}
+
+type Key = (String, String, i64);
+
+/// Add lines to `acc` (source total and route rows) and their versions to `deploys`.
+fn tally(
+    lines: &[Line],
+    acc: &mut HashMap<Key, Acc>,
+    deploys: &mut HashMap<(String, String), i64>,
+) {
+    for l in lines {
+        let o = observe(l);
+        if let Some(v) = o.version {
+            let at = deploys.entry((l.source.clone(), v)).or_insert(l.ts);
+            *at = (*at).min(l.ts);
+        }
+        let total = acc
+            .entry((l.source.clone(), TOTAL.to_string(), o.minute))
+            .or_default();
+        total.lines += 1;
+        let Some(r) = o.request else { continue };
+        let mut one = Acc {
+            reqs: 1,
+            weighted: r.weight,
+            w5: if r.status >= 500 { r.weight } else { 0.0 },
+            w4: if (400..500).contains(&r.status) {
+                r.weight
+            } else {
+                0.0
+            },
+            unweighted: r.unweighted as u64,
+            timed: r.duration.is_some() as u64,
+            ..Default::default()
+        };
+        if let Some(d) = r.duration {
+            one.sketch.add(d, r.weight);
+        }
+        total.merge(&one);
+        acc.entry((l.source.clone(), r.route, o.minute))
+            .or_default()
+            .merge(&one);
+    }
+}
+
+// ---- the store ----------------------------------------------------------------------
+
+/// Where the backfill stands. Lines received before `live_since` are counted
+/// by the backfill; everything after, as it arrives.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Progress {
+    pub live_since: i64,
+    /// Everything from here to `live_since` has been counted.
+    pub backfilled_to: i64,
+    pub done: bool,
+}
+
+pub struct Metrics {
+    db: Mutex<Connection>,
+    pending: Mutex<HashMap<Key, Acc>>,
+    pending_deploys: Mutex<HashMap<(String, String), i64>>,
+    progress: Mutex<Progress>,
+    last_prune: Mutex<i64>,
+}
+
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS metric_minutes (
+  source TEXT NOT NULL, route TEXT NOT NULL, minute INTEGER NOT NULL,
+  lines INTEGER NOT NULL, reqs INTEGER NOT NULL, weighted REAL NOT NULL,
+  w5 REAL NOT NULL, w4 REAL NOT NULL, unweighted INTEGER NOT NULL,
+  timed INTEGER NOT NULL, sketch BLOB NOT NULL,
+  PRIMARY KEY (source, route, minute)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS metric_minutes_by_time ON metric_minutes (minute);
+CREATE TABLE IF NOT EXISTS metric_deploys (
+  source TEXT NOT NULL, version TEXT NOT NULL, at INTEGER NOT NULL,
+  PRIMARY KEY (source, version)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS metric_meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL);
+";
+
+impl Metrics {
+    /// Open (or create) the tables in `quiet.db`.
+    pub fn open(path: &Path, now: i64) -> anyhow::Result<Self> {
+        let conn = Connection::open(path)?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.busy_timeout(Duration::from_secs(5))?;
+        Self::with_conn(conn, now)
+    }
+
+    /// In memory (tests).
+    #[cfg(test)]
+    pub fn memory(now: i64) -> Self {
+        Self::with_conn(Connection::open_in_memory().expect("sqlite in memory"), now)
+            .expect("metrics schema")
+    }
+
+    fn with_conn(conn: Connection, now: i64) -> anyhow::Result<Self> {
+        conn.execute_batch(SCHEMA)?;
+        let meta = |k: &str| -> rusqlite::Result<Option<i64>> {
+            conn.query_row("SELECT v FROM metric_meta WHERE k = ?1", [k], |r| r.get(0))
+                .optional()
+        };
+        // The first start with metrics: from now on lines are counted live,
+        // and everything stored before is left to the backfill.
+        let live_since = match meta("live_since")? {
+            Some(v) => v,
+            None => {
+                let start = now.div_euclid(MINUTE_MS) * MINUTE_MS;
+                conn.execute(
+                    "INSERT INTO metric_meta (k, v) VALUES ('live_since', ?1), ('backfilled_to', ?1), ('backfill_done', 0)",
+                    [start],
+                )?;
+                start
+            }
+        };
+        let progress = Progress {
+            live_since,
+            backfilled_to: meta("backfilled_to")?.unwrap_or(live_since),
+            done: meta("backfill_done")?.unwrap_or(0) != 0,
+        };
+        Ok(Metrics {
+            db: Mutex::new(conn),
+            pending: Mutex::new(HashMap::new()),
+            pending_deploys: Mutex::new(HashMap::new()),
+            progress: Mutex::new(progress),
+            last_prune: Mutex::new(0),
+        })
+    }
+
+    pub fn progress(&self) -> Progress {
+        *self.progress.lock().unwrap()
+    }
+
+    /// Count lines as they are stored (the pipeline calls this after append).
+    pub fn record(&self, lines: &[Line]) {
+        let mut acc = self.pending.lock().unwrap();
+        let mut deploys = self.pending_deploys.lock().unwrap();
+        tally(lines, &mut acc, &mut deploys);
+    }
+
+    /// Write the minutes counted so far; prune what is past [`KEEP_MS`].
+    pub fn flush(&self, now: i64) -> anyhow::Result<()> {
+        // The db lock is held while pending is taken, so a read sees each
+        // minute once: in the table or still pending, never both.
+        let mut db = self.db.lock().unwrap();
+        let acc = std::mem::take(&mut *self.pending.lock().unwrap());
+        let deploys = std::mem::take(&mut *self.pending_deploys.lock().unwrap());
+        write(&mut db, &acc, &deploys)?;
+        let mut last = self.last_prune.lock().unwrap();
+        if now - *last > 10 * MINUTE_MS {
+            db.execute(
+                "DELETE FROM metric_minutes WHERE minute < ?1",
+                [now - KEEP_MS],
+            )?;
+            *last = now;
+        }
+        Ok(())
+    }
+
+    /// Add totals counted elsewhere (the backfill) straight to the table.
+    fn merge_counted(
+        &self,
+        acc: &HashMap<Key, Acc>,
+        deploys: &HashMap<(String, String), i64>,
+        backfilled_to: i64,
+        done: bool,
+    ) -> anyhow::Result<()> {
+        let mut db = self.db.lock().unwrap();
+        write(&mut db, acc, deploys)?;
+        db.execute(
+            "UPDATE metric_meta SET v = ?1 WHERE k = 'backfilled_to'",
+            [backfilled_to],
+        )?;
+        db.execute(
+            "UPDATE metric_meta SET v = ?1 WHERE k = 'backfill_done'",
+            [done as i64],
+        )?;
+        *self.progress.lock().unwrap() = Progress {
+            backfilled_to,
+            done,
+            ..self.progress()
+        };
+        Ok(())
+    }
+
+    /// Minutes of `source` in `[from, to)`: every route, or only `route`.
+    fn minutes(
+        &self,
+        source: &str,
+        route: Option<&str>,
+        from: i64,
+        to: i64,
+    ) -> anyhow::Result<Vec<(String, i64, Acc)>> {
+        let db = self.db.lock().unwrap();
+        let mut out = Vec::new();
+        {
+            let sql =
+                "SELECT route, minute, lines, reqs, weighted, w5, w4, unweighted, timed, sketch
+                       FROM metric_minutes WHERE source = ?1 AND minute >= ?2 AND minute < ?3
+                       AND (?4 IS NULL OR route = ?4)";
+            let mut st = db.prepare_cached(sql)?;
+            let rows = st.query_map(params![source, from, to, route], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i64>(1)?,
+                    Acc {
+                        lines: r.get::<_, i64>(2)? as u64,
+                        reqs: r.get::<_, i64>(3)? as u64,
+                        weighted: r.get(4)?,
+                        w5: r.get(5)?,
+                        w4: r.get(6)?,
+                        unweighted: r.get::<_, i64>(7)? as u64,
+                        timed: r.get::<_, i64>(8)? as u64,
+                        sketch: Sketch::from_bytes(&r.get::<_, Vec<u8>>(9)?),
+                    },
+                ))
+            })?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+        let pending = self.pending.lock().unwrap();
+        for ((s, r, m), a) in pending.iter() {
+            if s == source && *m >= from && *m < to && route.is_none_or(|x| x == r) {
+                out.push((r.clone(), *m, a.clone()));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Versions of `source` and when each was first seen, oldest first.
+    fn deploys(&self, source: &str) -> anyhow::Result<Vec<(String, i64)>> {
+        let db = self.db.lock().unwrap();
+        let mut found: HashMap<String, i64> = HashMap::new();
+        let mut st =
+            db.prepare_cached("SELECT version, at FROM metric_deploys WHERE source = ?1")?;
+        for row in st.query_map([source], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+        })? {
+            let (v, at) = row?;
+            found.insert(v, at);
+        }
+        for ((s, v), at) in self.pending_deploys.lock().unwrap().iter() {
+            if s == source {
+                let e = found.entry(v.clone()).or_insert(*at);
+                *e = (*e).min(*at);
+            }
+        }
+        let mut out: Vec<_> = found.into_iter().collect();
+        out.sort_by_key(|(_, at)| *at);
+        Ok(out)
+    }
+}
+
+fn write(
+    db: &mut Connection,
+    acc: &HashMap<Key, Acc>,
+    deploys: &HashMap<(String, String), i64>,
+) -> anyhow::Result<()> {
+    if acc.is_empty() && deploys.is_empty() {
+        return Ok(());
+    }
+    let tx = db.transaction()?;
+    {
+        let mut read = tx.prepare_cached(
+            "SELECT lines, reqs, weighted, w5, w4, unweighted, timed, sketch FROM metric_minutes
+             WHERE source = ?1 AND route = ?2 AND minute = ?3",
+        )?;
+        let mut put = tx.prepare_cached(
+            "INSERT OR REPLACE INTO metric_minutes
+             (source, route, minute, lines, reqs, weighted, w5, w4, unweighted, timed, sketch)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        )?;
+        for ((s, r, m), a) in acc {
+            let mut a = a.clone();
+            let old = read
+                .query_row(params![s, r, m], |x| {
+                    Ok(Acc {
+                        lines: x.get::<_, i64>(0)? as u64,
+                        reqs: x.get::<_, i64>(1)? as u64,
+                        weighted: x.get(2)?,
+                        w5: x.get(3)?,
+                        w4: x.get(4)?,
+                        unweighted: x.get::<_, i64>(5)? as u64,
+                        timed: x.get::<_, i64>(6)? as u64,
+                        sketch: Sketch::from_bytes(&x.get::<_, Vec<u8>>(7)?),
+                    })
+                })
+                .optional()?;
+            if let Some(old) = old {
+                a.merge(&old);
+            }
+            put.execute(params![
+                s,
+                r,
+                m,
+                a.lines as i64,
+                a.reqs as i64,
+                a.weighted,
+                a.w5,
+                a.w4,
+                a.unweighted as i64,
+                a.timed as i64,
+                a.sketch.to_bytes()
+            ])?;
+        }
+        let mut dep = tx.prepare_cached(
+            "INSERT INTO metric_deploys (source, version, at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (source, version) DO UPDATE SET at = MIN(at, excluded.at)",
+        )?;
+        for ((s, v), at) in deploys {
+            dep.execute(params![s, v, at])?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+// ---- background jobs ----------------------------------------------------------------
+
+/// Flush every few seconds (and once more at shutdown) and run the backfill.
+pub async fn run(
+    metrics: Arc<Metrics>,
+    store: Arc<dyn Store>,
+    settings: Arc<Settings>,
+    shutdown: CancellationToken,
+) {
+    let filler = tokio::spawn(backfill(metrics.clone(), store, settings, shutdown.clone()));
+    let mut tick = tokio::time::interval(Duration::from_secs(5));
+    loop {
+        tokio::select! {
+            _ = tick.tick() => {}
+            _ = shutdown.cancelled() => break,
+        }
+        let m = metrics.clone();
+        let now = chrono::Utc::now().timestamp_millis();
+        match tokio::task::spawn_blocking(move || m.flush(now)).await {
+            Ok(Err(e)) => tracing::warn!(error = %e, "metrics flush failed"),
+            Err(e) => tracing::warn!(error = %e, "metrics flush panicked"),
+            Ok(Ok(())) => {}
+        }
+    }
+    filler.abort();
+    let now = chrono::Utc::now().timestamp_millis();
+    if let Err(e) = tokio::task::spawn_blocking(move || metrics.flush(now))
+        .await
+        .map_err(anyhow::Error::from)
+        .and_then(|r| r)
+    {
+        tracing::warn!(error = %e, "metrics flush at shutdown failed");
+    }
+}
+
+/// Count the lines stored before metrics were counted live, newest hour
+/// first, back to the start of the retention window.
+pub async fn backfill(
+    metrics: Arc<Metrics>,
+    store: Arc<dyn Store>,
+    settings: Arc<Settings>,
+    shutdown: CancellationToken,
+) {
+    loop {
+        if shutdown.is_cancelled() {
+            return;
+        }
+        match backfill_hour(&metrics, store.as_ref(), settings.retention_ms()).await {
+            Ok(true) => tokio::task::yield_now().await,
+            Ok(false) => return,
+            Err(e) => {
+                tracing::warn!(error = %e, "metrics backfill paused; retrying in a minute");
+                tokio::select! {
+                    _ = tokio::time::sleep(Duration::from_secs(60)) => {}
+                    _ = shutdown.cancelled() => return,
+                }
+            }
+        }
+    }
+}
+
+/// Count one hour (the newest not yet counted). `false` once there is nothing left.
+pub async fn backfill_hour(
+    metrics: &Metrics,
+    store: &dyn Store,
+    retention_ms: i64,
+) -> anyhow::Result<bool> {
+    let p = metrics.progress();
+    if p.done {
+        return Ok(false);
+    }
+    let floor = p.live_since - retention_ms;
+    if p.backfilled_to <= floor {
+        metrics.merge_counted(&HashMap::new(), &HashMap::new(), p.backfilled_to, true)?;
+        return Ok(false);
+    }
+    let hour = ((p.backfilled_to - 1).div_euclid(HOUR_MS) * HOUR_MS).max(floor);
+    let mut acc = HashMap::new();
+    let mut deploys = HashMap::new();
+    let mut cursor = None;
+    loop {
+        let page = store
+            .search(&SearchQuery {
+                since: Some(hour),
+                until: Some(p.backfilled_to - 1),
+                order: Order::Oldest,
+                limit: crate::search::MAX_PAGE,
+                cursor,
+                ..Default::default()
+            })
+            .await?;
+        // Lines received since metrics went live are already counted.
+        let old: Vec<Line> = page
+            .lines
+            .into_iter()
+            .filter(|l| l.received < p.live_since)
+            .collect();
+        tally(&old, &mut acc, &mut deploys);
+        match page.next_cursor {
+            Some(c) => cursor = Some(c),
+            None => break,
+        }
+        tokio::task::yield_now().await;
+    }
+    metrics.merge_counted(&acc, &deploys, hour, hour <= floor)?;
+    Ok(hour > floor)
+}
+
+// ---- reads --------------------------------------------------------------------------
+
+/// The window a metrics read covers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Window {
+    pub from: i64,
+    pub to: i64,
+}
+
+impl Window {
+    /// The last `span` ms up to the end of the current minute.
+    pub fn last(span: i64, now: i64) -> Self {
+        let to = (now.div_euclid(MINUTE_MS) + 1) * MINUTE_MS;
+        Window {
+            from: to - span,
+            to,
+        }
+    }
+
+    /// An exact range (a zoom), widened to whole minutes.
+    pub fn between(from: i64, to: i64) -> Self {
+        let from = from.div_euclid(MINUTE_MS) * MINUTE_MS;
+        let to = ((to + MINUTE_MS - 1).div_euclid(MINUTE_MS) * MINUTE_MS).max(from + MINUTE_MS);
+        Window { from, to }
+    }
+
+    fn span(&self) -> i64 {
+        self.to - self.from
+    }
+
+    fn minutes(&self) -> f64 {
+        self.span() as f64 / MINUTE_MS as f64
+    }
+
+    /// Whole-minute steps, about `n` of them.
+    fn step(&self, n: i64) -> i64 {
+        let per = (self.span() / n.max(1)).max(MINUTE_MS);
+        per.div_euclid(MINUTE_MS) * MINUTE_MS
+    }
+}
+
+/// One step of the three charts.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct MetricStep {
+    /// Step start, unix ms.
+    pub t: i64,
+    /// Requests per minute, weighted.
+    pub rpm: f64,
+    /// Share of requests that were 5xx / 4xx (0 to 1); `null` with no requests.
+    pub err5: Option<f64>,
+    pub err4: Option<f64>,
+    /// Latency percentiles, ms; `null` with no `duration_ms`.
+    pub p50: Option<f64>,
+    pub p95: Option<f64>,
+    pub p99: Option<f64>,
+}
+
+/// The window's headline numbers.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct MetricSummary {
+    /// Requests per minute over the window, weighted.
+    pub rpm: f64,
+    /// The same over the window before (`null` before anything was counted).
+    pub prev_rpm: Option<f64>,
+    pub err5: Option<f64>,
+    pub err4: Option<f64>,
+    pub p50: Option<f64>,
+    pub p95: Option<f64>,
+    pub p99: Option<f64>,
+    /// Requests, weighted.
+    pub requests: f64,
+    /// Request lines as written, and every line of the source.
+    pub request_lines: u64,
+    pub lines: u64,
+    /// Request lines with `duration_ms`.
+    pub timed: u64,
+    /// Sampled request lines without `sample_rate`, counted as 1.
+    pub unweighted: u64,
+}
+
+/// A version change of the source inside the window.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct Deploy {
+    /// First seen, unix ms.
+    pub at: i64,
+    pub version: String,
+}
+
+/// `GET /api/sources/:name/metrics`: the Overview's three cards.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct SourceMetrics {
+    pub from: i64,
+    pub to: i64,
+    pub step_ms: i64,
+    pub steps: Vec<MetricStep>,
+    pub summary: MetricSummary,
+    pub deploys: Vec<Deploy>,
+    /// While the backfill runs: minutes before this are not counted yet
+    /// (the card hatches them). `null` once everything stored is counted.
+    pub counted_from: Option<i64>,
+}
+
+/// One row of the routes table.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct RouteMetrics {
+    /// `GET`, or empty when lines carry no method.
+    pub method: String,
+    pub route: String,
+    /// The `(no route)` row: requests without a route field.
+    pub no_route: bool,
+    pub rpm: f64,
+    pub err5: Option<f64>,
+    pub err4: Option<f64>,
+    pub p50: Option<f64>,
+    pub p95: Option<f64>,
+    /// Requests per step (24 steps over the window), weighted.
+    pub trend: Vec<f64>,
+}
+
+/// `GET /api/sources/:name/routes`: the routes table, busiest first.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct SourceRoutes {
+    pub from: i64,
+    pub to: i64,
+    pub routes: Vec<RouteMetrics>,
+}
+
+fn rate(part: f64, whole: f64) -> Option<f64> {
+    (whole > 0.0).then(|| part / whole)
+}
+
+const STEPS: i64 = 60;
+const TREND_STEPS: i64 = 24;
+
+impl Metrics {
+    pub fn source_metrics(&self, source: &str, w: Window) -> anyhow::Result<SourceMetrics> {
+        let step = w.step(STEPS);
+        let n = ((w.span() + step - 1) / step) as usize;
+        let rows = self.minutes(source, Some(TOTAL), w.from, w.to)?;
+        let mut steps = vec![Acc::default(); n];
+        let mut all = Acc::default();
+        for (_, m, a) in &rows {
+            let i = ((m - w.from) / step) as usize;
+            if let Some(s) = steps.get_mut(i) {
+                s.merge(a);
+            }
+            all.merge(a);
+        }
+        let step_min = step as f64 / MINUTE_MS as f64;
+        let steps = steps
+            .iter()
+            .enumerate()
+            .map(|(i, a)| MetricStep {
+                t: w.from + i as i64 * step,
+                rpm: a.weighted / step_min,
+                err5: rate(a.w5, a.weighted),
+                err4: rate(a.w4, a.weighted),
+                p50: a.sketch.quantile(0.5),
+                p95: a.sketch.quantile(0.95),
+                p99: a.sketch.quantile(0.99),
+            })
+            .collect();
+        let prev = Window {
+            from: w.from - w.span(),
+            to: w.from,
+        };
+        let p = self.progress();
+        let prev_rows = self.minutes(source, Some(TOTAL), prev.from, prev.to)?;
+        let counted_since = if p.done { i64::MIN } else { p.backfilled_to };
+        let prev_rpm = (prev.from >= counted_since || !prev_rows.is_empty())
+            .then(|| prev_rows.iter().map(|(_, _, a)| a.weighted).sum::<f64>() / prev.minutes());
+        let deploys = self.deploys(source)?;
+        let deploys = deploys
+            .iter()
+            .skip(1)
+            .filter(|(_, at)| *at >= w.from && *at < w.to)
+            .map(|(v, at)| Deploy {
+                at: *at,
+                version: v.clone(),
+            })
+            .collect();
+        Ok(SourceMetrics {
+            from: w.from,
+            to: w.to,
+            step_ms: step,
+            steps,
+            summary: MetricSummary {
+                rpm: all.weighted / w.minutes(),
+                prev_rpm,
+                err5: rate(all.w5, all.weighted),
+                err4: rate(all.w4, all.weighted),
+                p50: all.sketch.quantile(0.5),
+                p95: all.sketch.quantile(0.95),
+                p99: all.sketch.quantile(0.99),
+                requests: all.weighted,
+                request_lines: all.reqs,
+                lines: all.lines,
+                timed: all.timed,
+                unweighted: all.unweighted,
+            },
+            deploys,
+            counted_from: (!p.done && p.backfilled_to > w.from).then_some(p.backfilled_to),
+        })
+    }
+
+    pub fn source_routes(&self, source: &str, w: Window) -> anyhow::Result<SourceRoutes> {
+        let step = (w.span() / TREND_STEPS).max(MINUTE_MS);
+        let mut by: HashMap<String, (Acc, Vec<f64>)> = HashMap::new();
+        for (r, m, a) in self.minutes(source, None, w.from, w.to)? {
+            if r == TOTAL {
+                continue;
+            }
+            let e = by
+                .entry(r)
+                .or_insert_with(|| (Acc::default(), vec![0.0; TREND_STEPS as usize]));
+            e.0.merge(&a);
+            let i = (((m - w.from) / step) as usize).min(TREND_STEPS as usize - 1);
+            e.1[i] += a.weighted;
+        }
+        let mut routes: Vec<RouteMetrics> = by
+            .into_iter()
+            .map(|(key, (a, trend))| {
+                let no_route = key == NO_ROUTE;
+                let (method, route) = match key.split_once(' ') {
+                    Some((m, r)) if !no_route && m.chars().all(|c| c.is_ascii_uppercase()) => {
+                        (m.to_string(), r.to_string())
+                    }
+                    _ => (String::new(), key),
+                };
+                RouteMetrics {
+                    method,
+                    route,
+                    no_route,
+                    rpm: a.weighted / w.minutes(),
+                    err5: rate(a.w5, a.weighted),
+                    err4: rate(a.w4, a.weighted),
+                    p50: a.sketch.quantile(0.5),
+                    p95: a.sketch.quantile(0.95),
+                    trend,
+                }
+            })
+            .collect();
+        // Busiest first; the (no route) row last.
+        routes.sort_by(|a, b| {
+            a.no_route
+                .cmp(&b.no_route)
+                .then(b.rpm.total_cmp(&a.rpm))
+                .then(a.route.cmp(&b.route))
+        });
+        Ok(SourceRoutes {
+            from: w.from,
+            to: w.to,
+            routes,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;
