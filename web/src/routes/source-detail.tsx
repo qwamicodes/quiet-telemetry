@@ -53,7 +53,7 @@ import { fetchJson, useHealth, useSources } from '@/lib/api'
 import { isOwner, useMe } from '@/lib/auth-api'
 import { kindLabel } from '@/lib/connect'
 import { copy } from '@/lib/copy'
-import { fmtAgo, fmtBytes, fmtClock, fmtCount, fmtTime, fmtWindow, isRecent } from '@/lib/format'
+import { fmtAgo, fmtBytes, fmtClock, fmtCount, fmtPct, fmtTime, fmtWindow, isRecent } from '@/lib/format'
 import { patchSetup } from '@/lib/guide'
 import { searchResponse } from '@/lib/schemas'
 import { toQuery } from '@/lib/search-api'
@@ -278,7 +278,6 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
   )
 }
 
-const fmtPct = (v: number) => (v === 0 ? '0%' : v < 0.1 ? `${(v * 100).toFixed(1)}%` : `${Math.round(v * 100)}%`)
 const fmtRate = (r: number | undefined) =>
   r == null ? '—' : `${r < 10 ? r.toFixed(1).replace(/\.0$/, '') : Math.round(r)}/s`
 

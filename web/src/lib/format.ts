@@ -168,3 +168,6 @@ export function fmtElapsed(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000))
   return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`
 }
+
+/** A share as a percent: one decimal under 10% ("1.6%"), whole above ("62%"). */
+export const fmtPct = (v: number) => (v === 0 ? '0%' : v < 0.1 ? `${(v * 100).toFixed(1)}%` : `${Math.round(v * 100)}%`)

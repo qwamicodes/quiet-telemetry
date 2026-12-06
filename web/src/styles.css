@@ -94,6 +94,14 @@
   --color-err-ink: var(--soft-err-ink);
   --color-info-bar: var(--soft-info-bar);
 
+  /* Charts (metric chart card · v0.2): area fills, the faint uncounted series, the backfill hatch. */
+  --color-chart-area: var(--soft-chart-area);
+  --color-chart-area-faint: var(--soft-chart-area-faint);
+  --color-chart-err-area: var(--soft-chart-err-area);
+  --color-chart-faint: var(--soft-chart-faint);
+  --color-chart-hatch: var(--soft-chart-hatch);
+  --color-chart-zoom: var(--soft-chart-zoom);
+
   /* Radius grows with the size of the thing; nested corners shrink by the padding. */
   --radius-xs: 6px; /* kbd chip */
   --radius-sm: 6px; /* kbd chip */
@@ -101,6 +109,7 @@
   --radius-row: 10px; /* table row */
   --radius-lg: 11px; /* input, toolbar, icon button */
   --radius-xl: 16px; /* sheet, lens, card */
+  --radius-card: 14px; /* metric chart card */
   --radius-2xl: 16px;
   --radius-3xl: 16px;
   --radius-4xl: 16px;
@@ -124,6 +133,13 @@
   --text-ui--line-height: 16px;
   --text-small: 12px;
   --text-small--line-height: 16px;
+  /* v0.2 metrics: the card's value, and the 11px mono for legends, axis labels and pills. */
+  --text-metric: 26px;
+  --text-metric--line-height: 32px;
+  --text-metric--letter-spacing: -0.02em;
+  --text-metric--font-weight: 500;
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
 
   /* Controls & density: pill 24, top-bar button 28, level chip 30, nav item 34, input/row/icon button 38. */
   --spacing-control-xs: 24px;
@@ -176,6 +192,14 @@
   --soft-on-brand: #ffffff;
   --soft-shadow-float: 0 6px 20px rgb(17 18 20 / 8%);
 
+  /* charts: metric chart card · v0.2 */
+  --soft-chart-area: rgb(79 85 224 / 14%);
+  --soft-chart-area-faint: rgb(79 85 224 / 8%); /* sampled, unweighted */
+  --soft-chart-err-area: rgb(217 48 54 / 12%);
+  --soft-chart-faint: rgb(201 138 18 / 55%); /* 4xx and p99: drawn, never counted */
+  --soft-chart-hatch: #e3e3e6;
+  --soft-chart-zoom: rgb(79 85 224 / 14%);
+
   /* skeletons (skullet): bars a step under the white sheet, the pulse fades them toward it */
   --skullet-base: var(--soft-sunken);
   --skullet-highlight: var(--soft-hover);
@@ -211,6 +235,14 @@
   --soft-info-bar: rgb(128 135 255 / 55%); /* no Paper twin */
   --soft-on-brand: #0e0f11;
   --soft-shadow-float: 0 6px 20px rgb(0 0 0 / 40%); /* dialog · sheet board: the shadow deepens in dark */
+
+  /* charts: no Paper twins; the light percentages on the dark brand / err / warn */
+  --soft-chart-area: rgb(128 135 255 / 14%);
+  --soft-chart-area-faint: rgb(128 135 255 / 8%);
+  --soft-chart-err-area: rgb(242 109 109 / 12%);
+  --soft-chart-faint: rgb(232 176 74 / 55%);
+  --soft-chart-hatch: #2a2b30;
+  --soft-chart-zoom: rgb(128 135 255 / 14%);
 
   --skullet-base: var(--soft-sunken);
   --skullet-highlight: var(--soft-track);
