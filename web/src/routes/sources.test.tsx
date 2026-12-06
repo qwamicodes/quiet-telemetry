@@ -11,6 +11,7 @@ import type {
   SettingsResponse,
   SourceActivity,
   SourceErrors,
+  SourceFieldStats,
   SourceFields,
   SourceInfo,
   SourceJobs,
@@ -372,6 +373,62 @@ function detailFor(fp: string, rows: ErrorGroupRow[]): ErrorGroupDetail {
     reopen_per_bar: group.mute ? 4 : null,
   }
 }
+function fieldStatsFixture(): SourceFieldStats {
+  const f = (over: Partial<SourceFieldStats['fields'][number]>): SourceFieldStats['fields'][number] => ({
+    key: 'k',
+    kind: 'string',
+    mixed: false,
+    contract: true,
+    error: false,
+    coverage: 1,
+    distinct: 1,
+    example: '',
+    used_for: { kind: 'search', label: 'search only' },
+    ...over,
+  })
+  return {
+    from: NOW - 3_600_000,
+    to: NOW,
+    lines: 41_580,
+    read: 5_000,
+    fields: [
+      f({
+        key: 'request_id',
+        distinct: 41_580,
+        example: 'req_8f2a91c4',
+        used_for: { kind: 'join', label: 'join key' },
+      }),
+      f({
+        key: 'duration_ms',
+        kind: 'int',
+        distinct: null,
+        example: 'min 4 · p50 41 · max 3,412',
+        used_for: { kind: 'metric', label: 'metric · latency' },
+      }),
+      f({
+        key: 'error.type',
+        coverage: 0.016,
+        error: true,
+        distinct: 5,
+        example: 'TypeError · UpstreamTimeout',
+        used_for: { kind: 'metric', label: 'error groups' },
+      }),
+      f({ key: 'user.plan', contract: false, coverage: 0.62, distinct: 3, example: 'free · pro · team' }),
+      f({
+        key: 'order.total',
+        kind: 'num / str',
+        mixed: true,
+        contract: false,
+        coverage: 0.18,
+        distinct: null,
+        example: '129.5 · "129.50" on 9% from POST /orders',
+        used_for: { kind: 'conflict', label: 'mixed types' },
+      }),
+      ...Array.from({ length: 8 }, (_, i) => f({ key: `extra.f${i}`, contract: false, coverage: 0.01 })),
+    ],
+  }
+}
+
 let errorsFor: (source: string) => SourceErrors = () => errorsFixture({ open: [], open_events: 0, groups_24h: 0 })
 
 beforeEach(() => {
@@ -398,6 +455,8 @@ beforeEach(() => {
       if (u.pathname.endsWith('/jobs') && u.pathname.startsWith('/api/sources/'))
         return json(jobsFor(decodeURIComponent(u.pathname.split('/')[3])))
       if (u.pathname.endsWith('/routes') && u.pathname.startsWith('/api/sources/')) return json(routesFixture)
+      if (u.pathname.startsWith('/api/sources/') && u.pathname.endsWith('/field-stats'))
+        return json(fieldStatsFixture())
       if (u.pathname.startsWith('/api/sources/') && u.pathname.endsWith('/mute'))
         return new Response(null, { status: 204 })
       if (u.pathname.startsWith('/api/sources/') && u.pathname.endsWith('/errors'))
@@ -868,6 +927,38 @@ describe('source detail (06.2 / 06.4 / 06.5)', () => {
     expect(screen.getByRole('tab', { name: 'Errors 0' })).toBeInTheDocument()
     await user.click(within(none).getByRole('button', { name: 'Show last 24h · 5 groups' }))
     await waitFor(() => expect(router.state.location.search).toMatchObject({ window: '24h' }))
+  })
+
+  it('fields tab: type, coverage, distinct values, an example and what quiet uses each for (04.1)', async () => {
+    const user = userEvent.setup()
+    const router = renderAt('/sources/legivent-api?tab=fields')
+    const card = await screen.findByRole('region', { name: 'Fields' }, { timeout: 5000 })
+    await waitFor(() =>
+      expect(card).toHaveTextContent('13 fields · 41,580 lines in the last 1h · read from the newest 5K'),
+    )
+    expect(screen.getByRole('tab', { name: 'Fields 13' })).toHaveAttribute('aria-selected', 'true')
+    const id = within(card).getByRole('row', { name: 'request_id' })
+    expect(id).toHaveTextContent('41,580')
+    expect(id).toHaveTextContent('join key')
+    expect(within(card).getByRole('row', { name: 'duration_ms' })).toHaveTextContent('—')
+    expect(within(card).getByRole('row', { name: 'order.total' })).toHaveClass('bg-warn-bg')
+    // Ten rows, then the rest behind "Show 3 more fields".
+    expect(within(card).queryByRole('row', { name: 'extra.f7' })).toBeNull()
+    await user.click(within(card).getByRole('button', { name: 'Show 3 more fields' }))
+    expect(within(card).getByRole('row', { name: 'extra.f7' })).toBeInTheDocument()
+    // Contract / Custom, and a filter.
+    await user.click(within(card).getByRole('button', { name: 'Custom 10' }))
+    expect(within(card).queryByRole('row', { name: 'request_id' })).toBeNull()
+    await user.type(within(card).getByRole('textbox', { name: 'Filter fields' }), 'plan')
+    expect(
+      within(card)
+        .getAllByRole('row')
+        .filter((r) => r.getAttribute('aria-label')),
+    ).toHaveLength(1)
+    // A field opens the stream filtered to the lines that carry it.
+    await user.click(within(card).getByRole('row', { name: 'user.plan' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(router.state.location.search).toMatchObject({ source: 'legivent-api', q: 'user.plan:*' })
   })
 
   it('a pure worker opens on Jobs instead of not enough structure (02.2)', async () => {

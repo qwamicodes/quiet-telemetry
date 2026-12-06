@@ -46,6 +46,7 @@ fn export_into(dir: &Path) {
     crate::metrics::SourceJobs::export_all(&cfg).unwrap();
     crate::metrics::errors::SourceErrors::export_all(&cfg).unwrap();
     crate::metrics::errors::ErrorGroupDetail::export_all(&cfg).unwrap();
+    crate::field_stats::SourceFieldStats::export_all(&cfg).unwrap();
     SourceFields::export_all(&cfg).unwrap();
     IdCoverageReport::export_all(&cfg).unwrap();
     crate::lint::LintReport::export_all(&cfg).unwrap();

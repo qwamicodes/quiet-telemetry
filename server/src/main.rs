@@ -6,6 +6,7 @@ mod auth_api;
 mod cli;
 mod export;
 mod export_jobs;
+mod field_stats;
 mod flow;
 mod flow_api;
 mod format;

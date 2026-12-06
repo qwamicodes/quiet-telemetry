@@ -647,6 +647,26 @@ impl Metrics {
         .lines += lines;
     }
 
+    /// Lines `source` wrote in the window (the Fields tab's count).
+    pub fn lines_in(&self, source: &str, w: Window) -> anyhow::Result<u64> {
+        let db = self.db.lock().unwrap();
+        let stored: i64 = db.query_row(
+            "SELECT coalesce(sum(lines), 0) FROM metric_minutes
+             WHERE source = ?1 AND route = '' AND minute >= ?2 AND minute < ?3",
+            params![source, w.from, w.to],
+            |r| r.get(0),
+        )?;
+        let pending: u64 = self
+            .pending
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|((s, r, m), _)| s == source && r.is_empty() && *m >= w.from && *m < w.to)
+            .map(|(_, a)| a.lines)
+            .sum();
+        Ok(stored as u64 + pending)
+    }
+
     /// How far the backfill has got, for the 01.4 banner. `None` once done.
     pub fn backfill_status(&self, retention_ms: i64, now: i64) -> Option<BackfillStatus> {
         let p = self.progress();

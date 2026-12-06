@@ -35,6 +35,7 @@ export function DataTable<T>({
   sample,
   empty,
   footer,
+  rowClassName,
   className,
 }: {
   title: string
@@ -58,6 +59,8 @@ export function DataTable<T>({
   empty?: ReactNode
   /** Under the rows: "Show 21 more fields". */
   footer?: ReactNode
+  /** A row's own tint: "mixed types" in warn (04.1). */
+  rowClassName?: (row: T) => string | undefined
   className?: string
 }) {
   const shown = loading && sample ? sample : rows
@@ -119,6 +122,7 @@ export function DataTable<T>({
                         DENSITY[density],
                         open && 'cursor-pointer hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/35',
                         isSelected && 'bg-row-selected hover:bg-row-selected',
+                        rowClassName?.(row),
                       )}
                     >
                       {columns.map((c) => (
