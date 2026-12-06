@@ -305,6 +305,8 @@ pub struct Progress {
 
 pub struct Metrics {
     db: Mutex<Connection>,
+    /// The backfill in this process: for the 01.4 banner's line count and estimate.
+    backfill_run: Mutex<Option<BackfillRun>>,
     pending: Mutex<HashMap<Key, Acc>>,
     pending_deploys: Mutex<HashMap<(String, String), i64>>,
     progress: Mutex<Progress>,
@@ -367,6 +369,7 @@ impl Metrics {
         };
         Ok(Metrics {
             db: Mutex::new(conn),
+            backfill_run: Mutex::new(None),
             pending: Mutex::new(HashMap::new()),
             pending_deploys: Mutex::new(HashMap::new()),
             progress: Mutex::new(progress),
@@ -428,6 +431,44 @@ impl Metrics {
             ..self.progress()
         };
         Ok(())
+    }
+
+    fn counted_backfill(&self, lines: u64) {
+        let now = chrono::Utc::now().timestamp_millis();
+        let from = self.progress().backfilled_to;
+        let mut run = self.backfill_run.lock().unwrap();
+        run.get_or_insert(BackfillRun {
+            started: now,
+            from,
+            lines: 0,
+        })
+        .lines += lines;
+    }
+
+    /// How far the backfill has got, for the 01.4 banner. `None` once done.
+    pub fn backfill_status(&self, retention_ms: i64, now: i64) -> Option<BackfillStatus> {
+        let p = self.progress();
+        if p.done {
+            return None;
+        }
+        let hours = |ms: i64| (ms.max(0) as f64 / HOUR_MS as f64).floor() as u32;
+        let hours_total = hours(retention_ms + HOUR_MS - 1).max(1);
+        let hours_done = hours(p.live_since - p.backfilled_to).min(hours_total);
+        let run = *self.backfill_run.lock().unwrap();
+        // At this run's pace so far: time per hour counted × hours left.
+        let eta_ms = run.and_then(|r| {
+            let counted = r.from - p.backfilled_to;
+            (counted > 0).then(|| {
+                let left = (p.backfilled_to - (p.live_since - retention_ms)).max(0);
+                ((now - r.started).max(0) as f64 * left as f64 / counted as f64) as i64
+            })
+        });
+        Some(BackfillStatus {
+            hours_done,
+            hours_total,
+            lines: run.map_or(0, |r| r.lines),
+            eta_ms,
+        })
     }
 
     /// Minutes of `source` in `[from, to)`: every route, or only `route`.
@@ -661,6 +702,7 @@ pub async fn backfill_hour(
             .filter(|l| l.received < p.live_since)
             .collect();
         tally(&old, &mut acc, &mut deploys);
+        metrics.counted_backfill(old.len() as u64);
         match page.next_cursor {
             Some(c) => cursor = Some(c),
             None => break,
@@ -672,6 +714,25 @@ pub async fn backfill_hour(
 }
 
 // ---- reads --------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy)]
+struct BackfillRun {
+    started: i64,
+    /// Where the backfill stood when this run started.
+    from: i64,
+    lines: u64,
+}
+
+/// The backfill while it runs (board 01.4): "10 of 24 hours · 412k lines · about 3 min left".
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct BackfillStatus {
+    pub hours_done: u32,
+    pub hours_total: u32,
+    /// Lines counted by the backfill since quiet started.
+    pub lines: u64,
+    /// Time left at the pace so far, ms; `null` until an hour is counted.
+    pub eta_ms: Option<i64>,
+}
 
 /// The window a metrics read covers.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -726,6 +787,10 @@ pub struct MetricStep {
     pub p50: Option<f64>,
     pub p95: Option<f64>,
     pub p99: Option<f64>,
+    /// Request lines as written in the step, and those sampled without `sample_rate`
+    /// (so the page can tell when a source started sending it).
+    pub request_lines: u64,
+    pub unweighted: u64,
 }
 
 /// The window's headline numbers.
@@ -771,6 +836,8 @@ pub struct SourceMetrics {
     /// While the backfill runs: minutes before this are not counted yet
     /// (the card hatches them). `null` once everything stored is counted.
     pub counted_from: Option<i64>,
+    /// The backfill's progress while it runs; `null` once done.
+    pub backfill: Option<BackfillStatus>,
 }
 
 /// One row of the routes table.
@@ -786,7 +853,7 @@ pub struct RouteMetrics {
     pub err4: Option<f64>,
     pub p50: Option<f64>,
     pub p95: Option<f64>,
-    /// Requests per step (24 steps over the window), weighted.
+    /// Requests per step (24 steps over the window, one per minute in a shorter zoom), weighted.
     pub trend: Vec<f64>,
 }
 
@@ -806,7 +873,12 @@ const STEPS: i64 = 60;
 const TREND_STEPS: i64 = 24;
 
 impl Metrics {
-    pub fn source_metrics(&self, source: &str, w: Window) -> anyhow::Result<SourceMetrics> {
+    pub fn source_metrics(
+        &self,
+        source: &str,
+        w: Window,
+        retention_ms: i64,
+    ) -> anyhow::Result<SourceMetrics> {
         let step = w.step(STEPS);
         let n = ((w.span() + step - 1) / step) as usize;
         let rows = self.minutes(source, Some(TOTAL), w.from, w.to)?;
@@ -831,6 +903,8 @@ impl Metrics {
                 p50: a.sketch.quantile(0.5),
                 p95: a.sketch.quantile(0.95),
                 p99: a.sketch.quantile(0.99),
+                request_lines: a.reqs,
+                unweighted: a.unweighted,
             })
             .collect();
         let prev = Window {
@@ -873,11 +947,14 @@ impl Metrics {
             },
             deploys,
             counted_from: (!p.done && p.backfilled_to > w.from).then_some(p.backfilled_to),
+            backfill: self.backfill_status(retention_ms, chrono::Utc::now().timestamp_millis()),
         })
     }
 
     pub fn source_routes(&self, source: &str, w: Window) -> anyhow::Result<SourceRoutes> {
-        let step = (w.span() / TREND_STEPS).max(MINUTE_MS);
+        // One bar per minute in a short zoom, never more than 24.
+        let bars = (w.span() / MINUTE_MS).clamp(1, TREND_STEPS);
+        let step = w.span() / bars;
         let mut by: HashMap<String, (Acc, Vec<f64>)> = HashMap::new();
         for (r, m, a) in self.minutes(source, None, w.from, w.to)? {
             if r == TOTAL {
@@ -885,9 +962,9 @@ impl Metrics {
             }
             let e = by
                 .entry(r)
-                .or_insert_with(|| (Acc::default(), vec![0.0; TREND_STEPS as usize]));
+                .or_insert_with(|| (Acc::default(), vec![0.0; bars as usize]));
             e.0.merge(&a);
-            let i = (((m - w.from) / step) as usize).min(TREND_STEPS as usize - 1);
+            let i = (((m - w.from) / step) as usize).min(bars as usize - 1);
             e.1[i] += a.weighted;
         }
         let mut routes: Vec<RouteMetrics> = by

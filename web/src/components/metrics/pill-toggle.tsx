@@ -13,7 +13,8 @@ export function PillToggle<T extends string>({
   label,
   mono,
 }: {
-  value: T
+  /** `null`: nothing picked (a zoom replaces the named window). */
+  value: T | null
   onChange: (v: T) => void
   options: readonly { value: T; label: string }[]
   label: string
@@ -22,7 +23,7 @@ export function PillToggle<T extends string>({
   return (
     <ToggleGroup
       aria-label={label}
-      value={[value]}
+      value={value == null ? [] : [value]}
       onValueChange={(v: string[]) => v[0] && onChange(v[0] as T)}
       variant="outline"
       className="h-7 shrink-0 gap-0.5 rounded-full bg-sunken p-0.5"

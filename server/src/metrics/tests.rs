@@ -102,7 +102,7 @@ fn counts_weighted_rates_latency_and_coverage() {
     // A second batch into the same minute merges with what was flushed.
     m.record(&lines.split_off(3));
     let w = Window::between(T0, T0 + HOUR_MS);
-    let s = m.source_metrics("api", w).unwrap().summary;
+    let s = m.source_metrics("api", w, 24 * HOUR_MS).unwrap().summary;
     assert_eq!((s.request_lines, s.lines, s.timed), (5, 6, 4));
     assert_eq!(s.requests, 8.0); // 4 × 1 + one line kept at 25%
     assert_eq!(s.err5, Some(1.0 / 8.0));
@@ -111,8 +111,20 @@ fn counts_weighted_rates_latency_and_coverage() {
     let p50 = s.p50.unwrap();
     assert!((38.0..62.0).contains(&p50), "{p50}");
     m.flush(T0).unwrap();
-    assert_eq!(m.source_metrics("api", w).unwrap().summary.requests, 8.0);
-    assert_eq!(m.source_metrics("other", w).unwrap().summary.lines, 0);
+    assert_eq!(
+        m.source_metrics("api", w, 24 * HOUR_MS)
+            .unwrap()
+            .summary
+            .requests,
+        8.0
+    );
+    assert_eq!(
+        m.source_metrics("other", w, 24 * HOUR_MS)
+            .unwrap()
+            .summary
+            .lines,
+        0
+    );
 }
 
 #[test]
@@ -120,10 +132,11 @@ fn steps_cover_the_window_in_whole_minutes() {
     let m = Metrics::memory(T0);
     m.record(&[line("api", &req(T0 + 30 * MINUTE_MS, "/a", 500, 5), T0)]);
     let r = m
-        .source_metrics("api", Window::between(T0, T0 + HOUR_MS))
+        .source_metrics("api", Window::between(T0, T0 + HOUR_MS), 24 * HOUR_MS)
         .unwrap();
     assert_eq!((r.step_ms, r.steps.len()), (MINUTE_MS, 60));
     assert_eq!(r.steps[30].err5, Some(1.0));
+    assert_eq!((r.steps[30].request_lines, r.steps[30].unweighted), (1, 0));
     assert_eq!(r.steps[29].err5, None);
     let week = Window::last(7 * 24 * HOUR_MS, T0);
     assert_eq!(week.step(STEPS), 168 * MINUTE_MS);
@@ -145,7 +158,7 @@ fn every_version_after_the_first_is_a_deploy() {
         v(T0 + 50 * MINUTE_MS, "1.8.2"),
     ]);
     let d = m
-        .source_metrics("api", Window::between(T0, T0 + HOUR_MS))
+        .source_metrics("api", Window::between(T0, T0 + HOUR_MS), 24 * HOUR_MS)
         .unwrap()
         .deploys;
     assert_eq!(
@@ -190,6 +203,13 @@ fn routes_busiest_first_with_no_route_last() {
     assert_eq!(r[0].trend[0], 3.0);
     assert_eq!(r[1].trend[23], 1.0);
     assert_eq!(r[1].err5, Some(1.0));
+    // A 12-minute zoom: one bar per minute, all of them used.
+    let z = m
+        .source_routes("api", Window::between(T0, T0 + 12 * MINUTE_MS))
+        .unwrap()
+        .routes;
+    assert_eq!(z[0].trend.len(), 12);
+    assert_eq!(z[0].trend[0], 3.0);
 }
 
 #[tokio::test]
@@ -217,17 +237,25 @@ async fn backfill_counts_stored_lines_once_newest_hour_first() {
     let m = Metrics::memory(live);
     m.record(std::slice::from_ref(&fresh));
     let w = Window::between(T0, live);
-    assert_eq!(m.source_metrics("api", w).unwrap().counted_from, Some(live));
+    assert_eq!(
+        m.source_metrics("api", w, 24 * HOUR_MS)
+            .unwrap()
+            .counted_from,
+        Some(live)
+    );
 
     assert!(backfill_hour(&m, &store, 24 * HOUR_MS).await.unwrap());
     let p = m.progress();
     assert_eq!((p.backfilled_to, p.done), (live - HOUR_MS, false));
-    let r = m.source_metrics("api", w).unwrap();
+    let r = m.source_metrics("api", w, 24 * HOUR_MS).unwrap();
     assert_eq!(r.counted_from, Some(live - HOUR_MS));
     assert_eq!(r.summary.request_lines, 60 + 1);
 
+    let b = m.backfill_status(24 * HOUR_MS, live).unwrap();
+    assert_eq!((b.hours_done, b.hours_total, b.lines), (1, 24, 60));
     while backfill_hour(&m, &store, 24 * HOUR_MS).await.unwrap() {}
-    let r = m.source_metrics("api", w).unwrap();
+    assert!(m.backfill_status(24 * HOUR_MS, live).is_none());
+    let r = m.source_metrics("api", w, 24 * HOUR_MS).unwrap();
     assert_eq!(r.summary.request_lines, 120 + 1);
     assert_eq!(r.counted_from, None);
     assert!(m.progress().done);
@@ -249,7 +277,10 @@ fn progress_survives_a_restart_and_old_minutes_are_pruned() {
     assert_eq!(m.progress().live_since, T0, "the first start is kept");
     let all = Window::between(T0 - 2 * KEEP_MS, T0 + HOUR_MS);
     assert_eq!(
-        m.source_metrics("api", all).unwrap().summary.request_lines,
+        m.source_metrics("api", all, 24 * HOUR_MS)
+            .unwrap()
+            .summary
+            .request_lines,
         1
     );
     std::fs::remove_dir_all(&dir).ok();

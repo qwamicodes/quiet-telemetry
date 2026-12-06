@@ -2,7 +2,17 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Bucket, Health, SettingsResponse, SourceActivity, SourceFields, SourceInfo, StreamStats } from '@/gen'
+import type {
+  Bucket,
+  Health,
+  SettingsResponse,
+  SourceActivity,
+  SourceFields,
+  SourceInfo,
+  SourceMetrics,
+  SourceRoutes,
+  StreamStats,
+} from '@/gen'
 import { DEFAULT_SOURCE_SETTINGS } from '@/lib/settings-api'
 import { resetCollapsedGroups } from '@/lib/source-groups'
 import { toast } from '@/lib/toast'
@@ -150,8 +160,83 @@ const ingestTokens = [
   { id: 8, name: 'shared', preview: 'qi_••••1a2b', source: null, created: NOW, last_used: null, revoked: null },
 ]
 
+// ---- metrics (Overview, 01.x) ------------------------------------------------------
+type Summary = SourceMetrics['summary']
+const MIN = 60_000
+function metricsFixture(
+  over: Partial<Omit<SourceMetrics, 'summary'>> & { summary?: Partial<Summary> } = {},
+): SourceMetrics {
+  const to = Math.ceil(NOW / MIN) * MIN
+  const from = to - 60 * MIN
+  return {
+    from,
+    to,
+    step_ms: MIN,
+    steps: Array.from({ length: 60 }, (_, i) => ({
+      t: from + i * MIN,
+      rpm: 2310,
+      err5: 0.004,
+      err4: 0.019,
+      p50: 41,
+      p95: 212,
+      p99: 1500,
+      request_lines: 231,
+      unweighted: 0,
+    })),
+    deploys: [],
+    counted_from: null,
+    backfill: null,
+    ...over,
+    summary: {
+      rpm: 2310,
+      prev_rpm: 2221,
+      err5: 0.0041,
+      err4: 0.019,
+      p50: 41,
+      p95: 212,
+      p99: 1500,
+      requests: 138_600,
+      request_lines: 13_860,
+      lines: 14_000,
+      timed: 13_860,
+      unweighted: 0,
+      ...over.summary,
+    },
+  }
+}
+const routesFixture: SourceRoutes = {
+  from: NOW - 60 * MIN,
+  to: NOW,
+  routes: [
+    {
+      method: 'GET',
+      route: '/api/v1/orders',
+      no_route: false,
+      rpm: 812,
+      err5: 0,
+      err4: 0.001,
+      p50: 36,
+      p95: 58,
+      trend: Array(24).fill(12),
+    },
+    {
+      method: 'GET',
+      route: '/api/v1/reports/:id',
+      no_route: false,
+      rpm: 12,
+      err5: 0.083,
+      err4: 0,
+      p50: 1200,
+      p95: 3400,
+      trend: Array(24).fill(1),
+    },
+  ],
+}
+let metricsFor: (source: string) => SourceMetrics = () => metricsFixture()
+
 beforeEach(() => {
   calls = []
+  metricsFor = () => metricsFixture()
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -165,6 +250,8 @@ beforeEach(() => {
       if (url === '/api/settings') return json(settings)
       if (url.startsWith('/api/stream/stats')) return json(stats(u.searchParams.get('source') ?? ''))
       if (url.includes('/fields')) return json(fields(decodeURIComponent(u.pathname.split('/')[3])))
+      if (u.pathname.endsWith('/metrics')) return json(metricsFor(decodeURIComponent(u.pathname.split('/')[3])))
+      if (u.pathname.endsWith('/routes') && u.pathname.startsWith('/api/sources/')) return json(routesFixture)
       if (url.endsWith('/activity')) return json(activity)
       if (url.startsWith('/api/search')) {
         const n = Number(u.searchParams.get('buckets') ?? 0)
@@ -400,23 +487,116 @@ describe('stream source picker (03.8)', () => {
 })
 
 describe('source detail (06.2 / 06.4 / 06.5)', () => {
-  it('shows the window histogram, fields detected and correlation coverage (v0.1.1-06.2)', async () => {
-    renderAt('/sources/legivent-api')
-    expect(await screen.findByText('Fields detected', {}, { timeout: 5000 })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getAllByTestId('day-bar')).toHaveLength(96))
-    expect(await screen.findByText('2 fields · last 1K stored records')).toBeInTheDocument()
-    expect(screen.getByText('req_8f2a8c')).toBeInTheDocument()
-    expect(screen.getByText('Correlation detected')).toBeInTheDocument()
-    expect(screen.getByText('in the last 1K stored records')).toBeInTheDocument()
-    expect(screen.getByText('Open setup')).toBeInTheDocument()
-    expect(screen.getByText('0.4% errors · 0% warn')).toBeInTheDocument()
+  it('overview: three metric cards from the totals, worded from the data, and the routes table (01.1)', async () => {
+    const user = userEvent.setup()
+    const router = renderAt('/sources/legivent-api')
+    const requests = await screen.findByRole('region', { name: 'Requests' }, { timeout: 5000 })
+    await waitFor(() => expect(requests).toHaveTextContent('2,310'))
+    expect(requests).toHaveTextContent('rpm · +4% vs prev 1h')
+    expect(screen.getByRole('region', { name: 'Server errors' })).toHaveTextContent('0.41%')
+    expect(screen.getByRole('region', { name: 'Latency' })).toHaveTextContent('212ms')
+    // Weighted lines (requests > request lines): the source line says so.
+    expect(
+      screen.getByText(/13,860 request lines in the last 1h · sampled lines weighted by sample_rate/),
+    ).toBeInTheDocument()
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('8.3%')).toHaveClass('text-err')
+    expect(within(table).getByText('3.4s')).toHaveClass('text-err')
+    await user.click(within(table).getByRole('row', { name: 'GET /api/v1/orders' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(router.state.location.search).toMatchObject({ source: 'legivent-api', q: 'request.route:"/api/v1/orders"' })
   })
 
-  it('names the id most rows show, like the stream does, not the first id in the order', async () => {
+  it('every line kept: the source line says there is no sampling', async () => {
+    metricsFor = () => metricsFixture({ summary: { requests: 13_860 } })
+    renderAt('/sources/legivent-api')
+    expect(await screen.findByText(/every line kept \(no sampling\)/, {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+
+  it('lines but no requests: not enough structure, with what metrics need (01.3)', async () => {
+    metricsFor = () =>
+      metricsFixture({
+        summary: { request_lines: 0, requests: 0, timed: 0, err5: null, err4: null, p50: null, p95: null, p99: null },
+      })
     renderAt('/sources/order-worker')
-    expect(await screen.findByText('Correlation detected', {}, { timeout: 5000 })).toBeInTheDocument()
-    const stat = screen.getByText('Correlation').parentElement as HTMLElement
-    expect(within(stat).getByText('job_id')).toBeInTheDocument()
+    expect(await screen.findByText('Not enough structure for metrics yet', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getAllByText('needs status_code')).toHaveLength(2)
+    expect(screen.getByRole('region', { name: 'What metrics need' })).toHaveTextContent('status_code')
+    expect(screen.getByRole('region', { name: 'One line per request' })).toHaveTextContent('"sample_rate": 0.1')
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('sampled without sample_rate: a banner that can be hidden for the source (01.6)', async () => {
+    const user = userEvent.setup()
+    metricsFor = () => metricsFixture({ summary: { requests: 13_860, unweighted: 11_000 } })
+    renderAt('/sources/legivent-api')
+    const banner = await screen.findByRole('status', { name: 'Sampled without sample_rate' }, { timeout: 5000 })
+    expect(banner).toHaveTextContent('79% of request lines')
+    expect(screen.getByRole('region', { name: 'Requests' })).toHaveTextContent('~2,310')
+    await user.click(within(banner).getByRole('button', { name: 'Hide for this source' }))
+    expect(screen.queryByRole('status', { name: 'Sampled without sample_rate' })).toBeNull()
+    expect(localStorage.getItem('quiet.metrics.unweighted-hidden.legivent-api')).toBe('1')
+  })
+
+  it('a source that started sending sample_rate: the banner says since when, not that it never does', async () => {
+    const base = metricsFixture({ summary: { requests: 13_860, unweighted: 9_000 } })
+    // The first 40 minutes carry lines without a rate; the last 20 all have one.
+    metricsFor = () => ({ ...base, steps: base.steps.map((st, i) => ({ ...st, unweighted: i < 40 ? 200 : 0 })) })
+    renderAt('/sources/legivent-api')
+    const banner = await screen.findByRole('status', { name: 'Sampled without sample_rate' }, { timeout: 5000 })
+    expect(banner).toHaveTextContent(/Lines since \d\d:\d\d carry sample_rate/)
+    expect(banner).toHaveTextContent('Earlier lines in this window were sampled without it')
+    expect(within(banner).queryByRole('link', { name: 'Open Logging setup' })).toBeNull()
+  })
+
+  it('nothing in the window: zero, dashes, and a wider window to try (01.7)', async () => {
+    const user = userEvent.setup()
+    metricsFor = () =>
+      metricsFixture({
+        summary: {
+          rpm: 0,
+          prev_rpm: null,
+          requests: 0,
+          request_lines: 0,
+          lines: 0,
+          timed: 0,
+          err5: null,
+          err4: null,
+          p50: null,
+          p95: null,
+          p99: null,
+        },
+      })
+    const router = renderAt('/sources/legivent-api')
+    expect(await screen.findByText('No requests in the last hour', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Server errors' })).toHaveTextContent('no requests to rate')
+    await user.click(screen.getByRole('button', { name: 'Show last 24h' }))
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ window: '24h' }))
+  })
+
+  it('filling in after an upgrade: progress, and the uncounted part hatched (01.4)', async () => {
+    const counted = NOW - 30 * MIN
+    metricsFor = () =>
+      metricsFixture({
+        counted_from: counted,
+        backfill: { hours_done: 10, hours_total: 24, lines: 412_000, eta_ms: 180_000 },
+      })
+    renderAt('/sources/legivent-api')
+    const banner = await screen.findByRole('status', { name: 'Counting stored lines' }, { timeout: 5000 })
+    expect(banner).toHaveTextContent('10 of 24 hours · 412K lines · about 3 min left')
+    expect(within(banner).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '10')
+    expect(screen.getAllByText('filling in').length).toBeGreaterThan(0)
+  })
+
+  it('a zoom from the URL: the range pill, and Reset (or Esc) goes back to the window (01.5)', async () => {
+    const user = userEvent.setup()
+    const from = NOW - 20 * MIN
+    const router = renderAt(`/sources/legivent-api?from=${from}&to=${from + 12 * MIN}`)
+    expect(
+      await screen.findByText(/zoomed to .* by dragging across a chart/, {}, { timeout: 5000 }),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reset' }))
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('from'))
   })
 
   it('remove needs the name typed, then removes the source and revokes its token in one step; Undo restores (06.4)', async () => {

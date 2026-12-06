@@ -68,7 +68,8 @@ async fn metrics(
         Err(msg) => return bad(msg),
     };
     let m = s.pipeline.metrics().clone();
-    match tokio::task::spawn_blocking(move || m.source_metrics(&name, w)).await {
+    let retention = s.retention_ms();
+    match tokio::task::spawn_blocking(move || m.source_metrics(&name, w, retention)).await {
         Ok(Ok(v)) => Json(v).into_response(),
         Ok(Err(e)) => failed(e),
         Err(e) => failed(e.into()),

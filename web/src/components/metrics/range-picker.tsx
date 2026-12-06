@@ -11,7 +11,8 @@ export function RangePicker({
   ranges = RANGES,
   label = 'Window',
 }: {
-  value: Range
+  /** `null` while zoomed: no named window is picked. */
+  value: Range | null
   onChange: (r: Range) => void
   ranges?: readonly Range[]
   label?: string

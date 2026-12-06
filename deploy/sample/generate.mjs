@@ -5,7 +5,9 @@
 //   bun deploy/sample/generate.mjs [api|worker|both]
 // Env:
 //   RATE         average requests per second (default 3; traffic drifts around it)
-//   SAMPLE_RATE  share of clean successes kept, 0–1 (default 1: keep all)
+//   SAMPLE_RATE  share of clean successes kept, 0–1, for both sources (overrides the two below)
+//   API_SAMPLE_RATE     sample-api's share (default 0.1: sampled, so quiet weights it)
+//   WORKER_SAMPLE_RATE  sample-worker's share (default 1: every line kept)
 //   QUIET_URL    POST lines to <url>/ingest/ndjson (X-Quiet-Source: sample-api / sample-worker)
 //   QUIET_TOKEN  an ingest token (qi_…); not needed when quiet runs with QUIET_INGEST_AUTH=open
 //   STDOUT_SOURCE  lines of this source go to stdout only (read by quiet's Docker
@@ -24,7 +26,8 @@
 //                  issues, never the values sent; a handled error stays on a success
 //   levels         error for any 4xx/5xx or failed job attempt, warn for slow or handled, else info
 //   redaction      credentials (authorization, cookie, password, token…) are "[REDACTED]"
-//   sampling       sample_reason on every line; clean successes kept at SAMPLE_RATE
+//   sampling       sample_reason on every line; clean successes kept at the source's rate,
+//                  written as sample_rate on every `sampled` line (1 at 100%)
 //   job event      one line per attempt over 9 queues: retry { retries_left, backoff_ms }
 //                  or final: true; jobs enqueued by a request keep its ids
 //   scheduled runs queue "schedule", job_id "<flow>:<started at>", attempt 1
@@ -44,7 +47,12 @@ const stdoutSource = process.env.STDOUT_SOURCE
 // Constants, as the skill's constants file has them.
 const SLOW_MS = 2000
 const JOB_SLOW_MS = 30_000
-const SAMPLE_RATE = Number(process.env.SAMPLE_RATE ?? 1)
+const SAMPLE_RATE = process.env.SAMPLE_RATE === undefined ? undefined : Number(process.env.SAMPLE_RATE)
+/** Each source's share of clean successes kept (tail sampling phase, `SAMPLE_RATE`). */
+const RATES = {
+  'sample-api': SAMPLE_RATE ?? Number(process.env.API_SAMPLE_RATE ?? 0.1),
+  'sample-worker': SAMPLE_RATE ?? Number(process.env.WORKER_SAMPLE_RATE ?? 1),
+}
 const FLOW_GOAL_MS = { create_order: 500, checkout: 800, search_products: 300 }
 const SCHEDULE_QUEUE = 'schedule'
 const R = '[REDACTED]'
@@ -183,13 +191,16 @@ function levelFor({ failed, slow, handled }) {
 }
 
 /** Tail sampling phase: decided once the line is complete. */
-function sampleReason({ hasError, slow, forced }) {
+function sampleReason({ hasError, slow, forced, service }) {
   if (hasError) return 'error'
   if (slow) return 'slow_request'
   if (forced) return 'vital_operation_sampled'
-  if (rand() < SAMPLE_RATE) return 'sampled'
+  if (rand() < RATES[service]) return 'sampled'
   return 'dropped'
 }
+
+/** `sampleRateFor`: a `sampled` line says the share it was kept at; other lines were never drawn. */
+const sampleFields = (reason, service) => (reason === 'sampled' ? { sample_reason: reason, sample_rate: RATES[service] } : { sample_reason: reason })
 
 const slowMsFor = (flow) => FLOW_GOAL_MS[flow] ?? SLOW_MS
 
@@ -681,7 +692,7 @@ function apiEvent() {
   const failed = status >= 400
   const slow = !failed && duration >= slowMsFor(def.flow)
   const error = result.error ?? result.handled
-  const sample_reason = sampleReason({ hasError: Boolean(error) || failed, slow, forced: def.keep === true })
+  const sample_reason = sampleReason({ hasError: Boolean(error) || failed, slow, forced: def.keep === true, service: API })
   const request_id = `req_${b36(12)}`
   const trace_id = hex(32)
   const returned = { request_id, trace_id, enqueue: result.enqueue ?? [], user }
@@ -718,7 +729,7 @@ function apiEvent() {
       ...(result.response ? { body: result.response } : {}),
     },
     ...(error ? { error } : {}),
-    sample_reason,
+    ...sampleFields(sample_reason, API),
   })
   return returned
 }
@@ -729,7 +740,7 @@ function apiEvent() {
 function jobLine({ flow, queue, job_id, attempt, parent, queue_wait_ms, duration, breadcrumbs, error, final, retry, forced }) {
   const failed = Boolean(error)
   const slow = !failed && duration >= JOB_SLOW_MS
-  const sample_reason = sampleReason({ hasError: failed, slow, forced })
+  const sample_reason = sampleReason({ hasError: failed, slow, forced, service: WORKER })
   if (sample_reason === 'dropped') return null
   return {
     timestamp: new Date().toISOString(),
@@ -747,7 +758,7 @@ function jobLine({ flow, queue, job_id, attempt, parent, queue_wait_ms, duration
     ...(error ? { error } : {}),
     ...(final ? { final: true } : {}),
     ...(retry ? { retry } : {}),
-    sample_reason,
+    ...sampleFields(sample_reason, WORKER),
   }
 }
 
@@ -979,7 +990,7 @@ const AMBIENT = [
 function startupLines(service, reason) {
   const port = service === API ? 8080 : 9090
   textLine(service, `${service} v${version()} (${release.commit}) node ${pick(['22.11.0', '22.12.0', '24.1.0'])} pid ${int(1, 99)}`)
-  processLine(service, 'info', 'config loaded', { config: { log_level: 'info', sample_rate: SAMPLE_RATE, slow_ms: SLOW_MS, reason } })
+  processLine(service, 'info', 'config loaded', { config: { log_level: 'info', sample_rate: RATES[service], slow_ms: SLOW_MS, reason } })
   processLine(service, 'debug', 'connected to postgres', { db: { host: 'pg-primary.internal', pool_max: 20, took_ms: int(5, 80) } })
   processLine(service, 'debug', 'connected to redis', { redis: { host: 'redis.internal', took_ms: int(1, 20) } })
   if (service === WORKER) processLine(service, 'info', 'workers started', { queues: [...new Set(Object.values(JOBS).map((j) => j.queue))], concurrency: int(4, 16) })
@@ -998,7 +1009,8 @@ function rollout() {
   hosts[API] = newHosts('api', int(2, 4))
   hosts[WORKER] = newHosts('worker', int(1, 3))
   for (const service of [API, WORKER]) startupLines(service, 'deploy')
-  setTimeout(rollout, int(240, 600) * 1000)
+  // A few deploys a day: every one to three hours.
+  setTimeout(rollout, int(3600, 10800) * 1000)
 }
 
 /** Once in a while a process dies and comes back. */
@@ -1031,7 +1043,7 @@ function schedule(fn, everyS) {
   next()
 }
 
-console.log(`sample generator: mode=${mode} rate≈${rate}/s sample_rate=${SAMPLE_RATE}${url ? ` ingest=${url}` : ''}`)
+console.log(`sample generator: mode=${mode} rate≈${rate}/s sample_rate api=${RATES[API]} worker=${RATES[WORKER]}${url ? ` ingest=${url}` : ''}`)
 setInterval(flush, 500)
 
 const apiOn = mode === 'api' || mode === 'both'
@@ -1064,5 +1076,6 @@ schedule(() => {
   line()
 }, [1, 5])
 setTimeout(startIncident, int(40, 120) * 1000)
-setTimeout(rollout, int(240, 600) * 1000)
+// The first rollout comes within the hour, so a fresh dev run shows a deploy marker.
+setTimeout(rollout, int(1200, 2400) * 1000)
 setTimeout(crash, int(300, 900) * 1000)

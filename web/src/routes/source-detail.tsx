@@ -1,11 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import {
   ArrowDownIcon,
   ArrowLeftIcon,
   ArrowUpIcon,
-  ArrowUpRightIcon,
-  CheckIcon,
   ChevronRightIcon,
   EyeOffIcon,
   GripVerticalIcon,
@@ -21,6 +18,7 @@ import {
 } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { SourceOverview } from '@/components/metrics/source-overview'
 import { SourceEditSheet } from '@/components/mute/source-edit-sheet'
 import { Caps, Panel } from '@/components/settings/kit'
 import { fmtSpan, PurgeDialog } from '@/components/settings/storage'
@@ -42,21 +40,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import type {
   DroppedRecords as DroppedRecordsT,
-  IdCoverage,
   Level,
   PiiKind,
   RemovedSource,
   SourceInfo,
   SourceSettings,
 } from '@/gen'
-import { fetchJson, useHealth, useSources } from '@/lib/api'
+import { useSources } from '@/lib/api'
 import { isOwner, useMe } from '@/lib/auth-api'
 import { kindLabel } from '@/lib/connect'
 import { copy } from '@/lib/copy'
-import { fmtAgo, fmtBytes, fmtClock, fmtCount, fmtPct, fmtTime, fmtWindow, isRecent } from '@/lib/format'
+import { fmtBytes, fmtClock, fmtCount, fmtPct, fmtWindow, isRecent } from '@/lib/format'
 import { patchSetup } from '@/lib/guide'
-import { searchResponse } from '@/lib/schemas'
-import { toQuery } from '@/lib/search-api'
 import {
   DEFAULT_SOURCE_SETTINGS,
   HOUR,
@@ -82,7 +77,7 @@ export type SourceTab = 'overview' | 'rejected' | 'malformed' | 'settings' | 're
 /** `/sources/$name` (boards v0.1-06.2 / 06.5 / 06.6): overview, rejected requests, per-source settings. */
 export function SourceDetailPage() {
   const { name } = route.useParams()
-  const { tab = 'overview', edit } = route.useSearch()
+  const { tab = 'overview', edit, window: range = '1h', from, to } = route.useSearch()
   const navigate = route.useNavigate()
   const sources = useSources().data
   const settings = useSettings().data
@@ -237,7 +232,14 @@ export function SourceDetailPage() {
         onTab={(t) => navigate({ search: (x) => ({ ...x, edit: t }), replace: true })}
         onClose={() => navigate({ search: (x) => ({ ...x, edit: undefined }), replace: true })}
       />
-      {tab === 'overview' && <Overview info={info} name={name} saved={saved} />}
+      {tab === 'overview' && (
+        <SourceOverview
+          name={name}
+          info={info}
+          range={range}
+          zoom={from != null && to != null && to > from ? { from, to } : undefined}
+        />
+      )}
       {tab === 'rejected' && <Rejected name={name} info={info} rejecting={rejecting} />}
       {tab === 'malformed' && <MalformedPanel name={name} />}
       {(tab === 'settings' || tab === 'redaction') && settings && (
@@ -280,253 +282,6 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
 
 const fmtRate = (r: number | undefined) =>
   r == null ? '—' : `${r < 10 ? r.toFixed(1).replace(/\.0$/, '') : Math.round(r)}/s`
-
-/** Lines per 15 minutes over the window, stacked by level (design 06.2). */
-function useDayHistogram(name: string, windowMs: number) {
-  const until = Math.ceil(Date.now() / 60_000) * 60_000
-  const since = until - windowMs
-  const buckets = Math.min(240, Math.max(24, Math.round(windowMs / (15 * 60_000))))
-  return useQuery({
-    queryKey: ['source-histogram', name, until, windowMs],
-    staleTime: 60_000,
-    refetchInterval: 60_000,
-    queryFn: ({ signal }) =>
-      fetchJson(`/api/search?${toQuery({ source: name, since, until, limit: 1, buckets })}`, searchResponse, {
-        signal,
-      }),
-  })
-}
-
-/** The bucket's tick colour: the level most of its lines carry, like the row sparkline (06.2). */
-function tickTone(b: { count: number; warn: number; error: number }): string {
-  if (b.count === 0) return 'bg-faint/50'
-  if (b.error * 2 > b.count) return 'bg-err'
-  if (b.warn * 2 > b.count) return 'bg-warn'
-  return 'bg-brand'
-}
-
-export function DayHistogram({ name, windowMs }: { name: string; windowMs: number }) {
-  const r = useDayHistogram(name, windowMs).data
-  const h = r?.histogram ?? []
-  const max = Math.max(1, ...h.map((b) => b.count))
-  const span = r ? r.until - r.since : windowMs
-  const ticks = r ? [0.25, 0.5, 0.75].map((f) => r.since + span * f) : []
-  return (
-    <section className="flex flex-col gap-2.5 rounded-2xl bg-card px-4 py-3.5" aria-label="Lines per 15 minutes">
-      <div className="flex items-center justify-between">
-        <Caps>Lines per 15 min · {fmtWindow(windowMs)}</Caps>
-        <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-          <span className="size-1.5 rounded-full bg-brand" />
-          info
-          <span className="ml-1 size-1.5 rounded-full bg-warn" />
-          warn
-          <span className="ml-1 size-1.5 rounded-full bg-err" />
-          error
-        </span>
-      </div>
-      <div className="flex h-10 items-center justify-between overflow-clip rounded-[11px] bg-canvas px-3">
-        {r
-          ? h.map((b, i) => (
-              <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: fixed-position buckets
-                key={i}
-                data-testid="day-bar"
-                title={`${fmtClock(b.start)} · ${fmtCount(b.count)} lines`}
-                className={cn('w-[3px] shrink-0 rounded-full', b.count ? '' : 'h-[3px]', tickTone(b))}
-                style={b.count ? { height: Math.max(4, Math.round((b.count / max) * 26)) } : undefined}
-              />
-            ))
-          : null}
-      </div>
-      <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
-        <span>{r ? `${span >= 86_400_000 ? 'yesterday ' : ''}${fmtClock(r.since)}` : ''}</span>
-        {ticks.map((t) => (
-          <span key={t}>{fmtClock(t)}</span>
-        ))}
-        <span>now</span>
-      </div>
-    </section>
-  )
-}
-
-function Overview({ info, name, saved }: { info?: SourceInfo; name: string; saved: SourceSettings }) {
-  const settings = useSettings().data
-  const health = useHealth().data
-  const sources = useSources().data
-  const rate = useRates(sources)[name]
-  const stats = useStreamStats(name, undefined).data
-  const fields = useSourceFields(name).data
-  // The sources list still loading is not "no line yet".
-  if (!info) return <p className="text-muted-foreground">{sources ? `No line from ${name} yet.` : 'Loading…'}</p>
-  const order = saved.id_keys ?? settings?.flow_ids.order ?? []
-  const windowMs = saved.retention_ms ?? settings?.storage.retention_ms ?? health?.retention_ms ?? 24 * HOUR
-  const total = stats?.total ?? info.lines
-  const coverage = new Map((fields?.ids ?? []).map((c) => [c.key, c.coverage]))
-  // The id most stream rows show (the stream's "correlated by"), so both
-  // screens agree: a worker whose jobs only sometimes carry request_id reads job_id.
-  const mostShown = (fields?.ids ?? []).reduce<IdCoverage | undefined>(
-    (best, c) => (c.shown > 0 && c.shown > (best?.shown ?? 0) ? c : best),
-    undefined,
-  )
-  const shownId = mostShown?.key ?? order.find((k) => (coverage.get(k) ?? 0) > 0)
-  const sampled = fields ? `${fmtCount(fields.sampled)} stored records` : ''
-  const hourAvg = stats ? stats.histogram.reduce((n, b) => n + b.count, 0) / 3600 : null
-  const peak = stats ? Math.max(0, ...stats.histogram.map((b) => b.count)) / 60 : null
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex gap-3">
-        <Stat
-          label="Rate"
-          value={isRecent(info.last_ts) ? fmtRate(rate) : 'off'}
-          sub={hourAvg != null && peak != null ? `avg ${fmtRate(hourAvg)} · peak ${fmtRate(peak)}` : undefined}
-        />
-        <Stat
-          label="Last line"
-          value={info.last_ts ? fmtAgo(info.last_ts) : '—'}
-          sub={info.last_ts ? fmtTime(info.last_ts) : undefined}
-        />
-        <Stat
-          label={`Lines ${fmtWindow(windowMs)}`}
-          value={fmtCount(total)}
-          sub={
-            stats && total
-              ? `${fmtPct(stats.levels.error / total)} errors · ${fmtPct(stats.levels.warn / total)} warn`
-              : undefined
-          }
-        />
-        <div className={STAT}>
-          <Caps>Correlation</Caps>
-          <span className={cn(STAT_VALUE, 'truncate', shownId ? 'text-brand' : 'text-muted-foreground')}>
-            {shownId ?? (fields ? 'none found' : '…')}
-          </span>
-          <span className="font-mono text-[11px] text-muted-foreground leading-[14px]">
-            {shownId ? `in the last ${sampled}` : 'no id key on its lines'}
-          </span>
-        </div>
-      </div>
-
-      <DayHistogram name={name} windowMs={windowMs} />
-
-      <div className="grid grid-cols-[1fr_360px] items-start gap-4">
-        <Panel title="Fields detected" aside={fields ? `${fields.fields.length} fields · last ${sampled}` : ''}>
-          {!fields ? (
-            <p className="px-4 py-6 text-muted-foreground text-sm">Reading recent lines…</p>
-          ) : fields.fields.length === 0 ? (
-            <p className="px-4 py-6 text-muted-foreground text-sm">
-              No JSON fields in the last {fmtCount(fields.sampled)} lines: they are kept as raw text.
-            </p>
-          ) : (
-            <table className="mb-3 w-full font-mono text-xs">
-              <tbody>
-                {fields.fields.map((f) => (
-                  <tr key={f.key} className="h-7">
-                    <td className="max-w-48 truncate px-4 text-syntax-key">{f.key}</td>
-                    <td className="w-14 text-[11px] text-muted-foreground">{f.kind}</td>
-                    <td className="w-32">
-                      <span className="flex items-center gap-1.5">
-                        <span className="flex h-1 w-12 overflow-clip rounded-full bg-canvas">
-                          <span
-                            className="block h-full rounded-full bg-chart-1"
-                            style={{ width: `${f.coverage * 100}%` }}
-                          />
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">{fmtPct(f.coverage)}</span>
-                      </span>
-                    </td>
-                    <td className="max-w-64 truncate pr-4">{f.sample}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Panel>
-
-        <div className="flex flex-col gap-4">
-          <Panel
-            title="Correlation detected"
-            aside={
-              <span className={cn(PILL, 'h-[18px] bg-track')}>{saved.id_keys ? 'source order' : 'default order'}</span>
-            }
-          >
-            <p className="px-4 text-muted-foreground text-xs leading-[18px]">
-              {shownId
-                ? 'IDs relate observed events. They do not prove delivery, parentage or SLO coverage.'
-                : 'None of the id keys appear on its lines, so each line opens as a one-node flow.'}
-            </p>
-            <ol className="px-4 pt-1.5 pb-3 font-mono text-xs">
-              {order.map((k, i) => (
-                <li key={k} className="flex h-7 items-center gap-2">
-                  <span className="w-3 text-[11px] text-muted-foreground">{i + 1}</span>
-                  <span
-                    className={cn('flex-1', (coverage.get(k) ?? 0) > 0 ? 'text-syntax-key' : 'text-muted-foreground')}
-                  >
-                    {k}
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {fields ? fmtPct(coverage.get(k) ?? 0) : ''}
-                  </span>
-                  {k === shownId ? (
-                    <CheckIcon className="size-3 text-status-ok" aria-label="used" />
-                  ) : (
-                    <span className="size-3" />
-                  )}
-                </li>
-              ))}
-            </ol>
-          </Panel>
-
-          <Panel title="Connection">
-            <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-2 px-5 pt-1 pb-4 font-mono text-[13px] leading-[18px]">
-              <dt className="text-syntax-key">via</dt>
-              <dd className="text-muted-foreground">
-                {info.kind === 'docker' ? 'docker.sock · this host' : kindLabel(info.kind)}
-              </dd>
-              {info.containers.length > 0 && (
-                <>
-                  <dt className="text-syntax-key">container</dt>
-                  <dd className="truncate">{info.containers.join(', ')}</dd>
-                </>
-              )}
-              {info.group && (
-                <>
-                  <dt className="text-syntax-key">service</dt>
-                  <dd>{info.group}</dd>
-                </>
-              )}
-            </dl>
-          </Panel>
-
-          <Panel title="Logging setup">
-            <div className="flex flex-col gap-2 px-4 pb-3">
-              <p className="text-muted-foreground text-xs leading-[18px]">
-                Configure request and job events in your app. Choose capture, sampling and your SLOs.
-              </p>
-              <span className="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  nativeButton={false}
-                  render={<Link to="/sources/$name" params={{ name }} search={{ tab: 'setup' }} />}
-                >
-                  Open setup
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="text-muted-foreground"
-                  nativeButton={false}
-                  render={<Link to="/guide" />}
-                >
-                  Read guide <ArrowUpRightIcon />
-                </Button>
-              </span>
-            </div>
-          </Panel>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 /**
  * Type-to-confirm remove (design 06.4), one server step: pauses ingest (new

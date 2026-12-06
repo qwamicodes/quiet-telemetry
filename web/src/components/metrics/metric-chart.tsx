@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 const W = 340
 const H = 64
 const HEADROOM = 1.25
+/** At or under this many points a line gets a dot on each. */
+const DOTS = 16
 
 /**
  * One line on a metric chart.
@@ -49,14 +51,17 @@ export function MetricChart({
   className,
 }: {
   series: ChartSeries[]
-  /** Where versions changed, as a share of the width (0 to 1). */
-  deploys?: number[]
+  /** Where versions changed, as a share of the width (0 to 1), each with its label (01.2). */
+  deploys?: { at: number; label?: string }[]
   /** Backfill: the share of the width (from the left) still being counted, hatched. */
   fillingUntil?: number
   /** Called with the dragged window as shares of the width (0 to 1). */
   onZoom?: (from: number, to: number) => void
-  /** `log` for latency, so p50, p95 and p99 each get room instead of p99 flattening the rest. */
-  scale?: 'linear' | 'log'
+  /**
+   * `sqrt` for latency: p50, p95 and p99 each get room (p99 doesn't flatten the
+   * rest, as on a linear scale, nor bunch them at the top, as on a log scale).
+   */
+  scale?: 'linear' | 'sqrt' | 'log'
   /** What the chart shows, for screen readers: "Requests per minute, last 1h". */
   label: string
   className?: string
@@ -88,7 +93,7 @@ export function MetricChart({
             <rect x="0" y="8" width={fillingUntil * W - 2} height={H - 8} rx="6" fill={`url(#${hatchId})`} />
           </>
         )}
-        {deploys.map((at) => (
+        {deploys.map(({ at }) => (
           <line
             key={at}
             x1={at * W}
@@ -125,6 +130,37 @@ export function MetricChart({
           )
         })}
       </svg>
+      {/* Few points (a zoom): a dot on each, so the steps read as measurements (01.5). */}
+      {series.map((s, i) =>
+        s.values.filter((v) => v != null).length <= DOTS
+          ? points(s.values, y, startX).map(([x, yy]) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: one dot per point
+                key={`${i}-${x}`}
+                aria-hidden
+                className="absolute size-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                style={{
+                  left: `${(x / W) * 100}%`,
+                  top: `${(yy / H) * 100}%`,
+                  background: s.faint ? 'var(--soft-chart-faint)' : STROKE[s.tone],
+                }}
+              />
+            ))
+          : null,
+      )}
+      {labelled(deploys).map((d) => (
+        <span
+          key={`label-${d.at}`}
+          className={cn(
+            'absolute -top-1 rounded-[4px] bg-ink px-1 font-mono text-[10px] text-surface leading-[14px]',
+            // Near an edge the label hangs inward, so it stays inside the card.
+            d.at < 0.08 ? '' : d.at > 0.92 ? '-translate-x-full' : '-translate-x-1/2',
+          )}
+          style={{ left: `${d.at * 100}%` }}
+        >
+          {d.label}
+        </span>
+      ))}
       {fillingUntil != null && fillingUntil > 0 && (
         <span
           className="absolute top-2 bottom-0 flex items-center justify-center"
@@ -144,6 +180,17 @@ export function MetricChart({
   )
 }
 
+/** Deploy labels that fit: left to right, at least 18% of the width apart, three at most. */
+function labelled(deploys: { at: number; label?: string }[]) {
+  const out: { at: number; label?: string }[] = []
+  for (const d of [...deploys].sort((a, b) => a.at - b.at)) {
+    if (!d.label || out.length === 3) continue
+    const last = out.at(-1)
+    if (!last || d.at - last.at >= 0.18) out.push(d)
+  }
+  return out
+}
+
 /** A chart with nothing to draw: a dashed baseline and one way out ("try last 24h"). */
 export function EmptyChart({ action, onAction }: { action?: ReactNode; onAction?: () => void }) {
   return (
@@ -159,9 +206,10 @@ export function EmptyChart({ action, onAction }: { action?: ReactNode; onAction?
 }
 
 /** Value → share of the chart's height (0 at the bottom, 1 at the top). */
-function yScale(values: number[], scale: 'linear' | 'log'): (v: number) => number {
+function yScale(values: number[], scale: 'linear' | 'sqrt' | 'log'): (v: number) => number {
   const max = Math.max(1, ...values) * HEADROOM
   if (scale === 'linear') return (v) => v / max
+  if (scale === 'sqrt') return (v) => Math.sqrt(Math.max(0, v) / max)
   // Log: from half the smallest value, so the lowest line keeps off the floor.
   const lo = Math.log(Math.max(1e-6, Math.min(...values, max) / 2))
   const hi = Math.log(max)
