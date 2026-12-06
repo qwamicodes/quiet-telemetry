@@ -1,7 +1,6 @@
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { CheckIcon } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { ComputedFrom } from '@/components/metrics/computed-from'
 import { CELL_TONE, CellPair, type Column, DataTable } from '@/components/metrics/data-table'
 import { type ErrorGroup, ErrorGroupPanel } from '@/components/metrics/error-group-panel'
@@ -12,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import type { ErrorGroupDetail, ErrorGroupRow, SourceErrors } from '@/gen'
 import { fmtAgo, fmtClock, fmtCount, fmtDay } from '@/lib/format'
 import { fmtMs, type MetricsWindow, useErrorGroup, useMuteGroup, useSourceErrors } from '@/lib/metrics-api'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 const sourceRoute = getRouteApi('/sources/$name')
