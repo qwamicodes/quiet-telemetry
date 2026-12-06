@@ -156,6 +156,7 @@ pub async fn run(args: ServerArgs) -> anyhow::Result<()> {
         ))
     };
     let history_for_retention = (args.store == StoreKind::Sqlite).then(|| history.clone());
+    let history_search_cache = history_search.cache.clone();
     if let Some(env) = garage {
         tokio::spawn(crate::history::garage::bootstrap(history.clone(), env));
     }
@@ -194,9 +195,18 @@ pub async fn run(args: ServerArgs) -> anyhow::Result<()> {
         ));
     }
     // Flush the per-minute totals and count what was stored before them.
+    // Retained history (SQLite store only) lets the backfill reach past the local window.
+    let archive: Option<Arc<dyn crate::metrics::Archive>> =
+        history_for_retention.clone().map(|h| {
+            Arc::new(crate::metrics_archive::HistoryArchive::new(
+                h,
+                history_search_cache.clone(),
+            )) as Arc<dyn crate::metrics::Archive>
+        });
     tasks.spawn(crate::metrics::run(
         metrics,
         store.clone(),
+        archive,
         settings.clone(),
         shutdown.clone(),
     ));

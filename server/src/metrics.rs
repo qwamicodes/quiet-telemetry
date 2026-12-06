@@ -300,7 +300,33 @@ pub struct Progress {
     pub live_since: i64,
     /// Everything from here to `live_since` has been counted.
     pub backfilled_to: i64,
+    /// The local store is counted (back to the start of its retention window).
     pub done: bool,
+    /// Retained history is counted too (or there is none).
+    pub archive_done: bool,
+    /// How far back the backfill is heading, once the archive is known
+    /// (the oldest archived hour it will read); the banner's "of N hours".
+    pub floor: Option<i64>,
+}
+
+impl Progress {
+    /// Nothing stored before metrics went live is left to count.
+    pub fn complete(&self) -> bool {
+        self.done && self.archive_done
+    }
+}
+
+/// How far back the backfill reaches: the longest window the Overview shows.
+pub const DEEPEST_MS: i64 = 7 * 24 * HOUR_MS;
+
+/// Retained history the backfill can read: archived hours past the local store.
+#[async_trait::async_trait]
+pub trait Archive: Send + Sync {
+    /// Starts (unix ms) of archived hours before `before` and not before
+    /// `oldest`'s hour, newest first.
+    async fn hours(&self, oldest: i64, before: i64, now: i64) -> anyhow::Result<Vec<i64>>;
+    /// One page of an archived hour's lines (the hour that starts at `hour`).
+    async fn page(&self, hour: i64, q: &SearchQuery) -> anyhow::Result<crate::search::SearchPage>;
 }
 
 pub struct Metrics {
@@ -356,7 +382,7 @@ impl Metrics {
             None => {
                 let start = now.div_euclid(MINUTE_MS) * MINUTE_MS;
                 conn.execute(
-                    "INSERT INTO metric_meta (k, v) VALUES ('live_since', ?1), ('backfilled_to', ?1), ('backfill_done', 0)",
+                    "INSERT INTO metric_meta (k, v) VALUES ('live_since', ?1), ('backfilled_to', ?1), ('backfill_done', 0), ('archive_done', 0)",
                     [start],
                 )?;
                 start
@@ -366,6 +392,9 @@ impl Metrics {
             live_since,
             backfilled_to: meta("backfilled_to")?.unwrap_or(live_since),
             done: meta("backfill_done")?.unwrap_or(0) != 0,
+            // Installs from before retained history was counted read it now.
+            archive_done: meta("archive_done")?.unwrap_or(0) != 0,
+            floor: None,
         };
         Ok(Metrics {
             db: Mutex::new(conn),
@@ -414,23 +443,30 @@ impl Metrics {
         deploys: &HashMap<(String, String), i64>,
         backfilled_to: i64,
         done: bool,
+        archive_done: bool,
     ) -> anyhow::Result<()> {
         let mut db = self.db.lock().unwrap();
         write(&mut db, acc, deploys)?;
-        db.execute(
-            "UPDATE metric_meta SET v = ?1 WHERE k = 'backfilled_to'",
-            [backfilled_to],
-        )?;
-        db.execute(
-            "UPDATE metric_meta SET v = ?1 WHERE k = 'backfill_done'",
-            [done as i64],
-        )?;
-        *self.progress.lock().unwrap() = Progress {
-            backfilled_to,
-            done,
-            ..self.progress()
-        };
+        for (k, v) in [
+            ("backfilled_to", backfilled_to),
+            ("backfill_done", done as i64),
+            ("archive_done", archive_done as i64),
+        ] {
+            db.execute(
+                "INSERT INTO metric_meta (k, v) VALUES (?1, ?2) ON CONFLICT (k) DO UPDATE SET v = excluded.v",
+                params![k, v],
+            )?;
+        }
+        let mut p = self.progress.lock().unwrap();
+        p.backfilled_to = backfilled_to;
+        p.done = done;
+        p.archive_done = archive_done;
         Ok(())
+    }
+
+    fn set_floor(&self, floor: i64) {
+        let mut p = self.progress.lock().unwrap();
+        p.floor = Some(p.floor.map_or(floor, |f| f.min(floor)));
     }
 
     fn counted_backfill(&self, lines: u64) {
@@ -448,18 +484,20 @@ impl Metrics {
     /// How far the backfill has got, for the 01.4 banner. `None` once done.
     pub fn backfill_status(&self, retention_ms: i64, now: i64) -> Option<BackfillStatus> {
         let p = self.progress();
-        if p.done {
+        if p.complete() {
             return None;
         }
+        // Back to the oldest archived hour once known, else the local window.
+        let floor = p.floor.unwrap_or(p.live_since - retention_ms);
         let hours = |ms: i64| (ms.max(0) as f64 / HOUR_MS as f64).floor() as u32;
-        let hours_total = hours(retention_ms + HOUR_MS - 1).max(1);
+        let hours_total = hours(p.live_since - floor + HOUR_MS - 1).max(1);
         let hours_done = hours(p.live_since - p.backfilled_to).min(hours_total);
         let run = *self.backfill_run.lock().unwrap();
         // At this run's pace so far: time per hour counted × hours left.
         let eta_ms = run.and_then(|r| {
             let counted = r.from - p.backfilled_to;
             (counted > 0).then(|| {
-                let left = (p.backfilled_to - (p.live_since - retention_ms)).max(0);
+                let left = (p.backfilled_to - floor).max(0);
                 ((now - r.started).max(0) as f64 * left as f64 / counted as f64) as i64
             })
         });
@@ -610,10 +648,17 @@ fn write(
 pub async fn run(
     metrics: Arc<Metrics>,
     store: Arc<dyn Store>,
+    archive: Option<Arc<dyn Archive>>,
     settings: Arc<Settings>,
     shutdown: CancellationToken,
 ) {
-    let filler = tokio::spawn(backfill(metrics.clone(), store, settings, shutdown.clone()));
+    let filler = tokio::spawn(backfill(
+        metrics.clone(),
+        store,
+        archive,
+        settings,
+        shutdown.clone(),
+    ));
     let mut tick = tokio::time::interval(Duration::from_secs(5));
     loop {
         tokio::select! {
@@ -640,10 +685,12 @@ pub async fn run(
 }
 
 /// Count the lines stored before metrics were counted live, newest hour
-/// first, back to the start of the retention window.
+/// first: the local store back to the start of its retention window, then
+/// retained history back to [`DEEPEST_MS`].
 pub async fn backfill(
     metrics: Arc<Metrics>,
     store: Arc<dyn Store>,
+    archive: Option<Arc<dyn Archive>>,
     settings: Arc<Settings>,
     shutdown: CancellationToken,
 ) {
@@ -651,9 +698,16 @@ pub async fn backfill(
         if shutdown.is_cancelled() {
             return;
         }
-        match backfill_hour(&metrics, store.as_ref(), settings.retention_ms()).await {
-            Ok(true) => tokio::task::yield_now().await,
-            Ok(false) => return,
+        let p = metrics.progress();
+        let step = if !p.done {
+            backfill_hour(&metrics, store.as_ref(), settings.retention_ms()).await
+        } else {
+            let now = chrono::Utc::now().timestamp_millis();
+            backfill_archive_hour(&metrics, archive.as_deref(), now).await
+        };
+        match step {
+            Ok(_) if metrics.progress().complete() => return,
+            Ok(_) => tokio::task::yield_now().await,
             Err(e) => {
                 tracing::warn!(error = %e, "metrics backfill paused; retrying in a minute");
                 tokio::select! {
@@ -677,7 +731,13 @@ pub async fn backfill_hour(
     }
     let floor = p.live_since - retention_ms;
     if p.backfilled_to <= floor {
-        metrics.merge_counted(&HashMap::new(), &HashMap::new(), p.backfilled_to, true)?;
+        metrics.merge_counted(
+            &HashMap::new(),
+            &HashMap::new(),
+            p.backfilled_to,
+            true,
+            p.archive_done,
+        )?;
         return Ok(false);
     }
     let hour = ((p.backfilled_to - 1).div_euclid(HOUR_MS) * HOUR_MS).max(floor);
@@ -709,8 +769,77 @@ pub async fn backfill_hour(
         }
         tokio::task::yield_now().await;
     }
-    metrics.merge_counted(&acc, &deploys, hour, hour <= floor)?;
+    metrics.merge_counted(&acc, &deploys, hour, hour <= floor, p.archive_done)?;
     Ok(hour > floor)
+}
+
+/// Count one archived hour past the local store (the newest not yet
+/// counted). `false` once there is nothing left, or no retained history.
+pub async fn backfill_archive_hour(
+    metrics: &Metrics,
+    archive: Option<&dyn Archive>,
+    now: i64,
+) -> anyhow::Result<bool> {
+    let p = metrics.progress();
+    if p.archive_done {
+        return Ok(false);
+    }
+    let deepest = p.live_since - DEEPEST_MS;
+    let finish = || {
+        metrics.merge_counted(
+            &HashMap::new(),
+            &HashMap::new(),
+            p.backfilled_to,
+            p.done,
+            true,
+        )
+    };
+    let Some(archive) = archive else {
+        finish()?;
+        return Ok(false);
+    };
+    let hours = archive.hours(deepest, p.backfilled_to, now).await?;
+    let (Some(&hour), Some(&oldest)) = (hours.first(), hours.last()) else {
+        finish()?;
+        return Ok(false);
+    };
+    metrics.set_floor(oldest.max(deepest));
+    let since = hour.max(deepest);
+    // An hour the local count stopped inside: only the part before it.
+    let until = (hour + HOUR_MS).min(p.backfilled_to) - 1;
+    let mut acc = HashMap::new();
+    let mut deploys = HashMap::new();
+    let mut cursor = None;
+    loop {
+        let page = archive
+            .page(
+                hour,
+                &SearchQuery {
+                    since: Some(since),
+                    until: Some(until),
+                    order: Order::Oldest,
+                    limit: crate::search::MAX_PAGE,
+                    cursor,
+                    ..Default::default()
+                },
+            )
+            .await?;
+        let old: Vec<Line> = page
+            .lines
+            .into_iter()
+            .filter(|l| l.received < p.live_since)
+            .collect();
+        tally(&old, &mut acc, &mut deploys);
+        metrics.counted_backfill(old.len() as u64);
+        match page.next_cursor {
+            Some(c) => cursor = Some(c),
+            None => break,
+        }
+        tokio::task::yield_now().await;
+    }
+    let last = hours.len() == 1 || since <= deepest;
+    metrics.merge_counted(&acc, &deploys, since, p.done, last)?;
+    Ok(!last)
 }
 
 // ---- reads --------------------------------------------------------------------------
@@ -913,7 +1042,11 @@ impl Metrics {
         };
         let p = self.progress();
         let prev_rows = self.minutes(source, Some(TOTAL), prev.from, prev.to)?;
-        let counted_since = if p.done { i64::MIN } else { p.backfilled_to };
+        let counted_since = if p.complete() {
+            i64::MIN
+        } else {
+            p.backfilled_to
+        };
         let prev_rpm = (prev.from >= counted_since || !prev_rows.is_empty())
             .then(|| prev_rows.iter().map(|(_, _, a)| a.weighted).sum::<f64>() / prev.minutes());
         let deploys = self.deploys(source)?;
@@ -946,7 +1079,7 @@ impl Metrics {
                 unweighted: all.unweighted,
             },
             deploys,
-            counted_from: (!p.done && p.backfilled_to > w.from).then_some(p.backfilled_to),
+            counted_from: (!p.complete() && p.backfilled_to > w.from).then_some(p.backfilled_to),
             backfill: self.backfill_status(retention_ms, chrono::Utc::now().timestamp_millis()),
         })
     }
