@@ -51,7 +51,7 @@ import type { CustomGroup, Rejection, SourceInfo, StreamStats } from '@/gen'
 import { useHealth, useSources } from '@/lib/api'
 import { isOwner, useMe } from '@/lib/auth-api'
 import { kindLabel } from '@/lib/connect'
-import { fmtAgo, fmtBytes, fmtClock, fmtCount, fmtWindow, isRecent } from '@/lib/format'
+import { fmtAgo, fmtBytes, fmtClock, fmtCount, fmtPct, fmtWindow, isRecent } from '@/lib/format'
 import { DEFAULT_SOURCE_SETTINGS, useIgnoreSources, useSettings, useSystem } from '@/lib/settings-api'
 import {
   type GroupFilter,
@@ -244,8 +244,6 @@ function SourceRowView({
 const TABLE = 'w-full border-separate border-spacing-0 rounded-2xl bg-card text-left'
 const ROW =
   '[&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px] [&:hover>td]:bg-row-hover has-[[aria-expanded=true]]:[&>td]:bg-row-selected'
-
-const fmtPct = (v: number) => (v === 0 ? '0%' : v < 0.1 ? `${(v * 100).toFixed(1)}%` : `${Math.round(v * 100)}%`)
 
 /** The sources table's column titles. */
 function SourcesHead({ retentionMs }: { retentionMs: number | undefined }) {

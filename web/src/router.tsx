@@ -232,7 +232,20 @@ const settingsAppearanceRoute = createRoute({
   component: SettingsAppearance,
 })
 
+// Dev only: the design-system parts page. `import.meta.env.DEV` is false in a
+// production build, so the route and its chunk are dropped entirely.
+const devRoutes = import.meta.env.DEV
+  ? [
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: '/dev/parts',
+        component: lazyRouteComponent(() => import('@/routes/dev-parts'), 'DevPartsPage'),
+      }),
+    ]
+  : []
+
 export const routeTree = rootRoute.addChildren([
+  ...devRoutes,
   setupRoute,
   signInRoute,
   inviteRoute,
