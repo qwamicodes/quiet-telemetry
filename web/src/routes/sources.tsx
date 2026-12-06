@@ -17,7 +17,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { Fragment, type ReactNode, useRef, useState } from 'react'
-import { Skeleton, SkeletonBox } from 'skullet/react'
+import { Skeleton } from 'skullet/react'
 import { SourceGroupHeader } from '@/components/source-group-header'
 import {
   CustomGroupMenu,
@@ -47,7 +47,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { CustomGroup, Rejection, SourceInfo, StreamStats } from '@/gen'
+import type { Bucket, CustomGroup, Rejection, SourceInfo, StreamStats } from '@/gen'
 import { useHealth, useSources } from '@/lib/api'
 import { isOwner, useMe } from '@/lib/auth-api'
 import { kindLabel } from '@/lib/connect'
@@ -211,7 +211,9 @@ function SourceRowView({
       </td>
       <td className="max-md:hidden">
         <span className="flex items-center gap-2 font-mono text-xs tabular-nums">
-          {stats ? <Sparkline buckets={stats.histogram} /> : <SkeletonBox width={120} height={20} />}
+          <Skeleton data={stats?.histogram} sample={SAMPLE_BUCKETS}>
+            {(buckets) => <Sparkline buckets={buckets} />}
+          </Skeleton>
           <span className={cn(stopped ? 'text-err-ink' : 'text-muted-foreground')}>
             {live || stopped ? fmtRate(rate) : 'off'}
           </span>
@@ -244,6 +246,16 @@ function SourceRowView({
 const TABLE = 'w-full border-separate border-spacing-0 rounded-2xl bg-card text-left'
 const ROW =
   '[&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px] [&:hover>td]:bg-row-hover has-[[aria-expanded=true]]:[&>td]:bg-row-selected'
+
+/** What a loading row's sparkline is measured from: an hour of steady minutes. */
+const SAMPLE_BUCKETS: Bucket[] = Array.from({ length: 60 }, (_, i) => ({
+  start: i * 60_000,
+  count: 10,
+  debug: 0,
+  info: 10,
+  warn: 0,
+  error: 0,
+}))
 
 /** The sources table's column titles. */
 function SourcesHead({ retentionMs }: { retentionMs: number | undefined }) {
