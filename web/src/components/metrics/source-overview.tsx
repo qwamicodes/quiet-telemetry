@@ -8,6 +8,7 @@ import { Legend, LegendItem } from '@/components/metrics/legend'
 import { MetricCard } from '@/components/metrics/metric-card'
 import { type ChartSeries, EmptyChart, MetricChart } from '@/components/metrics/metric-chart'
 import { type Range, RangePicker } from '@/components/metrics/range-picker'
+import { JobsCard, JobsHint } from '@/components/metrics/source-jobs'
 import { TrendBars } from '@/components/metrics/trend-bars'
 import { Button } from '@/components/ui/button'
 import type { BackfillStatus, DeployImpact, RouteImpact, RouteMetrics, SourceInfo, SourceMetrics } from '@/gen'
@@ -19,6 +20,7 @@ import {
   fmtRpm,
   type MetricsWindow,
   useDeployImpact,
+  useSourceJobs,
   useSourceMetrics,
   useSourceRoutes,
 } from '@/lib/metrics-api'
@@ -63,6 +65,8 @@ export function SourceOverview({
   const routes = useSourceRoutes(name, w)
   const m = metrics.data
   const impact = useDeployImpact(name, w).data ?? null
+  const jobs = useSourceJobs(name, w).data
+  const hasJobs = !!jobs && jobs.jobs.length > 0
   const loading = !m
   const setWindow = (next: { window?: Range; from?: number; to?: number }) =>
     navigate({ search: (s) => ({ ...s, window: next.window, from: next.from, to: next.to }), replace: true })
@@ -79,10 +83,22 @@ export function SourceOverview({
   const [hidden, setHidden] = useState(() => localStorage.getItem(hideKey(name)) === '1')
   const s = m?.summary
   const unweighted = !!s && s.request_lines > 0 && s.unweighted / s.request_lines > UNWEIGHTED_SHARE
-  const noStructure = !!s && s.request_lines === 0 && s.lines > 0
+  // A worker that writes job attempts has structure: its card is the jobs one.
+  const workerOnly = !!s && s.request_lines === 0 && hasJobs
+  const noStructure = !!s && s.request_lines === 0 && s.lines > 0 && !hasJobs
   const nothing = !!s && s.lines === 0
   const zoomLabel = zoom ? `${fmtClock(zoom.from)}–${fmtClock(zoom.to)}` : null
   const fixedSince = unweighted && m ? sampleRateSince(m) : null
+
+  // A pure worker's Overview: its jobs (it opens on the Jobs tab, 02.2).
+  if (workerOnly && jobs) {
+    return (
+      <div className="flex flex-col gap-3">
+        <JobsCard name={name} j={jobs} />
+        <JobsHint />
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -162,11 +178,17 @@ export function SourceOverview({
         />
       )}
 
-      <Hint>
-        {impact && !noStructure
-          ? 'click a route to open its lines around the deploy · before and after compare the 20 minutes either side of the marker'
-          : hint({ m, zoom: !!zoom, unweighted, nothing, noStructure, range })}
-      </Hint>
+      {hasJobs && jobs && !noStructure && <JobsCard name={name} j={jobs} />}
+
+      {hasJobs && !noStructure ? (
+        <JobsHint />
+      ) : (
+        <Hint>
+          {impact && !noStructure
+            ? 'click a route to open its lines around the deploy · before and after compare the 20 minutes either side of the marker'
+            : hint({ m, zoom: !!zoom, unweighted, nothing, noStructure, range })}
+        </Hint>
+      )}
     </div>
   )
 }

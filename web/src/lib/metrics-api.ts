@@ -5,10 +5,15 @@ import type {
   BackfillStatus,
   Deploy,
   DeployImpact,
+  JobRow,
+  JobSpike,
+  JobStep,
+  JobSummary,
   MetricStep,
   MetricSummary,
   RouteImpact,
   RouteMetrics,
+  SourceJobs,
   SourceMetrics,
   SourceRoutes,
 } from '@/gen'
@@ -129,6 +134,61 @@ export function useSourceMetrics(name: string, w: MetricsWindow) {
     queryFn: ({ signal }) => fetchJson(path(name, 'metrics', w), sourceMetrics, { signal }),
     refetchInterval: w.zoom ? false : 15_000,
     placeholderData: keepPreviousData,
+  })
+}
+
+const jobStep = z.object({ t: num, completed: num, retried: num, failed: num }) satisfies z.ZodType<JobStep>
+const jobSummary = z.object({
+  per_min: num,
+  completed: num,
+  failed: num,
+  fail_rate: maybe,
+  retried: num,
+  retries_per_hour: num,
+  top_retry_job: z.string().nullable(),
+  top_retry_share: maybe,
+  wait_p50: maybe,
+  wait_p95: maybe,
+  attempts: num,
+}) satisfies z.ZodType<JobSummary>
+const jobRow = z.object({
+  name: z.string(),
+  queue: z.string(),
+  done_per_hour: num,
+  failed: num,
+  fail_rate: maybe,
+  retries: num,
+  wait_p95: maybe,
+  run_p95: maybe,
+}) satisfies z.ZodType<JobRow>
+const jobSpike = z.object({
+  from: num,
+  to: num,
+  failures: num,
+  first_step: num,
+  last_step: num,
+  job: z.string().nullable(),
+  error: z.string().nullable(),
+}) satisfies z.ZodType<JobSpike>
+export const sourceJobs = z.object({
+  from: num,
+  to: num,
+  step_ms: num,
+  steps: z.array(jobStep),
+  summary: jobSummary,
+  jobs: z.array(jobRow),
+  spike: jobSpike.nullable(),
+}) satisfies z.ZodType<SourceJobs>
+
+/** Job attempts: the Jobs tab (02.1) and the jobs card (02.2). */
+export function useSourceJobs(name: string, w: MetricsWindow, enabled = true) {
+  return useQuery({
+    queryKey: ['source-jobs', name, w.range, w.zoom?.from, w.zoom?.to],
+    queryFn: ({ signal }) =>
+      fetchJson(`/api/sources/${encodeURIComponent(name)}/jobs?${windowQuery(w)}`, sourceJobs, { signal }),
+    refetchInterval: w.zoom ? false : 15_000,
+    placeholderData: keepPreviousData,
+    enabled,
   })
 }
 

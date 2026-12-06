@@ -3,7 +3,7 @@
 
 use crate::api::AppState;
 use crate::metrics::{Window, IMPACT_SPAN_MS, MINUTE_MS};
-use crate::search::{Order, SearchQuery};
+use crate::search::{field_at, Order, SearchQuery};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -11,12 +11,14 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
+use std::collections::HashMap;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/sources/:name/metrics", get(metrics))
         .route("/api/sources/:name/routes", get(routes_table))
         .route("/api/sources/:name/deploy-impact", get(deploy_impact))
+        .route("/api/sources/:name/jobs", get(jobs))
 }
 
 /// `window=1h|6h|24h|7d` (default 1h), or an exact `from`/`to` (unix ms) after a zoom.
@@ -115,6 +117,7 @@ async fn deploy_impact(
         Err(e) => return failed(e.into()),
     };
     let store = s.pipeline.store();
+    let _ = store.flush().await;
     let first = |q: String, since: i64, until: i64| {
         let name = name.clone();
         async move {
@@ -144,6 +147,60 @@ async fn deploy_impact(
             first("status_code:>=500".into(), from, d.at + IMPACT_SPAN_MS).await;
     }
     Json(impact).into_response()
+}
+
+/// The Jobs tab: figures, jobs per minute, the jobs table, and a failure
+/// spike named by the job and error most of its final failures share.
+async fn jobs(
+    State(s): State<AppState>,
+    Path(name): Path<String>,
+    Query(p): Query<WindowParams>,
+) -> Response {
+    let w = match window(&p) {
+        Ok(w) => w,
+        Err(msg) => return bad(msg),
+    };
+    let m = s.pipeline.metrics().clone();
+    let source = name.clone();
+    let mut out = match tokio::task::spawn_blocking(move || m.source_jobs(&source, w)).await {
+        Ok(Ok(v)) => v,
+        Ok(Err(e)) => return failed(e),
+        Err(e) => return failed(e.into()),
+    };
+    if let Some(spike) = out.spike.as_mut() {
+        // Lines just received are searchable once flushed.
+        let _ = s.pipeline.store().flush().await;
+        let mut q = SearchQuery::default().parse_q("final:true");
+        q.sources = vec![name];
+        q.since = Some(spike.from);
+        q.until = Some(spike.to - 1);
+        q.limit = crate::search::MAX_PAGE;
+        if let Ok(page) = s.pipeline.store().search(&q).await {
+            let mut jobs: HashMap<String, usize> = HashMap::new();
+            let mut errors: HashMap<String, usize> = HashMap::new();
+            for l in &page.lines {
+                let Some(f) = l.fields.as_ref() else { continue };
+                let pick = |keys: &[&str]| {
+                    keys.iter()
+                        .find_map(|k| field_at(f, k).and_then(|v| v.as_str()).map(str::to_string))
+                };
+                if let Some(j) = pick(&["flow", "job", "job_name"]) {
+                    *jobs.entry(j).or_default() += 1;
+                }
+                if let Some(e) = pick(&["error.code", "error.name"]) {
+                    *errors.entry(e).or_default() += 1;
+                }
+            }
+            let most = |m: HashMap<String, usize>| {
+                m.into_iter()
+                    .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+                    .map(|(k, _)| k)
+            };
+            spike.job = most(jobs);
+            spike.error = most(errors);
+        }
+    }
+    Json(out).into_response()
 }
 
 #[cfg(test)]
@@ -211,6 +268,48 @@ mod tests {
         assert_eq!(v["first_line_at"], at + 7_000);
         assert_eq!(v["first_error_at"], at + 7_000 + 4 * 1_500);
         assert_eq!(v["routes"][0]["change"], "new_errors");
+    }
+
+    #[tokio::test]
+    async fn jobs_name_their_spike_from_the_stored_lines() {
+        let p = Pipeline::new(Arc::new(MemoryStore::new(100_000)), Hub::new());
+        let now = chrono::Utc::now().timestamp_millis();
+        let start = (now - 50 * MINUTE_MS).div_euclid(MINUTE_MS) * MINUTE_MS;
+        let mut raws = Vec::new();
+        for m in 0..50 {
+            let t = start + m * MINUTE_MS;
+            raws.push(RawLine::new(
+                format!(r#"{{"time":{t},"flow":"send_push","queue":"q","job_id":"ok{m}","attempt":1,"duration_ms":5}}"#),
+                "worker",
+                t,
+            ));
+            if (30..34).contains(&m) {
+                for k in 0..8 {
+                    let ts = t + 1_000 + k;
+                    raws.push(RawLine::new(
+                        format!(
+                            r#"{{"time":{ts},"flow":"notify_job","queue":"q","job_id":"f{m}{k}","attempt":3,"duration_ms":5,"final":true,"error":{{"code":"provider_502"}}}}"#
+                        ),
+                        "worker",
+                        ts,
+                    ));
+                }
+            }
+        }
+        p.ingest(SourceKind::Http, raws).await.unwrap();
+        let state = AppState::new(
+            p,
+            Arc::new(Mutex::new(crate::receiver::DockerStatus::Disabled)),
+        )
+        .auth_off();
+        let app = crate::api::router(state);
+        let (st, v) = call(&app, "/api/sources/worker/jobs?window=1h").await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(v["summary"]["failed"], 32.0);
+        assert_eq!(v["spike"]["failures"], 32.0);
+        assert_eq!(v["spike"]["job"], "notify_job");
+        assert_eq!(v["spike"]["error"], "provider_502");
+        assert_eq!(v["jobs"][0]["name"], "notify_job");
     }
 
     #[tokio::test]

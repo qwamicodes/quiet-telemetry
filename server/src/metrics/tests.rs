@@ -489,6 +489,44 @@ async fn archive_phase_stops_at_seven_days() {
 }
 
 #[test]
+fn totals_from_an_older_way_of_counting_are_recounted() {
+    let dir = std::env::temp_dir().join(format!("quiet-metrics-{:08x}", rand::random::<u32>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("quiet.db");
+    {
+        let m = Metrics::open(&db, T0).unwrap();
+        m.record(&[line("api", &req(T0, "/a", 200, 5), T0)]);
+        m.flush(T0).unwrap();
+        // As if written before jobs were counted: no schema mark, backfill done.
+        let c = Connection::open(&db).unwrap();
+        c.execute("DELETE FROM metric_meta WHERE k = 'schema'", [])
+            .unwrap();
+        c.execute(
+            "UPDATE metric_meta SET v = 1 WHERE k IN ('backfill_done', 'archive_done')",
+            [],
+        )
+        .unwrap();
+    }
+    let later = T0 + 2 * HOUR_MS;
+    let m = Metrics::open(&db, later).unwrap();
+    let p = m.progress();
+    assert_eq!(
+        (p.live_since, p.backfilled_to, p.done, p.archive_done),
+        (later, later, false, false)
+    );
+    let all = Window::between(T0 - HOUR_MS, later);
+    assert_eq!(
+        m.source_metrics("api", all, 24 * HOUR_MS)
+            .unwrap()
+            .summary
+            .lines,
+        0,
+        "cleared, to recount"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn progress_survives_a_restart_and_old_minutes_are_pruned() {
     let dir = std::env::temp_dir().join(format!("quiet-metrics-{:08x}", rand::random::<u32>()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -510,4 +548,116 @@ fn progress_survives_a_restart_and_old_minutes_are_pruned() {
         1
     );
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// A job attempt line: `outcome` is "ok", "retry" or "final".
+fn job(ts: i64, name: &str, outcome: &str, wait: u64, run: u64, rate: Option<f64>) -> Line {
+    let end = match outcome {
+        "retry" => r#","error":{"code":"provider_502"},"retry":{"retries_left":2}"#,
+        "final" => r#","error":{"code":"provider_502"},"final":true"#,
+        "bare" => r#","error":{"code":"boom"}"#,
+        _ => "",
+    };
+    let sampled = rate.map_or(String::new(), |r| {
+        format!(r#","sample_reason":"sampled","sample_rate":{r}"#)
+    });
+    line(
+        "worker",
+        &format!(
+            r#"{{"time":{ts},"flow":"{name}","queue":"notifications","job_id":"j{ts}","attempt":1,"queue_wait_ms":{wait},"duration_ms":{run}{end}{sampled}}}"#
+        ),
+        ts,
+    )
+}
+
+#[test]
+fn job_attempts_count_by_how_they_ended() {
+    let m = Metrics::memory(T0);
+    m.record(&[
+        job(T0, "notify_job", "ok", 100, 50, Some(0.5)), // stands for 2
+        job(T0 + 1_000, "notify_job", "retry", 9_000, 50, None),
+        job(T0 + 2_000, "notify_job", "final", 9_000, 50, None),
+        job(T0 + 3_000, "send_push", "bare", 300, 70, None), // no retry, no final: failed
+        job(T0 + 4_000, "send_push", "ok", 300, 70, None),
+    ]);
+    let j = m
+        .source_jobs("worker", Window::between(T0, T0 + HOUR_MS))
+        .unwrap();
+    let s = &j.summary;
+    assert_eq!(
+        (s.completed, s.retried, s.failed, s.attempts),
+        (3.0, 1.0, 2.0, 5)
+    );
+    assert_eq!(s.fail_rate, Some(2.0 / 5.0));
+    assert_eq!(s.top_retry_job.as_deref(), Some("notify_job"));
+    assert_eq!(s.top_retry_share, Some(1.0));
+    // Failures first: both have 1; notify_job completed more.
+    let names: Vec<_> = j
+        .jobs
+        .iter()
+        .map(|r| (r.name.as_str(), r.queue.as_str(), r.failed))
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            ("notify_job", "notifications", 1.0),
+            ("send_push", "notifications", 1.0)
+        ]
+    );
+    assert!(j.jobs[0].wait_p95.unwrap() > 8_000.0);
+    assert_eq!(j.steps.len(), 60);
+    assert_eq!(
+        (j.steps[0].completed, j.steps[0].retried, j.steps[0].failed),
+        (3.0, 1.0, 2.0)
+    );
+    // Requests are not jobs, and jobs are not requests.
+    assert_eq!(
+        m.source_metrics("worker", Window::between(T0, T0 + HOUR_MS), HOUR_MS)
+            .unwrap()
+            .summary
+            .request_lines,
+        0
+    );
+}
+
+#[test]
+fn a_failure_spike_is_the_run_far_above_the_usual() {
+    let m = Metrics::memory(T0);
+    let mut ls = Vec::new();
+    for i in 0..60 {
+        let t = T0 + i * MINUTE_MS;
+        ls.push(job(t, "notify_job", "ok", 10, 10, None));
+        // One failure a minute, then 10 a minute for minutes 40..=44.
+        let fails = if (40..45).contains(&i) { 10 } else { i % 2 };
+        for k in 0..fails {
+            ls.push(job(
+                t + 1_000 + k * 100,
+                "notify_job",
+                "final",
+                10,
+                10,
+                None,
+            ));
+        }
+    }
+    m.record(&ls);
+    let j = m
+        .source_jobs("worker", Window::between(T0, T0 + HOUR_MS))
+        .unwrap();
+    let s = j.spike.expect("a spike");
+    assert_eq!((s.first_step, s.last_step), (40, 44));
+    assert_eq!(s.failures, 50.0);
+    assert_eq!((s.from, s.to), (T0 + 40 * MINUTE_MS, T0 + 45 * MINUTE_MS));
+    // A steady trickle is not a spike.
+    let calm = Metrics::memory(T0);
+    calm.record(
+        &(0..60)
+            .map(|i| job(T0 + i * MINUTE_MS, "a", "final", 1, 1, None))
+            .collect::<Vec<_>>(),
+    );
+    assert!(calm
+        .source_jobs("worker", Window::between(T0, T0 + HOUR_MS))
+        .unwrap()
+        .spike
+        .is_none());
 }

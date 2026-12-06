@@ -174,6 +174,28 @@ struct Obs {
     request: Option<Req>,
     /// `env \t field \t version`: which field carried it, for finding its first line.
     version: Option<String>,
+    job: Option<JobAttempt>,
+}
+
+/// One job attempt (skill phase 10): how it ended, and its timings.
+#[derive(Debug, Clone, PartialEq)]
+struct JobAttempt {
+    /// `name \t queue`: the job's `flow` (or `job` / `job_name`) and its queue.
+    key: String,
+    outcome: Outcome,
+    wait: Option<f64>,
+    run: Option<f64>,
+    weight: f64,
+}
+
+/// How an attempt ended. A job fails once: on its final attempt.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Outcome {
+    Completed,
+    /// Failed, and the queue will try again.
+    Retried,
+    /// Failed for good (`final: true`, or an error with no retry).
+    Failed,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -213,6 +235,7 @@ fn observe(l: &Line) -> Obs {
             minute,
             request: None,
             version: None,
+            job: None,
         };
     };
     let env = get(f, ENV_KEYS).and_then(text).unwrap_or_default();
@@ -252,24 +275,112 @@ fn observe(l: &Line) -> Obs {
         }
         _ => None,
     };
+    let rate = get(f, &["sample_rate"])
+        .and_then(number)
+        .filter(|r| *r > 0.0 && *r <= 1.0);
+    let attempt = get(f, &["attempt"]).and_then(number);
+    let run = get(f, &["duration_ms"]).and_then(number);
+    let job = (job && (attempt.is_some() || run.is_some()) && status.is_none()).then(|| {
+        let name = get(f, &["flow", "job", "job_name"])
+            .and_then(text)
+            .unwrap_or_else(|| "job".into());
+        let queue = get(f, &["queue", "queue.name"])
+            .and_then(text)
+            .unwrap_or_default();
+        let failed = get(f, &["error"]).is_some();
+        let outcome = if !failed {
+            Outcome::Completed
+        } else if get(f, &["final"]).and_then(Value::as_bool) == Some(true) {
+            Outcome::Failed
+        } else if get(f, &["retry"]).is_some() {
+            Outcome::Retried
+        } else {
+            Outcome::Failed
+        };
+        JobAttempt {
+            key: format!("{name}\t{queue}"),
+            outcome,
+            wait: get(f, &["queue_wait_ms"]).and_then(number),
+            run,
+            weight: rate.map_or(1.0, |r| 1.0 / r),
+        }
+    });
     Obs {
         minute,
         request,
         version,
+        job,
     }
 }
 
 type Key = (String, String, i64);
 
 /// Lines per (source, minute, `env \t field \t version`).
-type Versions = HashMap<(String, i64, String), u64>;
+type VersionMap = HashMap<(String, i64, String), u64>;
 
-/// Add lines to `acc` (source total and route rows) and their versions to `versions`.
-fn tally(lines: &[Line], acc: &mut HashMap<Key, Acc>, versions: &mut Versions) {
+/// One minute of one job (`name \t queue`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct JobAcc {
+    pub attempts: u64,
+    pub completed: f64,
+    pub retried: f64,
+    pub failed: f64,
+    pub wait: Sketch,
+    pub run: Sketch,
+}
+
+impl JobAcc {
+    fn merge(&mut self, o: &JobAcc) {
+        self.attempts += o.attempts;
+        self.completed += o.completed;
+        self.retried += o.retried;
+        self.failed += o.failed;
+        self.wait.merge(&o.wait);
+        self.run.merge(&o.run);
+    }
+}
+
+/// Totals beside the request rows: versions (deploys) and job attempts.
+#[derive(Debug, Default)]
+struct Versions {
+    versions: VersionMap,
+    jobs: HashMap<(String, String, i64), JobAcc>,
+}
+
+impl Versions {
+    fn is_empty(&self) -> bool {
+        self.versions.is_empty() && self.jobs.is_empty()
+    }
+}
+
+/// Add lines to `acc` (source total and route rows), and their versions and
+/// job attempts to `side`.
+fn tally(lines: &[Line], acc: &mut HashMap<Key, Acc>, side: &mut Versions) {
     for l in lines {
         let o = observe(l);
         if let Some(v) = o.version {
-            *versions.entry((l.source.clone(), o.minute, v)).or_default() += 1;
+            *side
+                .versions
+                .entry((l.source.clone(), o.minute, v))
+                .or_default() += 1;
+        }
+        if let Some(j) = &o.job {
+            let e = side
+                .jobs
+                .entry((l.source.clone(), j.key.clone(), o.minute))
+                .or_default();
+            e.attempts += 1;
+            match j.outcome {
+                Outcome::Completed => e.completed += j.weight,
+                Outcome::Retried => e.retried += j.weight,
+                Outcome::Failed => e.failed += j.weight,
+            }
+            if let Some(w) = j.wait {
+                e.wait.add(w, j.weight);
+            }
+            if let Some(r) = j.run {
+                e.run.add(r, j.weight);
+            }
         }
         let total = acc
             .entry((l.source.clone(), TOTAL.to_string(), o.minute))
@@ -324,6 +435,10 @@ impl Progress {
     }
 }
 
+/// Bumped whenever what a line adds to the totals changes; older totals are
+/// recounted from the stored lines (2: jobs and per-minute versions).
+const COUNTING_VERSION: i64 = 2;
+
 /// How far back the backfill reaches: the longest window the Overview shows.
 pub const DEEPEST_MS: i64 = 7 * 24 * HOUR_MS;
 
@@ -360,6 +475,11 @@ CREATE TABLE IF NOT EXISTS metric_versions (
   source TEXT NOT NULL, minute INTEGER NOT NULL, version TEXT NOT NULL,
   lines INTEGER NOT NULL,
   PRIMARY KEY (source, minute, version)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS metric_jobs (
+  source TEXT NOT NULL, job TEXT NOT NULL, minute INTEGER NOT NULL,
+  attempts INTEGER NOT NULL, completed REAL NOT NULL, retried REAL NOT NULL,
+  failed REAL NOT NULL, wait BLOB NOT NULL, run BLOB NOT NULL,
+  PRIMARY KEY (source, job, minute)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS metric_meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL);
 ";
 
@@ -381,6 +501,24 @@ impl Metrics {
 
     fn with_conn(conn: Connection, now: i64) -> anyhow::Result<Self> {
         conn.execute_batch(SCHEMA)?;
+        // What is counted changed (jobs, per-minute versions): start over and
+        // let the backfill recount every stored line the new way, so requests,
+        // deploys and jobs agree and nothing is counted twice.
+        let schema: Option<i64> = conn
+            .query_row("SELECT v FROM metric_meta WHERE k = 'schema'", [], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        if schema != Some(COUNTING_VERSION) {
+            conn.execute_batch(
+                "DELETE FROM metric_minutes; DELETE FROM metric_versions; DELETE FROM metric_jobs;
+                 DELETE FROM metric_meta;",
+            )?;
+            conn.execute(
+                "INSERT INTO metric_meta (k, v) VALUES ('schema', ?1)",
+                [COUNTING_VERSION],
+            )?;
+        }
         let meta = |k: &str| -> rusqlite::Result<Option<i64>> {
             conn.query_row("SELECT v FROM metric_meta WHERE k = ?1", [k], |r| r.get(0))
                 .optional()
@@ -410,7 +548,7 @@ impl Metrics {
             db: Mutex::new(conn),
             backfill_run: Mutex::new(None),
             pending: Mutex::new(HashMap::new()),
-            pending_versions: Mutex::new(HashMap::new()),
+            pending_versions: Mutex::new(Versions::default()),
             progress: Mutex::new(progress),
             last_prune: Mutex::new(0),
         })
@@ -445,6 +583,7 @@ impl Metrics {
                 "DELETE FROM metric_versions WHERE minute < ?1",
                 [now - KEEP_MS],
             )?;
+            db.execute("DELETE FROM metric_jobs WHERE minute < ?1", [now - KEEP_MS])?;
             *last = now;
         }
         Ok(())
@@ -573,7 +712,7 @@ impl Metrics {
     /// for [`DEPLOY_HOLD`] minutes of data. An hour before `from` is read so
     /// the first version in the window is known.
     pub fn deploys(&self, source: &str, from: i64, to: i64) -> anyhow::Result<Vec<Deploy>> {
-        let mut rows: Versions = HashMap::new();
+        let mut rows: VersionMap = HashMap::new();
         {
             let db = self.db.lock().unwrap();
             let mut st = db.prepare_cached(
@@ -591,7 +730,7 @@ impl Metrics {
                 *rows.entry((source.to_string(), m, v)).or_default() += n as u64;
             }
         }
-        for ((s, m, v), n) in self.pending_versions.lock().unwrap().iter() {
+        for ((s, m, v), n) in self.pending_versions.lock().unwrap().versions.iter() {
             if s == source && *m >= from - HOUR_MS && *m < to {
                 *rows.entry((s.clone(), *m, v.clone())).or_default() += n;
             }
@@ -604,7 +743,7 @@ impl Metrics {
 }
 
 /// See [`Metrics::deploys`]. `rows` are one source's versions.
-fn detect_deploys(rows: &Versions) -> Vec<Deploy> {
+fn detect_deploys(rows: &VersionMap) -> Vec<Deploy> {
     // The busiest env: staging lines in the same source never make a deploy.
     let mut per_env: HashMap<&str, u64> = HashMap::new();
     for ((_, _, v), n) in rows {
@@ -676,6 +815,44 @@ fn write(db: &mut Connection, acc: &HashMap<Key, Acc>, versions: &Versions) -> a
     }
     let tx = db.transaction()?;
     {
+        let mut jread = tx.prepare_cached(
+            "SELECT attempts, completed, retried, failed, wait, run FROM metric_jobs
+             WHERE source = ?1 AND job = ?2 AND minute = ?3",
+        )?;
+        let mut jput = tx.prepare_cached(
+            "INSERT OR REPLACE INTO metric_jobs
+             (source, job, minute, attempts, completed, retried, failed, wait, run)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        )?;
+        for ((s, j, m), a) in &versions.jobs {
+            let mut a = a.clone();
+            let old = jread
+                .query_row(params![s, j, m], |x| {
+                    Ok(JobAcc {
+                        attempts: x.get::<_, i64>(0)? as u64,
+                        completed: x.get(1)?,
+                        retried: x.get(2)?,
+                        failed: x.get(3)?,
+                        wait: Sketch::from_bytes(&x.get::<_, Vec<u8>>(4)?),
+                        run: Sketch::from_bytes(&x.get::<_, Vec<u8>>(5)?),
+                    })
+                })
+                .optional()?;
+            if let Some(old) = old {
+                a.merge(&old);
+            }
+            jput.execute(params![
+                s,
+                j,
+                m,
+                a.attempts as i64,
+                a.completed,
+                a.retried,
+                a.failed,
+                a.wait.to_bytes(),
+                a.run.to_bytes()
+            ])?;
+        }
         let mut read = tx.prepare_cached(
             "SELECT lines, reqs, weighted, w5, w4, unweighted, timed, sketch FROM metric_minutes
              WHERE source = ?1 AND route = ?2 AND minute = ?3",
@@ -722,7 +899,7 @@ fn write(db: &mut Connection, acc: &HashMap<Key, Acc>, versions: &Versions) -> a
             "INSERT INTO metric_versions (source, minute, version, lines) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (source, minute, version) DO UPDATE SET lines = lines + excluded.lines",
         )?;
-        for ((s, m, v), n) in versions {
+        for ((s, m, v), n) in &versions.versions {
             ver.execute(params![s, m, v, *n as i64])?;
         }
     }
@@ -821,7 +998,7 @@ pub async fn backfill_hour(
     if p.backfilled_to <= floor {
         metrics.merge_counted(
             &HashMap::new(),
-            &HashMap::new(),
+            &Versions::default(),
             p.backfilled_to,
             true,
             p.archive_done,
@@ -830,7 +1007,7 @@ pub async fn backfill_hour(
     }
     let hour = ((p.backfilled_to - 1).div_euclid(HOUR_MS) * HOUR_MS).max(floor);
     let mut acc = HashMap::new();
-    let mut versions = HashMap::new();
+    let mut versions = Versions::default();
     let mut cursor = None;
     loop {
         let page = store
@@ -876,7 +1053,7 @@ pub async fn backfill_archive_hour(
     let finish = || {
         metrics.merge_counted(
             &HashMap::new(),
-            &HashMap::new(),
+            &Versions::default(),
             p.backfilled_to,
             p.done,
             true,
@@ -896,7 +1073,7 @@ pub async fn backfill_archive_hour(
     // An hour the local count stopped inside: only the part before it.
     let until = (hour + HOUR_MS).min(p.backfilled_to) - 1;
     let mut acc = HashMap::new();
-    let mut versions = HashMap::new();
+    let mut versions = Versions::default();
     let mut cursor = None;
     loop {
         let page = archive
@@ -1218,6 +1395,244 @@ impl Metrics {
             routes,
         })
     }
+}
+
+// ---- jobs (board 02) -----------------------------------------------------------------
+
+/// One step of "jobs per minute": attempts by how they ended, weighted.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct JobStep {
+    pub t: i64,
+    pub completed: f64,
+    pub retried: f64,
+    pub failed: f64,
+}
+
+/// The four figures (02.1).
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct JobSummary {
+    /// Jobs completed per minute, and in the window.
+    pub per_min: f64,
+    pub completed: f64,
+    /// Jobs that failed for good (once each, on the final attempt).
+    pub failed: f64,
+    /// failed ÷ (completed + failed); `null` with no finished jobs.
+    pub fail_rate: Option<f64>,
+    /// Attempts that failed and will be retried, and per hour.
+    pub retried: f64,
+    pub retries_per_hour: f64,
+    /// The job with the most retries and its share of them.
+    pub top_retry_job: Option<String>,
+    pub top_retry_share: Option<f64>,
+    /// Queue wait, ms; `null` without `queue_wait_ms`.
+    pub wait_p50: Option<f64>,
+    pub wait_p95: Option<f64>,
+    /// Attempts as written.
+    pub attempts: u64,
+}
+
+/// One job in the jobs table.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct JobRow {
+    pub name: String,
+    pub queue: String,
+    /// Completed per hour over the window.
+    pub done_per_hour: f64,
+    pub failed: f64,
+    pub fail_rate: Option<f64>,
+    pub retries: f64,
+    pub wait_p95: Option<f64>,
+    pub run_p95: Option<f64>,
+}
+
+/// A run of steps with far more failures than usual: the band on the chart
+/// and the caption under it. `job` and `error` are filled from stored lines.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct JobSpike {
+    pub from: i64,
+    pub to: i64,
+    pub failures: f64,
+    /// Steps (indexes into `steps`), first and last, for the band.
+    pub first_step: u32,
+    pub last_step: u32,
+    pub job: Option<String>,
+    pub error: Option<String>,
+}
+
+/// `GET /api/sources/:name/jobs`: the Jobs tab (02.1) and the jobs card (02.2).
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct SourceJobs {
+    pub from: i64,
+    pub to: i64,
+    pub step_ms: i64,
+    pub steps: Vec<JobStep>,
+    pub summary: JobSummary,
+    /// Most failures first.
+    pub jobs: Vec<JobRow>,
+    pub spike: Option<JobSpike>,
+}
+
+impl Metrics {
+    /// Job minutes of `source` in `[from, to)`: (`name \t queue`, minute, totals).
+    fn job_minutes(
+        &self,
+        source: &str,
+        from: i64,
+        to: i64,
+    ) -> anyhow::Result<Vec<(String, i64, JobAcc)>> {
+        let db = self.db.lock().unwrap();
+        let mut out = Vec::new();
+        {
+            let mut st = db.prepare_cached(
+                "SELECT job, minute, attempts, completed, retried, failed, wait, run FROM metric_jobs
+                 WHERE source = ?1 AND minute >= ?2 AND minute < ?3",
+            )?;
+            for row in st.query_map(params![source, from, to], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i64>(1)?,
+                    JobAcc {
+                        attempts: r.get::<_, i64>(2)? as u64,
+                        completed: r.get(3)?,
+                        retried: r.get(4)?,
+                        failed: r.get(5)?,
+                        wait: Sketch::from_bytes(&r.get::<_, Vec<u8>>(6)?),
+                        run: Sketch::from_bytes(&r.get::<_, Vec<u8>>(7)?),
+                    },
+                ))
+            })? {
+                out.push(row?);
+            }
+        }
+        for ((s, j, m), a) in self.pending_versions.lock().unwrap().jobs.iter() {
+            if s == source && *m >= from && *m < to {
+                out.push((j.clone(), *m, a.clone()));
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn source_jobs(&self, source: &str, w: Window) -> anyhow::Result<SourceJobs> {
+        let step = w.step(STEPS);
+        let n = ((w.span() + step - 1) / step) as usize;
+        let rows = self.job_minutes(source, w.from, w.to)?;
+        let mut steps = vec![JobAcc::default(); n];
+        let mut all = JobAcc::default();
+        let mut per_job: BTreeMap<String, JobAcc> = BTreeMap::new();
+        for (j, m, a) in &rows {
+            if let Some(st) = steps.get_mut(((m - w.from) / step) as usize) {
+                st.merge(a);
+            }
+            all.merge(a);
+            per_job.entry(j.clone()).or_default().merge(a);
+        }
+        let hours = w.span() as f64 / HOUR_MS as f64;
+        let finished = |a: &JobAcc| rate(a.failed, a.completed + a.failed);
+        let top = per_job
+            .iter()
+            .filter(|(_, a)| a.retried > 0.0)
+            .max_by(|a, b| a.1.retried.total_cmp(&b.1.retried));
+        let mut jobs: Vec<JobRow> = per_job
+            .iter()
+            .map(|(k, a)| {
+                let (name, queue) = k.split_once('\t').unwrap_or((k, ""));
+                JobRow {
+                    name: name.to_string(),
+                    queue: queue.to_string(),
+                    done_per_hour: a.completed / hours,
+                    failed: a.failed,
+                    fail_rate: finished(a),
+                    retries: a.retried,
+                    wait_p95: a.wait.quantile(0.95),
+                    run_p95: a.run.quantile(0.95),
+                }
+            })
+            .collect();
+        jobs.sort_by(|a, b| {
+            b.failed
+                .total_cmp(&a.failed)
+                .then(b.done_per_hour.total_cmp(&a.done_per_hour))
+                .then(a.name.cmp(&b.name))
+        });
+        let spike = spike(&steps).map(|(i, j)| {
+            let band = Window {
+                from: w.from + i as i64 * step,
+                to: w.from + (j as i64 + 1) * step,
+            };
+            JobSpike {
+                from: band.from,
+                to: band.to,
+                failures: steps[i..=j].iter().map(|s| s.failed).sum(),
+                first_step: i as u32,
+                last_step: j as u32,
+                job: None,
+                error: None,
+            }
+        });
+        Ok(SourceJobs {
+            from: w.from,
+            to: w.to,
+            step_ms: step,
+            steps: steps
+                .iter()
+                .enumerate()
+                .map(|(i, a)| JobStep {
+                    t: w.from + i as i64 * step,
+                    completed: a.completed,
+                    retried: a.retried,
+                    failed: a.failed,
+                })
+                .collect(),
+            summary: JobSummary {
+                per_min: all.completed / w.minutes(),
+                completed: all.completed,
+                failed: all.failed,
+                fail_rate: finished(&all),
+                retried: all.retried,
+                retries_per_hour: all.retried / hours,
+                top_retry_job: top.map(|(k, _)| k.split('\t').next().unwrap_or(k).to_string()),
+                top_retry_share: top.and_then(|(_, a)| rate(a.retried, all.retried)),
+                wait_p50: all.wait.quantile(0.5),
+                wait_p95: all.wait.quantile(0.95),
+                attempts: all.attempts,
+            },
+            jobs,
+            spike,
+        })
+    }
+}
+
+/// The run of steps with the most failures, when they stand far above the
+/// usual level (3× the median step, at least 5 a step, 15 in all), so a quiet
+/// worker's odd failure is not a spike. Inclusive indexes.
+fn spike(steps: &[JobAcc]) -> Option<(usize, usize)> {
+    let mut sorted: Vec<f64> = steps.iter().map(|s| s.failed).collect();
+    sorted.sort_by(f64::total_cmp);
+    let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
+    let bar = (median * 3.0).max(5.0);
+    let mut best: Option<(usize, usize, f64)> = None;
+    let mut i = 0;
+    while i < steps.len() {
+        if steps[i].failed > bar {
+            let mut j = i;
+            let mut sum = 0.0;
+            // Allow a single quieter step inside a spike.
+            while j < steps.len()
+                && (steps[j].failed > bar || (j + 1 < steps.len() && steps[j + 1].failed > bar))
+            {
+                sum += steps[j].failed;
+                j += 1;
+            }
+            let end = j - 1;
+            if best.is_none_or(|b| sum > b.2) {
+                best = Some((i, end, sum));
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    best.filter(|b| b.2 >= 15.0).map(|(a, b, _)| (a, b))
 }
 
 // ---- deploy impact (board 01.2) ----------------------------------------------------
