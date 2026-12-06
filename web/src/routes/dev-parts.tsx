@@ -1,22 +1,58 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { UsedFor } from '@/components/fields/used-for'
+import { ComputedFrom } from '@/components/metrics/computed-from'
 import { CoverageBar } from '@/components/metrics/coverage-bar'
 import { Hatch, HatchChip } from '@/components/metrics/hatch'
 import { Legend, LegendItem } from '@/components/metrics/legend'
 import { MetricValue } from '@/components/metrics/metric-value'
+import { type Range, RangePicker } from '@/components/metrics/range-picker'
+import { TrendBars } from '@/components/metrics/trend-bars'
 import { Badge } from '@/components/ui/badge'
+import { MetricParts } from '@/routes/dev-parts-metrics'
 
 /**
  * Dev only (`/dev/parts`, never in a production build): the v0.2 design-system
  * parts with every state, to check against Paper in light and dark.
  */
 export function DevPartsPage() {
+  const [range, setRange] = useState<Range>('1h')
   return (
     <div className="flex flex-1 flex-col gap-8 overflow-y-auto px-10 py-8">
       <header className="flex flex-col gap-1">
         <h1 className="text-title">Parts · v0.2</h1>
         <p className="text-muted-foreground text-ui">metric chart card atoms and the fields atoms, every state.</p>
       </header>
+
+      <section className="flex flex-col gap-3">
+        <div className="flex items-baseline gap-3">
+          <h2 className="text-heading">Metric chart card</h2>
+          <span className="text-muted-foreground text-ui">
+            Kinds, then states: filling in, zoomed, deploy, sampled, nothing in window, not enough structure, loading.
+          </span>
+        </div>
+        <div className="rounded-xl bg-sunken p-8">
+          <MetricParts />
+        </div>
+      </section>
+
+      <Section title="Computed from · window" note="Where the numbers come from, and the window picker.">
+        <ComputedFrom className="w-full" aside={<RangePicker value={range} onChange={setRange} />}>
+          from status_code and duration_ms on 13,860 request lines in the last {range} · sampled lines weighted by
+          sample_rate · 4xx shown, not counted as errors
+        </ComputedFrom>
+      </Section>
+
+      <Section title="Trend bars" note="24 steps; err marks a bad step; an empty step is a stub.">
+        <TrendBars
+          label="requests, last 1h"
+          values={[12, 14, 11, 13, 12, 15, 12, 13, 11, 14, 12, 13, 15, 12, 13, 11, 14, 12, 13, 14, 12, 13, 15, 13]}
+        />
+        <TrendBars
+          label="job runs, last 1h"
+          values={[8, 9, 8, 0, 0, 7, 9, 8, 14, 18, 9, 8, 7, 8, 9, 8, 0, 8, 9, 7, 8, 9, 8, 9]}
+          err={new Set([8, 9])}
+        />
+      </Section>
 
       <Section title="Metric value" note="26px mono, never wraps; the context line gives way first.">
         <MetricValue value="2,310" context="rpm · +4% vs prev 1h" />

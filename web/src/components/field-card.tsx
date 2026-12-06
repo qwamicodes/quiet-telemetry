@@ -16,8 +16,8 @@ import {
   WrapTextIcon,
   XIcon,
 } from 'lucide-react'
-import { lazy, type ReactNode, Suspense, useMemo, useState } from 'react'
-import { SkeletonBox } from 'skullet/react'
+import { lazy, type ReactNode, useMemo, useState } from 'react'
+import { SkeletonSuspense } from 'skullet/react'
 import { DiagramIcon } from '@/components/diagram/diagram-icon'
 import { LevelBadge } from '@/components/level-badge'
 import { StatusDot } from '@/components/status-dot'
@@ -799,16 +799,9 @@ export function FieldCard({
         </TabsContent>
         <TabsContent value="diagram" className="flex min-h-0 flex-col">
           {fields && active === 'diagram' && (
-            <Suspense
-              fallback={
-                // The diagram's code is still loading, so there is nothing to measure:
-                // two node-sized boxes where its first two nodes will sit.
-                <div className="flex flex-1 flex-col gap-3 p-6" data-testid="diagram-loading">
-                  <SkeletonBox width={384} height={160} radius={16} />
-                  <SkeletonBox width={288} height={96} radius={16} style={{ marginLeft: 420 }} />
-                </div>
-              }
-            >
+            // The diagram's code may still be loading: skullet measures two sample nodes the first
+            // time, then remembers the real diagram's shape for later visits.
+            <SkeletonSuspense id="field-card-diagram" label="Loading diagram" skeleton={<DiagramSample />}>
               <DiagramView
                 line={diagramLine}
                 parsed={parsed}
@@ -816,7 +809,7 @@ export function FieldCard({
                 onFullChange={(f) => setDiagram(f ? 'full' : 'wide')}
                 onExit={() => setDiagram('off')}
               />
-            </Suspense>
+            </SkeletonSuspense>
           )}
         </TabsContent>
       </Tabs>
@@ -881,5 +874,46 @@ export function FieldCard({
         </footer>
       )}
     </section>
+  )
+}
+
+/** What the diagram's skeleton is measured from before it has ever been shown: two nodes. */
+function DiagramSample() {
+  const node = (title: string, rows: [string, string][], width: number, left = 0) => (
+    <section className="rounded-xl border border-line bg-card font-mono text-xs" style={{ width, marginLeft: left }}>
+      <header className="flex h-7 items-center justify-between rounded-t-[11px] bg-hover px-2.5">
+        <span>{title}</span>
+        <span>{rows.length} keys</span>
+      </header>
+      {rows.map(([k, v]) => (
+        <div key={k} className="flex h-6 items-center gap-2 px-2.5">
+          <span>{k}</span>
+          <span>{v}</span>
+        </div>
+      ))}
+    </section>
+  )
+  return (
+    <div className="flex flex-1 flex-col gap-3 p-6" data-testid="diagram-loading">
+      {node(
+        'line',
+        [
+          ['request_id', 'req_8f2a91c4'],
+          ['status_code', '200'],
+          ['duration_ms', '41'],
+          ['msg', 'request'],
+        ],
+        384,
+      )}
+      {node(
+        'request',
+        [
+          ['method', 'GET'],
+          ['route', '/api/v1/orders'],
+        ],
+        288,
+        420,
+      )}
+    </div>
   )
 }
