@@ -40,6 +40,8 @@ fn export_into(dir: &Path) {
     // Roots; their dependencies (LogLine, CorrId, Level, SourceInfo, …) follow.
     Frame::export_all(&cfg).unwrap();
     StreamStats::export_all(&cfg).unwrap();
+    crate::metrics::SourceMetrics::export_all(&cfg).unwrap();
+    crate::metrics::SourceRoutes::export_all(&cfg).unwrap();
     SourceFields::export_all(&cfg).unwrap();
     IdCoverageReport::export_all(&cfg).unwrap();
     crate::lint::LintReport::export_all(&cfg).unwrap();

@@ -67,7 +67,20 @@ pub async fn run(args: ServerArgs) -> anyhow::Result<()> {
         }
     };
     let hub = Hub::new();
-    let pipeline = Pipeline::with_settings(store.clone(), hub.clone(), settings.clone());
+    // Per-minute totals live in quiet.db with the settings (even with --store memory).
+    let metrics_path = args.data_dir.join("quiet.db");
+    let metrics = Arc::new(
+        tokio::task::spawn_blocking(move || {
+            crate::metrics::Metrics::open(&metrics_path, chrono::Utc::now().timestamp_millis())
+        })
+        .await??,
+    );
+    let pipeline = Pipeline::with_metrics(
+        store.clone(),
+        hub.clone(),
+        settings.clone(),
+        metrics.clone(),
+    );
     pipeline.restore().await?;
     crate::format::warm(&pipeline).await;
 
@@ -180,6 +193,13 @@ pub async fn run(args: ServerArgs) -> anyhow::Result<()> {
             shutdown.clone(),
         ));
     }
+    // Flush the per-minute totals and count what was stored before them.
+    tasks.spawn(crate::metrics::run(
+        metrics,
+        store.clone(),
+        settings.clone(),
+        shutdown.clone(),
+    ));
     tasks.spawn(retention::run(
         store.clone(),
         hub,

@@ -2,6 +2,7 @@
 //! normalize → store → broadcast.
 
 use crate::hub::{Hub, Line, SourceKind};
+use crate::metrics::Metrics;
 use crate::normalize::normalize;
 use crate::settings::Settings;
 use crate::store::Store;
@@ -41,6 +42,8 @@ pub struct Pipeline {
     /// Next line id. Held across store + broadcast so ids reach subscribers in
     /// order; the stream dedupes its backlog against live lines by id.
     next_id: Mutex<u64>,
+    /// Per-minute totals (metrics from logs), counted from every stored batch.
+    metrics: Arc<Metrics>,
 }
 
 impl Pipeline {
@@ -50,10 +53,21 @@ impl Pipeline {
         Self::with_settings(store, hub, Arc::new(Settings::memory()))
     }
 
+    #[cfg(test)]
     pub fn with_settings(
         store: Arc<dyn Store>,
         hub: Arc<Hub>,
         settings: Arc<Settings>,
+    ) -> Arc<Self> {
+        let now = chrono::Utc::now().timestamp_millis();
+        Self::with_metrics(store, hub, settings, Arc::new(Metrics::memory(now)))
+    }
+
+    pub fn with_metrics(
+        store: Arc<dyn Store>,
+        hub: Arc<Hub>,
+        settings: Arc<Settings>,
+        metrics: Arc<Metrics>,
     ) -> Arc<Self> {
         Arc::new(Pipeline {
             store,
@@ -61,7 +75,12 @@ impl Pipeline {
             settings,
             system: Arc::new(SystemState::default()),
             next_id: Mutex::new(1),
+            metrics,
         })
+    }
+
+    pub fn metrics(&self) -> &Arc<Metrics> {
+        &self.metrics
     }
 
     pub fn settings(&self) -> &Arc<Settings> {
@@ -195,6 +214,8 @@ impl Pipeline {
             self.system.store_error(&e);
             return Err(e);
         }
+        // Counted once stored, so a line is in the totals only if it is kept.
+        self.metrics.record(&lines);
         for line in &lines {
             self.hub.broadcast(line, kind);
         }
