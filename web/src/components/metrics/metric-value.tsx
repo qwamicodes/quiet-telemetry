@@ -14,8 +14,8 @@ export function MetricValue({
   value: ReactNode
   /** One line under 36 characters at 372px: "rpm · +4% vs prev 1h". */
   context?: ReactNode
-  /** `err` for a server-error rate, `faint` for "—" when there is nothing to count. */
-  tone?: 'ink' | 'err' | 'faint'
+  /** `err` for a failure rate, `warn` for retries, `faint` for "—" when there is nothing to count. */
+  tone?: 'ink' | 'err' | 'warn' | 'faint'
   className?: string
 }) {
   return (
@@ -25,6 +25,7 @@ export function MetricValue({
           'shrink-0 whitespace-pre font-mono text-metric',
           tone === 'ink' && 'text-ink',
           tone === 'err' && 'text-err',
+          tone === 'warn' && 'text-warn-ink',
           tone === 'faint' && 'text-faint',
         )}
       >

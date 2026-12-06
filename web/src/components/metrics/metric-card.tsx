@@ -27,7 +27,7 @@ export function MetricCard({
   /** Legend, state pill (zoom, sampled) or a faint word ("last 1h"). */
   aside?: ReactNode
   value?: ReactNode
-  tone?: 'ink' | 'err' | 'faint'
+  tone?: 'ink' | 'err' | 'warn' | 'faint'
   context?: ReactNode
   /** The 64px chart: `MetricChart`, `EmptyChart` or a `Hatch`. */
   chart?: ReactNode
@@ -51,13 +51,13 @@ export function MetricCard({
       <header className="flex items-center justify-between gap-3">
         <h3 className="text-muted-foreground text-small">{title}</h3>
         {shown.aside && (
-          <Skeleton loading={loading}>
+          <Skeleton id={`metrics-card-aside:${title}`} loading={loading}>
             {/* flex, so the aside is the same 14px tall loaded and loading */}
             <div className="flex">{shown.aside}</div>
           </Skeleton>
         )}
       </header>
-      <Skeleton loading={loading} label={`Loading ${title}`}>
+      <Skeleton id={`metrics-card:${title}`} loading={loading} label={`Loading ${title}`}>
         <div className="flex flex-col gap-2.5">
           <MetricValue
             value={shown.value ?? '—'}

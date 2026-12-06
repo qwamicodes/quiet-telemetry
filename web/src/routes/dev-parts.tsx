@@ -9,6 +9,7 @@ import { type Range, RangePicker } from '@/components/metrics/range-picker'
 import { TrendBars } from '@/components/metrics/trend-bars'
 import { Badge } from '@/components/ui/badge'
 import { MetricParts } from '@/routes/dev-parts-metrics'
+import { OrganismParts } from '@/routes/dev-parts-organisms'
 
 /**
  * Dev only (`/dev/parts`, never in a production build): the v0.2 design-system
@@ -22,6 +23,18 @@ export function DevPartsPage() {
         <h1 className="text-title">Parts · v0.2</h1>
         <p className="text-muted-foreground text-ui">metric chart card atoms and the fields atoms, every state.</p>
       </header>
+
+      <section className="flex flex-col gap-3">
+        <div className="flex items-baseline gap-3">
+          <h2 className="text-heading">Jobs, tables and error groups</h2>
+          <span className="text-muted-foreground text-ui">
+            Figures, stacked bars with a spike, the shared table, the error group panel. Click a group.
+          </span>
+        </div>
+        <div className="rounded-xl bg-sunken p-6">
+          <OrganismParts />
+        </div>
+      </section>
 
       <section className="flex flex-col gap-3">
         <div className="flex items-baseline gap-3">

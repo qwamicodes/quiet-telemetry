@@ -101,6 +101,7 @@
   --color-chart-faint: var(--soft-chart-faint);
   --color-chart-hatch: var(--soft-chart-hatch);
   --color-chart-zoom: var(--soft-chart-zoom);
+  --color-chart-band: var(--soft-chart-band);
 
   /* Radius grows with the size of the thing; nested corners shrink by the padding. */
   --radius-xs: 6px; /* kbd chip */
@@ -199,6 +200,7 @@
   --soft-chart-faint: rgb(201 138 18 / 55%); /* 4xx and p99: drawn, never counted */
   --soft-chart-hatch: #e3e3e6;
   --soft-chart-zoom: rgb(79 85 224 / 14%);
+  --soft-chart-band: rgb(217 48 54 / 6%); /* a spike's minutes, over the bars */
 
   /* skeletons (skullet): bars a step under the white sheet, the pulse fades them toward it */
   --skullet-base: var(--soft-sunken);
@@ -243,6 +245,7 @@
   --soft-chart-faint: rgb(232 176 74 / 55%);
   --soft-chart-hatch: #2a2b30;
   --soft-chart-zoom: rgb(128 135 255 / 14%);
+  --soft-chart-band: rgb(242 109 109 / 8%);
 
   --skullet-base: var(--soft-sunken);
   --skullet-highlight: var(--soft-track);
