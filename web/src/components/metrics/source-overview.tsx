@@ -234,7 +234,7 @@ function hint({
   if (zoom)
     return 'Open stream keeps the zoomed window · drag again to zoom further · the routes table follows the window'
   if (m?.backfill) {
-    return `backfill reads the lines still stored on this server (the last ${m.backfill.hours_total}h); history kept in object storage is not rolled up yet`
+    return 'backfill reads the lines stored on this server, then retained history in object storage, back 7 days · the stream and search are not affected'
   }
   if (nothing) {
     return `a quiet ${range === '1h' ? 'hour' : 'window'} is not an error: charts read 0, not a gap, when the source sent nothing · a stopped container shows its own banner on Sources`

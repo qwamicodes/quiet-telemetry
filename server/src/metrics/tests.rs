@@ -254,12 +254,142 @@ async fn backfill_counts_stored_lines_once_newest_hour_first() {
     let b = m.backfill_status(24 * HOUR_MS, live).unwrap();
     assert_eq!((b.hours_done, b.hours_total, b.lines), (1, 24, 60));
     while backfill_hour(&m, &store, 24 * HOUR_MS).await.unwrap() {}
+    // No retained history: the archive phase ends at once.
+    assert!(!backfill_archive_hour(&m, None, live).await.unwrap());
     assert!(m.backfill_status(24 * HOUR_MS, live).is_none());
     let r = m.source_metrics("api", w, 24 * HOUR_MS).unwrap();
     assert_eq!(r.summary.request_lines, 120 + 1);
     assert_eq!(r.counted_from, None);
-    assert!(m.progress().done);
+    assert!(m.progress().complete());
     assert!(!backfill_hour(&m, &store, 24 * HOUR_MS).await.unwrap());
+}
+
+/// Archived hours as plain lines, for the archive phase.
+struct FakeArchive(Vec<Line>);
+
+#[async_trait::async_trait]
+impl Archive for FakeArchive {
+    async fn hours(&self, oldest: i64, before: i64, _now: i64) -> anyhow::Result<Vec<i64>> {
+        let mut h: Vec<i64> = self
+            .0
+            .iter()
+            .map(|l| l.ts.div_euclid(HOUR_MS) * HOUR_MS)
+            .filter(|h| *h < before && *h >= oldest.div_euclid(HOUR_MS) * HOUR_MS)
+            .collect();
+        h.sort_unstable_by(|a, b| b.cmp(a));
+        h.dedup();
+        Ok(h)
+    }
+    async fn page(&self, hour: i64, q: &SearchQuery) -> anyhow::Result<crate::search::SearchPage> {
+        let lines = self
+            .0
+            .iter()
+            .filter(|l| l.ts >= hour && l.ts < hour + HOUR_MS)
+            .filter(|l| q.since.is_none_or(|s| l.ts >= s) && q.until.is_none_or(|u| l.ts <= u))
+            .cloned()
+            .collect();
+        Ok(crate::search::SearchPage {
+            lines,
+            ..Default::default()
+        })
+    }
+}
+
+#[tokio::test]
+async fn backfill_reads_retained_history_past_the_local_store() {
+    let live = T0 + 30 * HOUR_MS;
+    let retention = 24 * HOUR_MS;
+    let local_floor = live - retention; // T0 + 6h
+                                        // Local store: the last 24h before metrics went live (one line per hour).
+    let store = MemoryStore::new(10_000);
+    let local: Vec<Line> = (0..24)
+        .map(|i| {
+            line(
+                "api",
+                &req(local_floor + i * HOUR_MS, "/a", 200, 5),
+                local_floor + i * HOUR_MS,
+            )
+        })
+        .collect();
+    store.append(SourceKind::Http, &local).await.unwrap();
+    // Archived: two lines an hour for the 6 hours before it, one more inside
+    // the first local hour (already counted locally), and one received after
+    // metrics went live (already counted live).
+    let mut archived: Vec<Line> = (0..6)
+        .flat_map(|i| {
+            let ts = T0 + i * HOUR_MS;
+            [
+                line("api", &req(ts, "/old", 500, 9), ts),
+                line("api", &req(ts + 1_000, "/old", 200, 9), ts),
+            ]
+        })
+        .collect();
+    archived.push(line(
+        "api",
+        &req(local_floor + 5_000, "/dup", 200, 9),
+        local_floor,
+    ));
+    archived.push(line("api", &req(T0 + 1_000, "/late", 200, 9), live + 1));
+    let archive = FakeArchive(archived);
+
+    let m = Metrics::memory(live);
+    while backfill_hour(&m, &store, retention).await.unwrap() {}
+    assert!(m.progress().done && !m.progress().archive_done);
+    let w = Window::between(T0, live);
+    assert_eq!(
+        m.source_metrics("api", w, retention).unwrap().counted_from,
+        Some(local_floor)
+    );
+
+    // The first archived hour also tells the banner how far back it goes.
+    assert!(backfill_archive_hour(&m, Some(&archive), live)
+        .await
+        .unwrap());
+    let b = m.backfill_status(retention, live).unwrap();
+    assert_eq!(b.hours_total, 30);
+    assert_eq!(b.hours_done, 25);
+    while backfill_archive_hour(&m, Some(&archive), live)
+        .await
+        .unwrap()
+    {}
+
+    let r = m.source_metrics("api", w, retention).unwrap();
+    assert!(m.progress().complete());
+    assert_eq!(r.counted_from, None);
+    // 24 local + 12 archived; the /dup and /late lines were already counted.
+    assert_eq!(r.summary.request_lines, 36);
+    assert_eq!(r.summary.err5, Some(6.0 / 36.0));
+    let routes = m.source_routes("api", w).unwrap().routes;
+    assert!(routes
+        .iter()
+        .all(|x| x.route != "/dup" && x.route != "/late"));
+}
+
+#[tokio::test]
+async fn archive_phase_stops_at_seven_days() {
+    let live = T0 + 10 * 24 * HOUR_MS;
+    let ts = |days: i64| live - days * 24 * HOUR_MS - 2 * HOUR_MS;
+    // One line 6 days back (counted), one 9 days back (past the deepest window).
+    let archive = FakeArchive(vec![
+        line("api", &req(ts(6), "/a", 200, 5), ts(6)),
+        line("api", &req(ts(9), "/a", 200, 5), ts(9)),
+    ]);
+    let m = Metrics::memory(live);
+    let store = MemoryStore::new(10);
+    while backfill_hour(&m, &store, 24 * HOUR_MS).await.unwrap() {}
+    while backfill_archive_hour(&m, Some(&archive), live)
+        .await
+        .unwrap()
+    {}
+    assert!(m.progress().complete());
+    let all = Window::between(live - 10 * 24 * HOUR_MS, live);
+    assert_eq!(
+        m.source_metrics("api", all, 24 * HOUR_MS)
+            .unwrap()
+            .summary
+            .request_lines,
+        1
+    );
 }
 
 #[test]

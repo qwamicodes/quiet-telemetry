@@ -1092,6 +1092,46 @@ mod history_search {
     }
 
     #[tokio::test]
+    async fn the_metrics_backfill_reads_archived_hours() {
+        use crate::metrics::Archive;
+        let (dir, _s, _b, h, _) = setup().await;
+        let cache = Arc::new(Cache::open(&dir.join("metrics-cache"), u64::MAX).unwrap());
+        let archive = crate::metrics_archive::HistoryArchive::new(h, cache);
+        let now = 482_960 * H;
+        // Newest first, only hours before the asked boundary.
+        let hours = archive.hours(482_950 * H, 482_956 * H, now).await.unwrap();
+        let want: Vec<i64> = (482_950..482_956).rev().map(|x| x * H).collect();
+        assert_eq!(hours, want);
+        assert_eq!(
+            archive.hours(482_950 * H, 482_953 * H, now).await.unwrap(),
+            vec![482_952 * H, 482_951 * H, 482_950 * H]
+        );
+        // One archived hour's lines (api + worker), read from the segment.
+        let page = archive
+            .page(
+                482_953 * H,
+                &SearchQuery {
+                    since: Some(482_953 * H),
+                    until: Some(482_954 * H - 1),
+                    limit: 100,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(page.lines.len(), 2);
+        assert!(page
+            .lines
+            .iter()
+            .all(|l| l.ts >= 482_953 * H && l.ts < 482_954 * H));
+        // An hour that was never archived says so.
+        assert!(archive
+            .page(482_970 * H, &SearchQuery::default())
+            .await
+            .is_err());
+    }
+
+    #[tokio::test]
     async fn a_segment_answers_like_the_local_window_did() {
         let (dir, _s, _b, h, expected) = setup().await;
         let hs = searcher(&dir, u64::MAX);

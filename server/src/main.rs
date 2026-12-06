@@ -18,6 +18,7 @@ mod idpolicy;
 mod lint;
 mod metrics;
 mod metrics_api;
+mod metrics_archive;
 mod mute;
 mod mute_api;
 mod normalize;
