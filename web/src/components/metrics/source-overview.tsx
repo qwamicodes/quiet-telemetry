@@ -10,7 +10,7 @@ import { type ChartSeries, EmptyChart, MetricChart } from '@/components/metrics/
 import { type Range, RangePicker } from '@/components/metrics/range-picker'
 import { TrendBars } from '@/components/metrics/trend-bars'
 import { Button } from '@/components/ui/button'
-import type { BackfillStatus, RouteMetrics, SourceInfo, SourceMetrics } from '@/gen'
+import type { BackfillStatus, DeployImpact, RouteImpact, RouteMetrics, SourceInfo, SourceMetrics } from '@/gen'
 import { fmtAgo, fmtClock, fmtCount, fmtPct } from '@/lib/format'
 import {
   fmtChange,
@@ -18,6 +18,7 @@ import {
   fmtRate,
   fmtRpm,
   type MetricsWindow,
+  useDeployImpact,
   useSourceMetrics,
   useSourceRoutes,
 } from '@/lib/metrics-api'
@@ -61,6 +62,7 @@ export function SourceOverview({
   const metrics = useSourceMetrics(name, w)
   const routes = useSourceRoutes(name, w)
   const m = metrics.data
+  const impact = useDeployImpact(name, w).data ?? null
   const loading = !m
   const setWindow = (next: { window?: Range; from?: number; to?: number }) =>
     navigate({ search: (s) => ({ ...s, window: next.window, from: next.from, to: next.to }), replace: true })
@@ -132,6 +134,7 @@ export function SourceOverview({
         zoomLabel={zoomLabel}
         unweighted={unweighted}
         noStructure={noStructure}
+        impact={impact}
         onZoom={(a, b) => {
           if (!m) return
           const span = m.to - m.from
@@ -139,8 +142,12 @@ export function SourceOverview({
         }}
       />
 
+      {impact && !noStructure && <ImpactBanner name={name} impact={impact} />}
+
       {noStructure ? (
         <Needs name={name} />
+      ) : impact && !nothing ? (
+        <ImpactTable name={name} impact={impact} />
       ) : nothing ? (
         <NothingCard name={name} info={info} range={range} onWiden={(r) => setWindow({ window: r })} />
       ) : (
@@ -155,7 +162,11 @@ export function SourceOverview({
         />
       )}
 
-      <Hint>{hint({ m, zoom: !!zoom, unweighted, nothing, noStructure, range })}</Hint>
+      <Hint>
+        {impact && !noStructure
+          ? 'click a route to open its lines around the deploy · before and after compare the 20 minutes either side of the marker'
+          : hint({ m, zoom: !!zoom, unweighted, nothing, noStructure, range })}
+      </Hint>
     </div>
   )
 }
@@ -264,6 +275,7 @@ function Cards({
   zoomLabel,
   unweighted,
   noStructure,
+  impact,
   onZoom,
 }: {
   m?: SourceMetrics
@@ -272,6 +284,8 @@ function Cards({
   zoomLabel: string | null
   unweighted: boolean
   noStructure: boolean
+  /** A deploy that changed 5xx or p95 (01.2): its marker and the before values. */
+  impact: DeployImpact | null
   onZoom: (from: number, to: number) => void
 }) {
   if (noStructure) {
@@ -309,6 +323,14 @@ function Cards({
     : undefined
   const nothing = !!s && s.lines === 0
   const weighted = !unweighted
+  // 01.2: only the deploy that changed something is marked, with its version.
+  const marker =
+    impact && m && impact.deploy.at >= m.from && impact.deploy.at < m.to
+      ? [{ at: (impact.deploy.at - m.from) / span, label: shortVersion(impact.deploy.version) }]
+      : []
+  const at = impact ? fmtClock(impact.first_line_at ?? impact.deploy.at) : ''
+  const slowerAfter =
+    !!impact && impact.p95_before != null && impact.p95_after != null && impact.p95_after > impact.p95_before * 1.2
   const peak = (k: 'err5' | 'p99') =>
     steps.reduce<{ v: number; t: number } | null>((best, st) => {
       const v = st[k]
@@ -346,6 +368,7 @@ function Cards({
             label={`Requests per minute, ${zoomLabel ?? `last ${range}`}`}
             onZoom={onZoom}
             fillingUntil={filling}
+            deploys={marker}
             series={[
               // 01.6 keeps the normal card; the page banner says the counts are written lines.
               { values: shown((st) => st.rpm), tone: 'brand', area: true },
@@ -376,9 +399,11 @@ function Cards({
             ? 'no requests to rate'
             : unweighted
               ? '5xx · of written lines'
-              : zoomLabel && p5
-                ? `5xx · peak ${fmtRate(p5.v)} at ${fmtClock(p5.t)}`
-                : `5xx · 4xx ${fmtRate(s.err4 ?? 0)} drawn, not counted`
+              : impact?.errors && impact.err5_before != null
+                ? `5xx · was ${fmtRate(impact.err5_before)} before ${at}`
+                : zoomLabel && p5
+                  ? `5xx · peak ${fmtRate(p5.v)} at ${fmtClock(p5.t)}`
+                  : `5xx · 4xx ${fmtRate(s.err4 ?? 0)} drawn, not counted`
           : undefined
       }
       chart={
@@ -389,6 +414,7 @@ function Cards({
             label={`Server error rate, ${zoomLabel ?? `last ${range}`}`}
             onZoom={onZoom}
             fillingUntil={filling}
+            deploys={marker}
             series={[
               { values: shown((st) => st.err4), tone: 'warn', faint: true },
               { values: shown((st) => st.err5), tone: 'err', area: true },
@@ -413,17 +439,20 @@ function Cards({
         </Legend>
       }
       value={s?.p95 != null ? fmtMs(s.p95) : undefined}
+      tone={slowerAfter ? 'warn' : 'ink'}
       context={
         s
           ? s.p95 == null
             ? s.request_lines > 0
               ? `${fmtCount(s.timed)} of ${fmtCount(s.request_lines)} lines carry duration_ms`
               : 'no durations in the window'
-            : zoomLabel && p99
-              ? `p95 · p99 ${fmtMs(p99.v)} at ${fmtClock(p99.t)}`
-              : ['p95', s.p50 != null && `p50 ${fmtMs(s.p50)}`, s.p99 != null && `p99 ${fmtMs(s.p99)}`]
-                  .filter(Boolean)
-                  .join(' · ')
+            : slowerAfter && impact?.p95_before != null
+              ? `p95 · was ${fmtMs(impact.p95_before)} before ${at}`
+              : zoomLabel && p99
+                ? `p95 · p99 ${fmtMs(p99.v)} at ${fmtClock(p99.t)}`
+                : ['p95', s.p50 != null && `p50 ${fmtMs(s.p50)}`, s.p99 != null && `p99 ${fmtMs(s.p99)}`]
+                    .filter(Boolean)
+                    .join(' · ')
           : undefined
       }
       chart={
@@ -439,6 +468,7 @@ function Cards({
             onZoom={onZoom}
             scale="sqrt"
             fillingUntil={filling}
+            deploys={marker}
             series={
               [
                 { values: shown((st) => st.p50), tone: 'faint' },
@@ -614,6 +644,157 @@ function RoutesTable({
 }
 
 const ROUTES_SHOWN = 10
+
+// ---- deploy impact (01.2) ----------------------------------------------------------
+
+/** A commit sha shows as its first 7 characters; a version as written. */
+function shortVersion(v: string): string {
+  return /^[0-9a-f]{12,}$/i.test(v) ? v.slice(0, 7) : v
+}
+
+/** Its lines around the deploy, read from the deploy on (Search, lines view). */
+function deploySearch(name: string, impact: DeployImpact, q?: string) {
+  const at = impact.first_line_at ?? impact.deploy.at
+  return {
+    source: name,
+    q,
+    from: impact.deploy.at - 20 * 60_000,
+    to: impact.deploy.at + 20 * 60_000,
+    at,
+    order: 'oldest' as const,
+    view: 'lines' as const,
+  }
+}
+
+function ImpactBanner({ name, impact }: { name: string; impact: DeployImpact }) {
+  const d = impact.deploy
+  const at = impact.first_line_at ?? d.at
+  const versions = `${shortVersion(d.previous)} → ${shortVersion(d.version)}`
+  const after =
+    impact.errors && impact.first_error_at != null ? Math.max(0, Math.round((impact.first_error_at - at) / 1000)) : null
+  const title = impact.errors
+    ? after != null
+      ? `Errors started ${after < 60 ? `${after} s` : `${Math.round(after / 60)} min`} after the ${fmtClock(at)} deploy (${versions})`
+      : `Errors went up after the ${fmtClock(at)} deploy (${versions})`
+    : `Slower after the ${fmtClock(at)} deploy (${versions})`
+  const parts = [
+    impact.err5_before != null && impact.err5_after != null
+      ? `5xx went from ${fmtRate(impact.err5_before)} to ${fmtRate(impact.err5_after)}`
+      : null,
+    impact.p95_before != null && impact.p95_after != null
+      ? `p95 from ${fmtMs(impact.p95_before).replace(/(\d)(ms|s)$/, '$1 $2')} to ${fmtMs(impact.p95_after).replace(/(\d)(ms|s)$/, '$1 $2')}`
+      : null,
+  ].filter(Boolean)
+  return (
+    <section
+      role="status"
+      aria-label="After a deploy"
+      className="flex items-center gap-3.5 rounded-card bg-warn-bg py-3.5 pr-4 pl-4.5"
+    >
+      <TriangleAlertIcon aria-hidden className="size-4.5 shrink-0 text-warn-ink" />
+      <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <h3 className="font-semibold text-body text-ink">{title}</h3>
+        <p className="text-ink-2 text-ui leading-[18px]">{parts.join(' and ')}.</p>
+      </div>
+      <Button
+        className="h-7 shrink-0 rounded-full px-3 text-small"
+        nativeButton={false}
+        render={<Link to="/search" search={deploySearch(name, impact)} />}
+      >
+        Open stream at {fmtClock(at)}
+      </Button>
+    </section>
+  )
+}
+
+const CHANGE: Record<RouteImpact['change'], { label: string; tone: string }> = {
+  new_errors: { label: 'new errors', tone: 'bg-err-bg text-err-ink' },
+  more_errors: { label: 'more errors', tone: 'bg-err-bg text-err-ink' },
+  slower: { label: 'slower', tone: 'bg-warn-bg text-warn-ink' },
+  no_change: { label: 'no change', tone: 'bg-track text-muted-foreground' },
+}
+
+function ImpactTable({ name, impact }: { name: string; impact: DeployImpact }) {
+  const navigate = useNavigate()
+  const rate = (v: number | null) => (v == null ? '—' : fmtRate(v))
+  const ms = (v: number | null) => (v == null ? '—' : fmtMs(v))
+  const columns: Column<RouteImpact>[] = [
+    {
+      id: 'route',
+      header: 'Route',
+      cell: (r) =>
+        r.no_route ? (
+          <span className="text-muted-foreground">{r.route}</span>
+        ) : (
+          <CellRoute method={r.method} path={r.route} />
+        ),
+    },
+    {
+      id: 'e5b',
+      header: '5xx before',
+      width: 80,
+      align: 'right',
+      cell: (r) => <span className={CELL_TONE.muted}>{rate(r.err5_before)}</span>,
+    },
+    {
+      id: 'e5a',
+      header: '5xx after',
+      width: 80,
+      align: 'right',
+      cell: (r) => (
+        <span className={r.change === 'new_errors' || r.change === 'more_errors' ? CELL_TONE.err : CELL_TONE.muted}>
+          {rate(r.err5_after)}
+        </span>
+      ),
+    },
+    {
+      id: 'pb',
+      header: 'p95 before',
+      width: 80,
+      align: 'right',
+      cell: (r) => <span className={CELL_TONE.soft}>{ms(r.p95_before)}</span>,
+    },
+    {
+      id: 'pa',
+      header: 'p95 after',
+      width: 80,
+      align: 'right',
+      cell: (r) => <span className={r.change === 'slower' ? CELL_TONE.warn : undefined}>{ms(r.p95_after)}</span>,
+    },
+    {
+      id: 'change',
+      header: 'Change',
+      width: 104,
+      cell: (r) => (
+        <span
+          className={cn(
+            'ml-3 inline-flex h-5 items-center rounded-full px-2 font-medium font-mono text-micro',
+            CHANGE[r.change].tone,
+          )}
+        >
+          {CHANGE[r.change].label}
+        </span>
+      ),
+    },
+  ]
+  return (
+    <DataTable
+      title="Routes"
+      meta="20 min before vs after the deploy · sorted by change"
+      columns={columns}
+      rows={impact.routes}
+      rowKey={(r) => `${r.method} ${r.route}`}
+      rowLabel={(r) => `${r.method} ${r.route}`.trim()}
+      onRowClick={(r) =>
+        navigate({
+          to: '/search',
+          search: deploySearch(name, impact, r.no_route ? undefined : `request.route:"${r.route}"`),
+        })
+      }
+      empty="No route had enough requests either side of the deploy to compare."
+    />
+  )
+}
 
 // ---- states ------------------------------------------------------------------------
 

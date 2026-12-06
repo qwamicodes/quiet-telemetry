@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   Bucket,
+  DeployImpact,
   Health,
   SettingsResponse,
   SourceActivity,
@@ -233,10 +234,12 @@ const routesFixture: SourceRoutes = {
   ],
 }
 let metricsFor: (source: string) => SourceMetrics = () => metricsFixture()
+let impactFor: (source: string) => DeployImpact | null = () => null
 
 beforeEach(() => {
   calls = []
   metricsFor = () => metricsFixture()
+  impactFor = () => null
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -251,6 +254,7 @@ beforeEach(() => {
       if (url.startsWith('/api/stream/stats')) return json(stats(u.searchParams.get('source') ?? ''))
       if (url.includes('/fields')) return json(fields(decodeURIComponent(u.pathname.split('/')[3])))
       if (u.pathname.endsWith('/metrics')) return json(metricsFor(decodeURIComponent(u.pathname.split('/')[3])))
+      if (u.pathname.endsWith('/deploy-impact')) return json(impactFor(decodeURIComponent(u.pathname.split('/')[3])))
       if (u.pathname.endsWith('/routes') && u.pathname.startsWith('/api/sources/')) return json(routesFixture)
       if (url.endsWith('/activity')) return json(activity)
       if (url.startsWith('/api/search')) {
@@ -547,6 +551,60 @@ describe('source detail (06.2 / 06.4 / 06.5)', () => {
     expect(banner).toHaveTextContent(/Lines since \d\d:\d\d carry sample_rate/)
     expect(banner).toHaveTextContent('Earlier lines in this window were sampled without it')
     expect(within(banner).queryByRole('link', { name: 'Open Logging setup' })).toBeNull()
+  })
+
+  it('a deploy followed by errors: the banner, before/after routes and a way to its lines (01.2)', async () => {
+    const user = userEvent.setup()
+    const at = Math.floor((NOW - 25 * MIN) / MIN) * MIN
+    impactFor = () => ({
+      deploy: { at, version: '3f9a2c1d9e0b', previous: '8b1e07d44a21', field: 'commit_sha' },
+      err5_before: 0.003,
+      err5_after: 0.019,
+      p95_before: 212,
+      p95_after: 356,
+      errors: true,
+      first_line_at: at + 11_000,
+      first_error_at: at + 51_000,
+      routes: [
+        {
+          method: 'GET',
+          route: '/api/v1/reports/:id',
+          no_route: false,
+          err5_before: 0,
+          err5_after: 0.61,
+          p95_before: 1100,
+          p95_after: 3400,
+          change: 'new_errors',
+        },
+        {
+          method: 'GET',
+          route: '/api/v1/orders',
+          no_route: false,
+          err5_before: 0,
+          err5_after: 0,
+          p95_before: 58,
+          p95_after: 61,
+          change: 'no_change',
+        },
+      ],
+    })
+    const router = renderAt('/sources/legivent-api')
+    const banner = await screen.findByRole('status', { name: 'After a deploy' }, { timeout: 5000 })
+    expect(banner).toHaveTextContent(/Errors started 40 s after the \d\d:\d\d deploy \(8b1e07d → 3f9a2c1\)/)
+    expect(banner).toHaveTextContent('5xx went from 0.30% to 1.9% and p95 from 212 ms to 356 ms.')
+    expect(screen.getByRole('region', { name: 'Server errors' })).toHaveTextContent(/5xx · was 0.30% before \d\d:\d\d/)
+    expect(screen.getByRole('region', { name: 'Latency' })).toHaveTextContent(/p95 · was 212ms before/)
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('new errors')).toBeInTheDocument()
+    expect(within(table).getByText('no change')).toBeInTheDocument()
+    await user.click(within(banner).getByText(/Open stream at/))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/search'))
+    expect(router.state.location.search).toMatchObject({
+      source: 'legivent-api',
+      at: at + 11_000,
+      order: 'oldest',
+      view: 'lines',
+    })
   })
 
   it('nothing in the window: zero, dashes, and a wider window to try (01.7)', async () => {

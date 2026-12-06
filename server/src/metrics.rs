@@ -14,9 +14,10 @@
 //!   guesses a route from a raw path.
 //! - **Latency.** A log-bucket sketch (±2%), so p50 / p95 / p99 merge across
 //!   any window.
-//! - **Deploys.** The first time a source shows a `version` (or
-//!   `commit_sha`, …) it is kept with when it was first seen; every version
-//!   after the first is a deploy marker.
+//! - **Deploys.** Lines per `version` (or `commit_sha`, …) per minute,
+//!   apart per `env`. A deploy is the minute a new version first carries
+//!   most of the busiest env's lines and keeps that for [`DEPLOY_HOLD`]
+//!   minutes, so a canary, a stray old pod or staging lines don't count.
 //!
 //! The current minutes stay in memory and are written to `quiet.db`
 //! (`metric_minutes`) every few seconds and at shutdown; minutes older than
@@ -51,6 +52,9 @@ const STATUS_KEYS: &[&str] = &["status_code", "status", "statusCode", "http.stat
 const ROUTE_KEYS: &[&str] = &["request.route", "route"];
 const METHOD_KEYS: &[&str] = &["method", "request.method", "http.method"];
 const VERSION_KEYS: &[&str] = &["version", "commit_sha", "service.version", "git_sha"];
+const ENV_KEYS: &[&str] = &["env", "environment", "deployment.environment"];
+/// Minutes of data a new majority version must hold before it is a deploy.
+pub const DEPLOY_HOLD: usize = 3;
 
 // ---- latency sketch -----------------------------------------------------------------
 
@@ -168,6 +172,7 @@ impl Acc {
 struct Obs {
     minute: i64,
     request: Option<Req>,
+    /// `env \t field \t version`: which field carried it, for finding its first line.
     version: Option<String>,
 }
 
@@ -210,7 +215,12 @@ fn observe(l: &Line) -> Obs {
             version: None,
         };
     };
-    let version = get(f, VERSION_KEYS).and_then(text);
+    let env = get(f, ENV_KEYS).and_then(text).unwrap_or_default();
+    let version = VERSION_KEYS.iter().find_map(|k| {
+        field_at(f, k)
+            .and_then(text)
+            .map(|v| format!("{env}\t{k}\t{v}"))
+    });
     let job = l.ids.iter().any(|i| i.key == IdKey::JobId);
     let status = get(f, STATUS_KEYS)
         .and_then(number)
@@ -251,17 +261,15 @@ fn observe(l: &Line) -> Obs {
 
 type Key = (String, String, i64);
 
-/// Add lines to `acc` (source total and route rows) and their versions to `deploys`.
-fn tally(
-    lines: &[Line],
-    acc: &mut HashMap<Key, Acc>,
-    deploys: &mut HashMap<(String, String), i64>,
-) {
+/// Lines per (source, minute, `env \t field \t version`).
+type Versions = HashMap<(String, i64, String), u64>;
+
+/// Add lines to `acc` (source total and route rows) and their versions to `versions`.
+fn tally(lines: &[Line], acc: &mut HashMap<Key, Acc>, versions: &mut Versions) {
     for l in lines {
         let o = observe(l);
         if let Some(v) = o.version {
-            let at = deploys.entry((l.source.clone(), v)).or_insert(l.ts);
-            *at = (*at).min(l.ts);
+            *versions.entry((l.source.clone(), o.minute, v)).or_default() += 1;
         }
         let total = acc
             .entry((l.source.clone(), TOTAL.to_string(), o.minute))
@@ -334,7 +342,7 @@ pub struct Metrics {
     /// The backfill in this process: for the 01.4 banner's line count and estimate.
     backfill_run: Mutex<Option<BackfillRun>>,
     pending: Mutex<HashMap<Key, Acc>>,
-    pending_deploys: Mutex<HashMap<(String, String), i64>>,
+    pending_versions: Mutex<Versions>,
     progress: Mutex<Progress>,
     last_prune: Mutex<i64>,
 }
@@ -347,9 +355,11 @@ CREATE TABLE IF NOT EXISTS metric_minutes (
   timed INTEGER NOT NULL, sketch BLOB NOT NULL,
   PRIMARY KEY (source, route, minute)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS metric_minutes_by_time ON metric_minutes (minute);
-CREATE TABLE IF NOT EXISTS metric_deploys (
-  source TEXT NOT NULL, version TEXT NOT NULL, at INTEGER NOT NULL,
-  PRIMARY KEY (source, version)) WITHOUT ROWID;
+DROP TABLE IF EXISTS metric_deploys;
+CREATE TABLE IF NOT EXISTS metric_versions (
+  source TEXT NOT NULL, minute INTEGER NOT NULL, version TEXT NOT NULL,
+  lines INTEGER NOT NULL,
+  PRIMARY KEY (source, minute, version)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS metric_meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL);
 ";
 
@@ -400,7 +410,7 @@ impl Metrics {
             db: Mutex::new(conn),
             backfill_run: Mutex::new(None),
             pending: Mutex::new(HashMap::new()),
-            pending_deploys: Mutex::new(HashMap::new()),
+            pending_versions: Mutex::new(HashMap::new()),
             progress: Mutex::new(progress),
             last_prune: Mutex::new(0),
         })
@@ -413,8 +423,8 @@ impl Metrics {
     /// Count lines as they are stored (the pipeline calls this after append).
     pub fn record(&self, lines: &[Line]) {
         let mut acc = self.pending.lock().unwrap();
-        let mut deploys = self.pending_deploys.lock().unwrap();
-        tally(lines, &mut acc, &mut deploys);
+        let mut versions = self.pending_versions.lock().unwrap();
+        tally(lines, &mut acc, &mut versions);
     }
 
     /// Write the minutes counted so far; prune what is past [`KEEP_MS`].
@@ -423,12 +433,16 @@ impl Metrics {
         // minute once: in the table or still pending, never both.
         let mut db = self.db.lock().unwrap();
         let acc = std::mem::take(&mut *self.pending.lock().unwrap());
-        let deploys = std::mem::take(&mut *self.pending_deploys.lock().unwrap());
-        write(&mut db, &acc, &deploys)?;
+        let versions = std::mem::take(&mut *self.pending_versions.lock().unwrap());
+        write(&mut db, &acc, &versions)?;
         let mut last = self.last_prune.lock().unwrap();
         if now - *last > 10 * MINUTE_MS {
             db.execute(
                 "DELETE FROM metric_minutes WHERE minute < ?1",
+                [now - KEEP_MS],
+            )?;
+            db.execute(
+                "DELETE FROM metric_versions WHERE minute < ?1",
                 [now - KEEP_MS],
             )?;
             *last = now;
@@ -440,13 +454,13 @@ impl Metrics {
     fn merge_counted(
         &self,
         acc: &HashMap<Key, Acc>,
-        deploys: &HashMap<(String, String), i64>,
+        versions: &Versions,
         backfilled_to: i64,
         done: bool,
         archive_done: bool,
     ) -> anyhow::Result<()> {
         let mut db = self.db.lock().unwrap();
-        write(&mut db, acc, deploys)?;
+        write(&mut db, acc, versions)?;
         for (k, v) in [
             ("backfilled_to", backfilled_to),
             ("backfill_done", done as i64),
@@ -554,36 +568,110 @@ impl Metrics {
         Ok(out)
     }
 
-    /// Versions of `source` and when each was first seen, oldest first.
-    fn deploys(&self, source: &str) -> anyhow::Result<Vec<(String, i64)>> {
-        let db = self.db.lock().unwrap();
-        let mut found: HashMap<String, i64> = HashMap::new();
-        let mut st =
-            db.prepare_cached("SELECT version, at FROM metric_deploys WHERE source = ?1")?;
-        for row in st.query_map([source], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
-        })? {
-            let (v, at) = row?;
-            found.insert(v, at);
-        }
-        for ((s, v), at) in self.pending_deploys.lock().unwrap().iter() {
-            if s == source {
-                let e = found.entry(v.clone()).or_insert(*at);
-                *e = (*e).min(*at);
+    /// Deploys of `source` that land in `[from, to)`: the minute a new
+    /// version first carries most of the busiest env's lines and keeps it
+    /// for [`DEPLOY_HOLD`] minutes of data. An hour before `from` is read so
+    /// the first version in the window is known.
+    pub fn deploys(&self, source: &str, from: i64, to: i64) -> anyhow::Result<Vec<Deploy>> {
+        let mut rows: Versions = HashMap::new();
+        {
+            let db = self.db.lock().unwrap();
+            let mut st = db.prepare_cached(
+                "SELECT minute, version, lines FROM metric_versions
+                 WHERE source = ?1 AND minute >= ?2 AND minute < ?3",
+            )?;
+            for row in st.query_map(params![source, from - HOUR_MS, to], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
+            })? {
+                let (m, v, n) = row?;
+                *rows.entry((source.to_string(), m, v)).or_default() += n as u64;
             }
         }
-        let mut out: Vec<_> = found.into_iter().collect();
-        out.sort_by_key(|(_, at)| *at);
-        Ok(out)
+        for ((s, m, v), n) in self.pending_versions.lock().unwrap().iter() {
+            if s == source && *m >= from - HOUR_MS && *m < to {
+                *rows.entry((s.clone(), *m, v.clone())).or_default() += n;
+            }
+        }
+        Ok(detect_deploys(&rows)
+            .into_iter()
+            .filter(|d| d.at >= from && d.at < to)
+            .collect())
     }
 }
 
-fn write(
-    db: &mut Connection,
-    acc: &HashMap<Key, Acc>,
-    deploys: &HashMap<(String, String), i64>,
-) -> anyhow::Result<()> {
-    if acc.is_empty() && deploys.is_empty() {
+/// See [`Metrics::deploys`]. `rows` are one source's versions.
+fn detect_deploys(rows: &Versions) -> Vec<Deploy> {
+    // The busiest env: staging lines in the same source never make a deploy.
+    let mut per_env: HashMap<&str, u64> = HashMap::new();
+    for ((_, _, v), n) in rows {
+        *per_env
+            .entry(v.split('\t').next().unwrap_or(""))
+            .or_default() += n;
+    }
+    let Some(env) = per_env
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(a.0)))
+        .map(|(e, _)| e.to_string())
+    else {
+        return Vec::new();
+    };
+    // Each minute's majority version.
+    let mut by_minute: BTreeMap<i64, HashMap<&str, u64>> = BTreeMap::new();
+    for ((_, m, v), n) in rows {
+        if v.split('\t').next() == Some(env.as_str()) {
+            *by_minute
+                .entry(*m)
+                .or_default()
+                .entry(v.as_str())
+                .or_default() += n;
+        }
+    }
+    let majority: Vec<(i64, &str)> = by_minute
+        .iter()
+        .map(|(m, vs)| {
+            let top = vs
+                .iter()
+                .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
+                .map(|(v, _)| *v)
+                .unwrap_or("");
+            (*m, top)
+        })
+        .collect();
+    let mut out = Vec::new();
+    let Some(&(_, first)) = majority.first() else {
+        return out;
+    };
+    let mut current = first;
+    let mut i = 1;
+    while i < majority.len() {
+        let (m, v) = majority[i];
+        let holds = v != current
+            && majority.len() >= i + DEPLOY_HOLD
+            && majority[i..i + DEPLOY_HOLD].iter().all(|(_, x)| *x == v);
+        if holds {
+            let part = |k: &str| k.splitn(3, '\t').nth(2).unwrap_or(k).to_string();
+            let field = v.split('\t').nth(1).unwrap_or("version").to_string();
+            out.push(Deploy {
+                at: m,
+                version: part(v),
+                previous: part(current),
+                field,
+            });
+            current = v;
+            i += DEPLOY_HOLD;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn write(db: &mut Connection, acc: &HashMap<Key, Acc>, versions: &Versions) -> anyhow::Result<()> {
+    if acc.is_empty() && versions.is_empty() {
         return Ok(());
     }
     let tx = db.transaction()?;
@@ -630,12 +718,12 @@ fn write(
                 a.sketch.to_bytes()
             ])?;
         }
-        let mut dep = tx.prepare_cached(
-            "INSERT INTO metric_deploys (source, version, at) VALUES (?1, ?2, ?3)
-             ON CONFLICT (source, version) DO UPDATE SET at = MIN(at, excluded.at)",
+        let mut ver = tx.prepare_cached(
+            "INSERT INTO metric_versions (source, minute, version, lines) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (source, minute, version) DO UPDATE SET lines = lines + excluded.lines",
         )?;
-        for ((s, v), at) in deploys {
-            dep.execute(params![s, v, at])?;
+        for ((s, m, v), n) in versions {
+            ver.execute(params![s, m, v, *n as i64])?;
         }
     }
     tx.commit()?;
@@ -742,7 +830,7 @@ pub async fn backfill_hour(
     }
     let hour = ((p.backfilled_to - 1).div_euclid(HOUR_MS) * HOUR_MS).max(floor);
     let mut acc = HashMap::new();
-    let mut deploys = HashMap::new();
+    let mut versions = HashMap::new();
     let mut cursor = None;
     loop {
         let page = store
@@ -761,7 +849,7 @@ pub async fn backfill_hour(
             .into_iter()
             .filter(|l| l.received < p.live_since)
             .collect();
-        tally(&old, &mut acc, &mut deploys);
+        tally(&old, &mut acc, &mut versions);
         metrics.counted_backfill(old.len() as u64);
         match page.next_cursor {
             Some(c) => cursor = Some(c),
@@ -769,7 +857,7 @@ pub async fn backfill_hour(
         }
         tokio::task::yield_now().await;
     }
-    metrics.merge_counted(&acc, &deploys, hour, hour <= floor, p.archive_done)?;
+    metrics.merge_counted(&acc, &versions, hour, hour <= floor, p.archive_done)?;
     Ok(hour > floor)
 }
 
@@ -808,7 +896,7 @@ pub async fn backfill_archive_hour(
     // An hour the local count stopped inside: only the part before it.
     let until = (hour + HOUR_MS).min(p.backfilled_to) - 1;
     let mut acc = HashMap::new();
-    let mut deploys = HashMap::new();
+    let mut versions = HashMap::new();
     let mut cursor = None;
     loop {
         let page = archive
@@ -829,7 +917,7 @@ pub async fn backfill_archive_hour(
             .into_iter()
             .filter(|l| l.received < p.live_since)
             .collect();
-        tally(&old, &mut acc, &mut deploys);
+        tally(&old, &mut acc, &mut versions);
         metrics.counted_backfill(old.len() as u64);
         match page.next_cursor {
             Some(c) => cursor = Some(c),
@@ -838,7 +926,7 @@ pub async fn backfill_archive_hour(
         tokio::task::yield_now().await;
     }
     let last = hours.len() == 1 || since <= deepest;
-    metrics.merge_counted(&acc, &deploys, since, p.done, last)?;
+    metrics.merge_counted(&acc, &versions, since, p.done, last)?;
     Ok(!last)
 }
 
@@ -945,12 +1033,15 @@ pub struct MetricSummary {
     pub unweighted: u64,
 }
 
-/// A version change of the source inside the window.
+/// A deploy inside the window: the minute `version` took over from `previous`.
 #[derive(Debug, Clone, Serialize, TS, PartialEq)]
 pub struct Deploy {
     /// First seen, unix ms.
     pub at: i64,
     pub version: String,
+    pub previous: String,
+    /// The field that carries it (`version`, `commit_sha`, …).
+    pub field: String,
 }
 
 /// `GET /api/sources/:name/metrics`: the Overview's three cards.
@@ -1049,16 +1140,7 @@ impl Metrics {
         };
         let prev_rpm = (prev.from >= counted_since || !prev_rows.is_empty())
             .then(|| prev_rows.iter().map(|(_, _, a)| a.weighted).sum::<f64>() / prev.minutes());
-        let deploys = self.deploys(source)?;
-        let deploys = deploys
-            .iter()
-            .skip(1)
-            .filter(|(_, at)| *at >= w.from && *at < w.to)
-            .map(|(v, at)| Deploy {
-                at: *at,
-                version: v.clone(),
-            })
-            .collect();
+        let deploys = self.deploys(source, w.from, w.to)?;
         Ok(SourceMetrics {
             from: w.from,
             to: w.to,
@@ -1135,6 +1217,180 @@ impl Metrics {
             to: w.to,
             routes,
         })
+    }
+}
+
+// ---- deploy impact (board 01.2) ----------------------------------------------------
+
+/// How long either side of a deploy is compared.
+pub const IMPACT_SPAN_MS: i64 = 20 * MINUTE_MS;
+
+/// What changed on a route across a deploy.
+#[derive(Debug, Clone, Copy, Serialize, TS, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum RouteChange {
+    /// No 5xx before, some after.
+    NewErrors,
+    /// More 5xx than before.
+    MoreErrors,
+    /// p95 well up.
+    Slower,
+    NoChange,
+}
+
+/// One route, the 20 minutes before vs after a deploy.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct RouteImpact {
+    pub method: String,
+    pub route: String,
+    pub no_route: bool,
+    pub err5_before: Option<f64>,
+    pub err5_after: Option<f64>,
+    pub p95_before: Option<f64>,
+    pub p95_after: Option<f64>,
+    pub change: RouteChange,
+}
+
+/// `GET /api/sources/:name/deploy-impact`: the newest deploy in the window
+/// that was followed by more 5xx or a slower p95, compared 20 minutes either
+/// side (board 01.2). `null` when no deploy in the window changed anything.
+#[derive(Debug, Clone, Serialize, TS, PartialEq)]
+pub struct DeployImpact {
+    pub deploy: Deploy,
+    pub err5_before: Option<f64>,
+    pub err5_after: Option<f64>,
+    pub p95_before: Option<f64>,
+    pub p95_after: Option<f64>,
+    /// 5xx went up (else only latency did).
+    pub errors: bool,
+    /// The deploy's first line on the new version, and the first 5xx after
+    /// it, unix ms (from the stored lines; `null` when not found).
+    pub first_line_at: Option<i64>,
+    pub first_error_at: Option<i64>,
+    /// Routes, most changed first.
+    pub routes: Vec<RouteImpact>,
+}
+
+/// Enough requests on a side to compare.
+const IMPACT_MIN_REQUESTS: f64 = 20.0;
+const ROUTE_MIN_REQUESTS: f64 = 5.0;
+
+fn more_errors(before: Option<f64>, after: Option<f64>) -> bool {
+    let (b, a) = (before.unwrap_or(0.0), after.unwrap_or(0.0));
+    a >= b + 0.01 && a >= 2.0 * b
+}
+
+fn slower(before: Option<f64>, after: Option<f64>) -> bool {
+    match (before, after) {
+        (Some(b), Some(a)) => a >= (1.5 * b).max(b + 100.0),
+        _ => false,
+    }
+}
+
+impl Metrics {
+    pub fn deploy_impact(&self, source: &str, w: Window) -> anyhow::Result<Option<DeployImpact>> {
+        let mut deploys = self.deploys(source, w.from, w.to)?;
+        deploys.reverse();
+        for d in deploys {
+            let before = Window {
+                from: d.at - IMPACT_SPAN_MS,
+                to: d.at,
+            };
+            let after = Window {
+                from: d.at,
+                to: d.at + IMPACT_SPAN_MS,
+            };
+            let side = |win: Window| -> anyhow::Result<(Acc, HashMap<String, Acc>)> {
+                let mut total = Acc::default();
+                let mut routes: HashMap<String, Acc> = HashMap::new();
+                for (r, _, a) in self.minutes(source, None, win.from, win.to)? {
+                    if r == TOTAL {
+                        total.merge(&a);
+                    } else {
+                        routes.entry(r).or_default().merge(&a);
+                    }
+                }
+                Ok((total, routes))
+            };
+            let (tb, rb) = side(before)?;
+            let (ta, ra) = side(after)?;
+            if tb.weighted < IMPACT_MIN_REQUESTS || ta.weighted < IMPACT_MIN_REQUESTS {
+                continue;
+            }
+            let (e5b, e5a) = (rate(tb.w5, tb.weighted), rate(ta.w5, ta.weighted));
+            let (p95b, p95a) = (tb.sketch.quantile(0.95), ta.sketch.quantile(0.95));
+            let errors = more_errors(e5b, e5a);
+            if !errors && !slower(p95b, p95a) {
+                continue;
+            }
+            let mut keys: Vec<&String> = rb.keys().chain(ra.keys()).collect();
+            keys.sort();
+            keys.dedup();
+            let mut routes: Vec<RouteImpact> = keys
+                .into_iter()
+                .filter_map(|key| {
+                    let (b, a) = (rb.get(key), ra.get(key));
+                    let enough =
+                        |x: Option<&Acc>| x.is_some_and(|x| x.weighted >= ROUTE_MIN_REQUESTS);
+                    if !enough(a) && !enough(b) {
+                        return None;
+                    }
+                    let e = |x: Option<&Acc>| x.and_then(|x| rate(x.w5, x.weighted));
+                    let p = |x: Option<&Acc>| x.and_then(|x| x.sketch.quantile(0.95));
+                    let (eb, ea, pb, pa) = (e(b), e(a), p(b), p(a));
+                    let change = if enough(a) && more_errors(eb, ea) {
+                        if eb.unwrap_or(0.0) == 0.0 {
+                            RouteChange::NewErrors
+                        } else {
+                            RouteChange::MoreErrors
+                        }
+                    } else if enough(a) && enough(b) && slower(pb, pa) {
+                        RouteChange::Slower
+                    } else {
+                        RouteChange::NoChange
+                    };
+                    let no_route = key == NO_ROUTE;
+                    let (method, route) = match key.split_once(' ') {
+                        Some((m, r)) if !no_route && m.chars().all(|c| c.is_ascii_uppercase()) => {
+                            (m.to_string(), r.to_string())
+                        }
+                        _ => (String::new(), key.clone()),
+                    };
+                    Some(RouteImpact {
+                        method,
+                        route,
+                        no_route,
+                        err5_before: eb,
+                        err5_after: ea,
+                        p95_before: pb,
+                        p95_after: pa,
+                        change,
+                    })
+                })
+                .collect();
+            routes.sort_by(|x, y| {
+                x.change
+                    .cmp(&y.change)
+                    .then(
+                        y.err5_after
+                            .unwrap_or(0.0)
+                            .total_cmp(&x.err5_after.unwrap_or(0.0)),
+                    )
+                    .then(x.route.cmp(&y.route))
+            });
+            return Ok(Some(DeployImpact {
+                deploy: d,
+                err5_before: e5b,
+                err5_after: e5a,
+                p95_before: p95b,
+                p95_after: p95a,
+                errors,
+                first_line_at: None,
+                first_error_at: None,
+                routes,
+            }));
+        }
+        Ok(None)
     }
 }
 

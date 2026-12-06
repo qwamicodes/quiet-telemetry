@@ -2,7 +2,8 @@
 //! routes table (board 01), read from the per-minute totals (`metrics.rs`).
 
 use crate::api::AppState;
-use crate::metrics::Window;
+use crate::metrics::{Window, IMPACT_SPAN_MS, MINUTE_MS};
+use crate::search::{Order, SearchQuery};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -15,6 +16,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/sources/:name/metrics", get(metrics))
         .route("/api/sources/:name/routes", get(routes_table))
+        .route("/api/sources/:name/deploy-impact", get(deploy_impact))
 }
 
 /// `window=1h|6h|24h|7d` (default 1h), or an exact `from`/`to` (unix ms) after a zoom.
@@ -93,6 +95,57 @@ async fn routes_table(
     }
 }
 
+/// The newest deploy in the window that changed 5xx or p95 (board 01.2), with
+/// its first line and first 5xx found in the stored lines.
+async fn deploy_impact(
+    State(s): State<AppState>,
+    Path(name): Path<String>,
+    Query(p): Query<WindowParams>,
+) -> Response {
+    let w = match window(&p) {
+        Ok(w) => w,
+        Err(msg) => return bad(msg),
+    };
+    let m = s.pipeline.metrics().clone();
+    let source = name.clone();
+    let mut impact = match tokio::task::spawn_blocking(move || m.deploy_impact(&source, w)).await {
+        Ok(Ok(Some(v))) => v,
+        Ok(Ok(None)) => return Json(serde_json::Value::Null).into_response(),
+        Ok(Err(e)) => return failed(e),
+        Err(e) => return failed(e.into()),
+    };
+    let store = s.pipeline.store();
+    let first = |q: String, since: i64, until: i64| {
+        let name = name.clone();
+        async move {
+            let mut sq = SearchQuery::default().parse_q(&q);
+            sq.sources = vec![name];
+            sq.since = Some(since);
+            sq.until = Some(until);
+            sq.order = Order::Oldest;
+            sq.limit = 1;
+            store
+                .search(&sq)
+                .await
+                .ok()
+                .and_then(|pg| pg.lines.first().map(|l| l.ts))
+        }
+    };
+    let d = &impact.deploy;
+    impact.first_line_at = first(
+        format!("{}:\"{}\"", d.field, d.version.replace('"', "")),
+        d.at,
+        d.at + MINUTE_MS - 1,
+    )
+    .await;
+    if impact.errors {
+        let from = impact.first_line_at.unwrap_or(d.at);
+        impact.first_error_at =
+            first("status_code:>=500".into(), from, d.at + IMPACT_SPAN_MS).await;
+    }
+    Json(impact).into_response()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,6 +168,49 @@ mod tests {
             .await
             .unwrap();
         (status, serde_json::from_slice(&body).unwrap_or_default())
+    }
+
+    #[tokio::test]
+    async fn deploy_impact_finds_the_deploy_line_and_the_first_5xx() {
+        let p = Pipeline::new(Arc::new(MemoryStore::new(100_000)), Hub::new());
+        let now = chrono::Utc::now().timestamp_millis();
+        let start = (now - 40 * MINUTE_MS).div_euclid(MINUTE_MS) * MINUTE_MS;
+        let line = |ts: i64, v: &str, status: u16| {
+            RawLine::new(
+                format!(
+                    r#"{{"time":{ts},"version":"{v}","method":"GET","route":"/a","status_code":{status},"duration_ms":30}}"#
+                ),
+                "api",
+                ts,
+            )
+        };
+        let mut raws = Vec::new();
+        for m in 0..40 {
+            let t = start + m * MINUTE_MS;
+            // The new version's first line lands 7s into minute 20.
+            let v = if m < 20 { "old" } else { "new" };
+            let off = if m == 20 { 7_000 } else { 0 };
+            for i in 0..30 {
+                // From the deploy on, every fifth line fails (the first 40s after it).
+                let status = if m >= 20 && i % 5 == 4 { 503 } else { 200 };
+                raws.push(line(t + off + i * 1_500, v, status));
+            }
+        }
+        p.ingest(SourceKind::Http, raws).await.unwrap();
+        let state = AppState::new(
+            p,
+            Arc::new(Mutex::new(crate::receiver::DockerStatus::Disabled)),
+        )
+        .auth_off();
+        let app = crate::api::router(state);
+        let (st, v) = call(&app, "/api/sources/api/deploy-impact?window=1h").await;
+        assert_eq!(st, StatusCode::OK);
+        let at = start + 20 * MINUTE_MS;
+        assert_eq!(v["deploy"]["at"], at);
+        assert_eq!(v["deploy"]["previous"], "old");
+        assert_eq!(v["first_line_at"], at + 7_000);
+        assert_eq!(v["first_error_at"], at + 7_000 + 4 * 1_500);
+        assert_eq!(v["routes"][0]["change"], "new_errors");
     }
 
     #[tokio::test]
@@ -155,6 +251,11 @@ mod tests {
         assert_eq!(r["routes"][0]["method"], "GET");
         assert_eq!(r["routes"][0]["route"], "/api/v1/orders");
         assert_eq!(r["routes"][0]["trend"].as_array().unwrap().len(), 24);
+
+        // One deploy and nothing changed: no impact.
+        let (st, v) = call(&app, "/api/sources/api/deploy-impact?window=1h").await;
+        assert_eq!(st, StatusCode::OK);
+        assert!(v.is_null());
 
         let (st, _) = call(&app, "/api/sources/api/metrics?window=2h").await;
         assert_eq!(st, StatusCode::BAD_REQUEST);

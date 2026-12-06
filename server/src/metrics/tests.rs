@@ -75,7 +75,11 @@ fn reads_requests_routes_weights_and_versions() {
         T0,
     ));
     assert!(o.request.is_none());
-    assert_eq!(o.version.as_deref(), Some("1.8.3"));
+    assert_eq!(
+        o.version.as_deref(),
+        Some("\tversion\t1.8.3"),
+        "no env, the version field"
+    );
     assert!(observe(&line("api", "plain text", T0)).request.is_none());
 }
 
@@ -142,32 +146,124 @@ fn steps_cover_the_window_in_whole_minutes() {
     assert_eq!(week.step(STEPS), 168 * MINUTE_MS);
 }
 
+/// One line a second for `secs` seconds from `t`, at `version` (and `env`).
+fn traffic(t: i64, secs: i64, version: &str, env: &str, status: u16) -> Vec<Line> {
+    (0..secs)
+        .map(|i| {
+            let ts = t + i * 1_000;
+            line(
+                "api",
+                &format!(
+                    r#"{{"time":{ts},"env":"{env}","version":"{version}","method":"GET","route":"/a","status_code":{status},"duration_ms":40}}"#
+                ),
+                ts,
+            )
+        })
+        .collect()
+}
+
 #[test]
-fn every_version_after_the_first_is_a_deploy() {
+fn a_deploy_is_when_a_new_version_takes_most_lines_and_keeps_them() {
     let m = Metrics::memory(T0);
-    let v = |ts: i64, v: &str| line("api", &format!(r#"{{"time":{ts},"version":"{v}"}}"#), T0);
-    m.record(&[
-        v(T0 + 1_000, "1.8.2"),
-        v(T0 + 20 * MINUTE_MS, "1.8.3"),
-        v(T0 + 2_000, "1.8.2"),
-    ]);
+    let min = |n: i64| T0 + n * MINUTE_MS;
+    // 1.8.2 for 10 minutes, then 1.8.3 for 10.
+    for i in 0..10 {
+        m.record(&traffic(min(i), 60, "1.8.2", "production", 200));
+    }
+    for i in 10..20 {
+        m.record(&traffic(min(i), 60, "1.8.3", "production", 200));
+    }
+    // A canary: a few 1.9.0 lines a minute, never most of them.
+    for i in 0..20 {
+        m.record(&traffic(min(i), 5, "1.9.0", "production", 200));
+    }
+    // Staging sends its own versions into the same source, fewer lines.
+    for i in 0..20 {
+        m.record(&traffic(
+            min(i),
+            20,
+            &format!("2.0.0-rc.{i}"),
+            "staging",
+            200,
+        ));
+    }
     m.flush(T0).unwrap();
-    // A late line can only move a first sighting earlier.
-    m.record(&[
-        v(T0 + 10 * MINUTE_MS, "1.8.3"),
-        v(T0 + 50 * MINUTE_MS, "1.8.2"),
-    ]);
-    let d = m
-        .source_metrics("api", Window::between(T0, T0 + HOUR_MS), 24 * HOUR_MS)
-        .unwrap()
-        .deploys;
+    let d = m.deploys("api", T0, min(20)).unwrap();
     assert_eq!(
         d,
         vec![Deploy {
-            at: T0 + 10 * MINUTE_MS,
-            version: "1.8.3".into()
+            at: min(10),
+            version: "1.8.3".into(),
+            previous: "1.8.2".into(),
+            field: "version".into()
         }]
     );
+}
+
+#[test]
+fn flapping_between_two_versions_is_not_a_deploy_but_a_rollback_is() {
+    let m = Metrics::memory(T0);
+    let min = |n: i64| T0 + n * MINUTE_MS;
+    // Two instances on different versions take turns being the majority.
+    for i in 0..10 {
+        let v = if i % 2 == 0 { "a" } else { "b" };
+        m.record(&traffic(min(i), 60, v, "", 200));
+    }
+    assert!(m.deploys("api", T0, min(10)).unwrap().is_empty());
+    // Then b for good, then back to a for good: two deploys.
+    for i in 10..15 {
+        m.record(&traffic(min(i), 60, "b", "", 200));
+    }
+    for i in 15..20 {
+        m.record(&traffic(min(i), 60, "a", "", 200));
+    }
+    let d: Vec<_> = m
+        .deploys("api", T0, min(20))
+        .unwrap()
+        .into_iter()
+        .map(|d| (d.at, d.previous, d.version))
+        .collect();
+    assert_eq!(
+        d.last().unwrap(),
+        &(min(15), "b".to_string(), "a".to_string())
+    );
+}
+
+#[test]
+fn deploy_impact_compares_twenty_minutes_either_side() {
+    let m = Metrics::memory(T0);
+    let min = |n: i64| T0 + n * MINUTE_MS;
+    // 20 clean minutes on 1, then 20 on 2 where /a fails a fifth of the time.
+    for i in 0..20 {
+        m.record(&traffic(min(i), 30, "1", "", 200));
+    }
+    for i in 20..40 {
+        m.record(&traffic(min(i), 24, "2", "", 200));
+        m.record(&traffic(min(i) + 30_000, 6, "2", "", 503));
+    }
+    let w = Window::between(T0, min(40));
+    let imp = m.deploy_impact("api", w).unwrap().expect("an impact");
+    assert_eq!((imp.deploy.at, imp.deploy.version.as_str()), (min(20), "2"));
+    assert!(imp.errors);
+    assert_eq!(imp.err5_before, Some(0.0));
+    assert_eq!(imp.err5_after, Some(0.2));
+    assert_eq!(imp.routes.len(), 1);
+    assert_eq!(imp.routes[0].change, RouteChange::NewErrors);
+    assert_eq!(
+        (imp.routes[0].method.as_str(), imp.routes[0].route.as_str()),
+        ("GET", "/a")
+    );
+
+    // A deploy that changed nothing is not an impact.
+    let quiet = Metrics::memory(T0);
+    for i in 0..20 {
+        quiet.record(&traffic(min(i), 30, "1", "", 200));
+    }
+    for i in 20..40 {
+        quiet.record(&traffic(min(i), 30, "2", "", 200));
+    }
+    assert_eq!(quiet.deploys("api", T0, min(40)).unwrap().len(), 1);
+    assert!(quiet.deploy_impact("api", w).unwrap().is_none());
 }
 
 #[test]

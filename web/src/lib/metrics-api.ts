@@ -4,8 +4,10 @@ import type { Range } from '@/components/metrics/range-picker'
 import type {
   BackfillStatus,
   Deploy,
+  DeployImpact,
   MetricStep,
   MetricSummary,
+  RouteImpact,
   RouteMetrics,
   SourceMetrics,
   SourceRoutes,
@@ -42,7 +44,37 @@ const metricSummary = z.object({
   unweighted: num,
 }) satisfies z.ZodType<MetricSummary>
 
-const deploy = z.object({ at: num, version: z.string() }) satisfies z.ZodType<Deploy>
+const deploy = z.object({
+  at: num,
+  version: z.string(),
+  previous: z.string(),
+  field: z.string(),
+}) satisfies z.ZodType<Deploy>
+
+const routeImpact = z.object({
+  method: z.string(),
+  route: z.string(),
+  no_route: z.boolean(),
+  err5_before: maybe,
+  err5_after: maybe,
+  p95_before: maybe,
+  p95_after: maybe,
+  change: z.enum(['new_errors', 'more_errors', 'slower', 'no_change']),
+}) satisfies z.ZodType<RouteImpact>
+
+export const deployImpact = z
+  .object({
+    deploy,
+    err5_before: maybe,
+    err5_after: maybe,
+    p95_before: maybe,
+    p95_after: maybe,
+    errors: z.boolean(),
+    first_line_at: maybe,
+    first_error_at: maybe,
+    routes: z.array(routeImpact),
+  })
+  .nullable() satisfies z.ZodType<DeployImpact | null>
 
 const backfillStatus = z.object({
   hours_done: num,
@@ -96,6 +128,17 @@ export function useSourceMetrics(name: string, w: MetricsWindow) {
     queryKey: ['source-metrics', name, w.range, w.zoom?.from, w.zoom?.to],
     queryFn: ({ signal }) => fetchJson(path(name, 'metrics', w), sourceMetrics, { signal }),
     refetchInterval: w.zoom ? false : 15_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** The newest deploy in the window that changed 5xx or p95 (01.2), or `null`. */
+export function useDeployImpact(name: string, w: MetricsWindow) {
+  return useQuery({
+    queryKey: ['deploy-impact', name, w.range, w.zoom?.from, w.zoom?.to],
+    queryFn: ({ signal }) =>
+      fetchJson(`/api/sources/${encodeURIComponent(name)}/deploy-impact?${windowQuery(w)}`, deployImpact, { signal }),
+    refetchInterval: w.zoom ? false : 30_000,
     placeholderData: keepPreviousData,
   })
 }
