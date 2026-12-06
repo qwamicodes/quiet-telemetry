@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { SourceJobsTab } from '@/components/metrics/source-jobs'
 import { SourceOverview } from '@/components/metrics/source-overview'
 import { SourceEditSheet } from '@/components/mute/source-edit-sheet'
 import { Caps, Panel } from '@/components/settings/kit'
@@ -52,6 +53,7 @@ import { kindLabel } from '@/lib/connect'
 import { copy } from '@/lib/copy'
 import { fmtBytes, fmtClock, fmtCount, fmtPct, fmtWindow, isRecent } from '@/lib/format'
 import { patchSetup } from '@/lib/guide'
+import { useSourceJobs, useSourceMetrics } from '@/lib/metrics-api'
 import {
   DEFAULT_SOURCE_SETTINGS,
   HOUR,
@@ -72,12 +74,20 @@ import { cn } from '@/lib/utils'
 
 const route = getRouteApi('/sources/$name')
 
-export type SourceTab = 'overview' | 'rejected' | 'malformed' | 'settings' | 'redaction' | 'setup'
+export type SourceTab = 'overview' | 'jobs' | 'rejected' | 'malformed' | 'settings' | 'redaction' | 'setup'
 
 /** `/sources/$name` (boards v0.1-06.2 / 06.5 / 06.6): overview, rejected requests, per-source settings. */
 export function SourceDetailPage() {
   const { name } = route.useParams()
-  const { tab = 'overview', edit, window: range = '1h', from, to } = route.useSearch()
+  const { tab: picked, edit, window: range = '1h', from, to } = route.useSearch()
+  const zoom = from != null && to != null && to > from ? { from, to } : undefined
+  // Job attempts (02): a Jobs tab when the source writes them, and a pure
+  // worker (jobs, no requests) opens on it (02.2).
+  const jobs = useSourceJobs(name, { range, zoom }).data
+  const requests = useSourceMetrics(name, { range, zoom }).data
+  const jobCount = jobs?.jobs.length ?? 0
+  const pureWorker = jobCount > 0 && requests?.summary.request_lines === 0
+  const tab: SourceTab = picked ?? (pureWorker ? 'jobs' : 'overview')
   const navigate = route.useNavigate()
   const sources = useSources().data
   const settings = useSettings().data
@@ -110,6 +120,7 @@ export function SourceDetailPage() {
   const fields = useSourceFields(name).data
   const tabs: [SourceTab, string][] = [
     ['overview', 'Overview'],
+    ...(jobCount > 0 ? ([['jobs', `Jobs ${jobCount}`]] as [SourceTab, string][]) : []),
     ['rejected', `Rejected ${activity ? fmtCount(activity.rejections.reduce((a, r) => a + r.count, 0)) : ''}`],
     // "Malformed", not the board's "Dropped": these lines are stored (as raw
     // text). Dropped records need server work (they are never stored).
@@ -207,7 +218,11 @@ export function SourceDetailPage() {
             role="tab"
             aria-selected={tab === t}
             onClick={() =>
-              navigate({ search: (x) => ({ ...x, tab: t === 'overview' ? undefined : t }), replace: true })
+              // Overview is set by name: a pure worker's default is Jobs.
+              navigate({
+                search: (x) => ({ ...x, tab: t === 'overview' && !pureWorker ? undefined : t }),
+                replace: true,
+              })
             }
             className={cn(
               '-mb-px border-transparent border-b-2 px-2.5 py-2 font-medium text-ink-2 text-xs leading-4 hover:text-foreground',
@@ -232,14 +247,8 @@ export function SourceDetailPage() {
         onTab={(t) => navigate({ search: (x) => ({ ...x, edit: t }), replace: true })}
         onClose={() => navigate({ search: (x) => ({ ...x, edit: undefined }), replace: true })}
       />
-      {tab === 'overview' && (
-        <SourceOverview
-          name={name}
-          info={info}
-          range={range}
-          zoom={from != null && to != null && to > from ? { from, to } : undefined}
-        />
-      )}
+      {tab === 'overview' && <SourceOverview name={name} info={info} range={range} zoom={zoom} />}
+      {tab === 'jobs' && <SourceJobsTab name={name} range={range} zoom={zoom} />}
       {tab === 'rejected' && <Rejected name={name} info={info} rejecting={rejecting} />}
       {tab === 'malformed' && <MalformedPanel name={name} />}
       {(tab === 'settings' || tab === 'redaction') && settings && (

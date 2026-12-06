@@ -10,6 +10,7 @@ import type {
   SourceActivity,
   SourceFields,
   SourceInfo,
+  SourceJobs,
   SourceMetrics,
   SourceRoutes,
   StreamStats,
@@ -235,11 +236,74 @@ const routesFixture: SourceRoutes = {
 }
 let metricsFor: (source: string) => SourceMetrics = () => metricsFixture()
 let impactFor: (source: string) => DeployImpact | null = () => null
+function jobsFixture(over: Partial<SourceJobs> = {}): SourceJobs {
+  const to = Math.ceil(NOW / MIN) * MIN
+  const from = to - 60 * MIN
+  return {
+    from,
+    to,
+    step_ms: MIN,
+    steps: Array.from({ length: 60 }, (_, i) => ({
+      t: from + i * MIN,
+      completed: 180,
+      retried: i >= 46 ? 30 : 20,
+      failed: i >= 46 && i <= 55 ? 21 : 0,
+    })),
+    summary: {
+      per_min: 182,
+      completed: 10_926,
+      failed: 342,
+      fail_rate: 0.031,
+      retried: 1331,
+      retries_per_hour: 1331,
+      top_retry_job: 'notify_job',
+      top_retry_share: 0.83,
+      wait_p50: 300,
+      wait_p95: 4200,
+      attempts: 12_600,
+    },
+    jobs: [
+      {
+        name: 'notify_job',
+        queue: 'notifications',
+        done_per_hour: 6420,
+        failed: 312,
+        fail_rate: 0.046,
+        retries: 1104,
+        wait_p95: 9800,
+        run_p95: 1500,
+      },
+      {
+        name: 'send_push',
+        queue: 'notifications',
+        done_per_hour: 830,
+        failed: 0,
+        fail_rate: 0,
+        retries: 0,
+        wait_p95: 600,
+        run_p95: 70,
+      },
+    ],
+    spike: {
+      from: from + 46 * MIN,
+      to: from + 56 * MIN,
+      failures: 214,
+      first_step: 46,
+      last_step: 55,
+      job: 'notify_job',
+      error: 'provider_502',
+    },
+    ...over,
+  }
+}
+const NO_JOBS: Partial<SourceJobs> = { jobs: [], spike: null }
+let jobsFor: (source: string) => SourceJobs = () => jobsFixture(NO_JOBS)
 
 beforeEach(() => {
   calls = []
   metricsFor = () => metricsFixture()
   impactFor = () => null
+  jobsFor = () => jobsFixture(NO_JOBS)
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -255,6 +319,8 @@ beforeEach(() => {
       if (url.includes('/fields')) return json(fields(decodeURIComponent(u.pathname.split('/')[3])))
       if (u.pathname.endsWith('/metrics')) return json(metricsFor(decodeURIComponent(u.pathname.split('/')[3])))
       if (u.pathname.endsWith('/deploy-impact')) return json(impactFor(decodeURIComponent(u.pathname.split('/')[3])))
+      if (u.pathname.endsWith('/jobs') && u.pathname.startsWith('/api/sources/'))
+        return json(jobsFor(decodeURIComponent(u.pathname.split('/')[3])))
       if (u.pathname.endsWith('/routes') && u.pathname.startsWith('/api/sources/')) return json(routesFixture)
       if (url.endsWith('/activity')) return json(activity)
       if (url.startsWith('/api/search')) {
@@ -605,6 +671,51 @@ describe('source detail (06.2 / 06.4 / 06.5)', () => {
       order: 'oldest',
       view: 'lines',
     })
+  })
+
+  it('jobs tab: four figures, jobs per minute with the spike named, and the jobs table (02.1)', async () => {
+    const user = userEvent.setup()
+    jobsFor = () => jobsFixture()
+    const router = renderAt('/sources/order-worker?tab=jobs')
+    const failed = await screen.findByRole('region', { name: 'Failed' }, { timeout: 5000 })
+    await waitFor(() => expect(failed).toHaveTextContent('3.1%'))
+    expect(failed).toHaveTextContent('342 final failures')
+    expect(screen.getByRole('region', { name: 'Retries' })).toHaveTextContent('notify_job is 83% of them')
+    expect(screen.getByRole('region', { name: 'Queue wait p95' })).toHaveTextContent('p50 300ms · from queue_wait_ms')
+    expect(screen.getByText(/notify_job · provider_502 spike · 214 failures/)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Jobs 2' })).toHaveAttribute('aria-selected', 'true')
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('4.6%')).toHaveClass('text-err')
+    await user.click(within(table).getByRole('row', { name: 'notify_job' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/search'))
+    expect(router.state.location.search).toMatchObject({
+      source: 'order-worker',
+      q: 'flow:"notify_job"',
+      view: 'lines',
+    })
+  })
+
+  it('a pure worker opens on Jobs instead of not enough structure (02.2)', async () => {
+    jobsFor = () => jobsFixture()
+    metricsFor = () =>
+      metricsFixture({
+        summary: { request_lines: 0, requests: 0, timed: 0, err5: null, err4: null, p50: null, p95: null, p99: null },
+      })
+    renderAt('/sources/order-worker')
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Jobs 2' })).toHaveAttribute('aria-selected', 'true'), {
+      timeout: 5000,
+    })
+    expect(screen.queryByText('Not enough structure for metrics yet')).toBeNull()
+  })
+
+  it('a source with requests and jobs: the jobs card under the routes, and a way to the tab (02.2)', async () => {
+    const user = userEvent.setup()
+    jobsFor = () => jobsFixture()
+    const router = renderAt('/sources/legivent-api')
+    const card = await screen.findByRole('region', { name: 'Jobs' }, { timeout: 5000 })
+    expect(card).toHaveTextContent('2 jobs · notifications · 1 failing')
+    await user.click(within(card).getByRole('button', { name: 'Open Jobs tab' }))
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: 'jobs' }))
   })
 
   it('nothing in the window: zero, dashes, and a wider window to try (01.7)', async () => {
