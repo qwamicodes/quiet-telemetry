@@ -43,6 +43,7 @@ Most log tools hand you a firehose and a query language. quiet assumes your app 
 - **One binary, one host.** A single Rust binary with the web UI built in. No cluster, no agents, no dashboards to build.
 - **Reads what you already run.** Every labelled container on the local Docker socket, plus pushes from Vector, Fluent Bit, OpenTelemetry and curl.
 - **Flows, not lines.** Events that share a `request_id`, `job_id` or trace id are stitched into one story across services and queues.
+- **Metrics from the same lines.** Requests, errors, latency, jobs and error groups are counted from the events you already send. No metrics pipeline, no extra SDK.
 - **Private by default.** Secrets are redacted before anything is stored, every page needs sign-in, and your data stays on your host or your own bucket.
 
 > [!NOTE]
@@ -123,6 +124,39 @@ Setup, troubleshooting and the release flow are in [docs/development.md](docs/de
 <p align="center">
   <img alt="A flow: the request that triggered it and the job it enqueued on a timeline, with the field card of the selected event" src="docs/assets/flow.png" width="100%" />
 </p>
+
+<table>
+  <tr>
+    <td valign="top">
+      <h3>Metrics from your logs</h3>
+      <p>Every source gets an <b>Overview</b>: requests per minute, the 5xx and 4xx rates and p50 / p95 / p99 latency for 1h, 6h, 24h or 7d, with a routes table busiest first. Lines kept by tail sampling count as 1 ÷ <code>sample_rate</code>. When a deploy raises errors or latency, the Overview names it and compares each route before and after. After an upgrade, the charts fill in from stored lines and retained history.</p>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img alt="A source's Overview: requests, server errors and latency cards over the last hour, and the routes table busiest first" src="docs/assets/metrics.png" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img alt="The Jobs tab: throughput, failures, retries and queue wait, jobs per minute with a failure spike, and the jobs table" src="docs/assets/jobs.png" />
+      <h3>Jobs</h3>
+      <p>Throughput, final failures, retries and queue wait from one line per job attempt, with failure spikes named and every job in a table. A worker opens on Jobs.</p>
+    </td>
+    <td width="33%" valign="top">
+      <img alt="The Errors tab: error groups with their counts and 24h bars, and the open group's frames, affected routes and latest line" src="docs/assets/errors.png" />
+      <h3>Errors</h3>
+      <p>Error lines grouped by name, message and first app frame (or flow), with the routes they hit and the latest line. Mute a group you expect; it comes back if it doubles.</p>
+    </td>
+    <td width="33%" valign="top">
+      <img alt="The Fields tab: every field with its type, coverage, distinct values, an example and what quiet uses it for" src="docs/assets/fields.png" />
+      <h3>Fields</h3>
+      <p>Every field a source's lines carry: type, coverage, distinct values, an example and what quiet uses it for. Mixed types are flagged.</p>
+    </td>
+  </tr>
+</table>
 
 <table>
   <tr>

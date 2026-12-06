@@ -9,7 +9,7 @@ import type { GuideTab } from '@/lib/search-params'
  * A release newer than this build is only known from GitHub (Settings →
  * About → Check for updates) and shows its notes as plain bullets.
  */
-export type Picture = 'phases' | 'story' | 'lines'
+export type Picture = 'phases' | 'story' | 'lines' | 'metrics'
 
 export interface ReleaseItem {
   title: string
@@ -47,6 +47,7 @@ const NOTES: Omit<ReleaseNotes, 'url'>[] = [
     version: '0.2.0',
     date: '6 Dec 2026',
     title: 'Metrics from your logs',
+    picture: 'metrics',
     new: [
       {
         title: 'Requests, errors and latency on every source',

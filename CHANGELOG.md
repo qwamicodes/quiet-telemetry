@@ -12,7 +12,8 @@ Metrics from your logs. quiet counts per-minute totals from the lines your apps 
 - **Errors tab.** Error lines (level error or fatal, a 5xx, or an error with no level) are grouped by `error.name` + `error.message` with ids and numbers stripped + the first app stack frame; without a stack, by the flow; a 5xx with no error object, by route and status. Each group shows its events over the window, its frames or what the line says, the routes it hit, a common field and the latest line. A 4xx and a job attempt the queue will retry stay out.
 - **Mute a group.** A muted group leaves Open and the tab count but still counts toward the error rate and shows in the stream. It comes back when its rate doubles or it shows up on a new version.
 - **Fields tab.** Every field the window's lines carried: its type, how many lines carry it, distinct values, an example and what quiet uses it for (join key, metric, deploy marker, error groups, or search only). Fields with mixed types are flagged. Click a field to filter the stream by it.
-- **What's new** lists the 0.2.0 changes.
+- **What's new** lists the 0.2.0 changes, with a picture.
+- **Upgrading.** Nothing changes in the logs you send. On its first start, 0.2.0 counts the lines you already have (the local window, then up to 7 days of retained history), so expect some extra CPU and disk reads for a while on a busy install. The Overview says how far it has got.
 
 ## 0.1.7 (2026-12-05)
 
