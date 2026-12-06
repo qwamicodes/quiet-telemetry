@@ -9,7 +9,7 @@ import type { GuideTab } from '@/lib/search-params'
  * A release newer than this build is only known from GitHub (Settings →
  * About → Check for updates) and shows its notes as plain bullets.
  */
-export type Picture = 'phases' | 'story' | 'lines'
+export type Picture = 'phases' | 'story' | 'lines' | 'metrics'
 
 export interface ReleaseItem {
   title: string
@@ -43,6 +43,38 @@ export interface ReleaseNotes {
 const TAG_URL = (v: string) => `https://github.com/qwamicodes/quiet-telemetry/releases/tag/v${v}`
 
 const NOTES: Omit<ReleaseNotes, 'url'>[] = [
+  {
+    version: '0.2.0',
+    date: '6 Dec 2026',
+    title: 'Metrics from your logs',
+    picture: 'metrics',
+    new: [
+      {
+        title: 'Requests, errors and latency on every source',
+        text: 'The Overview counts per-minute totals from the lines you already send: requests, 5xx and 4xx rates, and p50 / p95 / p99 from `duration_ms`, per source and per route.',
+      },
+      {
+        title: 'What a deploy changed',
+        text: 'When a new `version` takes over and 5xx or p95 jumps, the Overview says so and compares each route before and after.',
+      },
+      {
+        title: 'Jobs tab',
+        text: 'Throughput, final failures, retries and queue wait from one line per job attempt, with failure spikes named.',
+      },
+      {
+        title: 'Errors tab',
+        text: 'Error lines grouped by `error.name`, message and first app frame (or flow); mute a group and it comes back if it doubles.',
+      },
+      {
+        title: 'Fields tab',
+        text: 'Every field your lines carry: type, coverage, distinct values, an example and what quiet uses it for.',
+      },
+    ],
+    improved: [
+      { title: 'Sampled lines count as the traffic they stand for', text: 'Each line counts as 1 ÷ `sample_rate`.' },
+      { title: 'Metrics fill in from stored lines and retained history after the upgrade' },
+    ],
+  },
   {
     version: '0.1.7',
     date: '5 Dec 2026',

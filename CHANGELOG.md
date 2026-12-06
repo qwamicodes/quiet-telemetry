@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 (2026-12-06)
+
+Metrics from your logs. quiet counts per-minute totals from the lines your apps already send, with no agent or metrics pipeline, and every source gets an Overview with charts plus Jobs, Errors and Fields tabs.
+
+- **Requests, errors and latency.** A source's Overview charts requests per minute, the 5xx and 4xx rates and p50 / p95 / p99 latency, for 1h, 6h, 24h or 7d, with a routes table busiest first. Drag across a chart to zoom. A request is a line with `status_code` and no `job_id`; latency comes from `duration_ms`.
+- **Sampling counted honestly.** A line kept by tail sampling counts as 1 ÷ `sample_rate`. Sampled lines without a rate count once and the Overview says the numbers are lines kept, not requests served.
+- **Filled in after the upgrade.** Totals are counted from the lines already stored, newest hour first, then from retained history back 7 days. A banner shows the progress while the charts fill in.
+- **What a deploy changed.** A deploy is the minute a new `version` (or `commit_sha`) takes most of the busiest environment's lines and keeps them for 3 minutes, so canaries and staging don't count. When 5xx or p95 jumps after one, the Overview says so, links to its first error and compares each route 20 minutes either side.
+- **Jobs tab.** One line per job attempt gives throughput, final failures, retries and queue wait p95, jobs per minute with a failure spike banded and named, and a table of jobs sorted by failures. A worker with no requests opens on Jobs.
+- **Errors tab.** Error lines (level error or fatal, a 5xx, or an error with no level) are grouped by `error.name` + `error.message` with ids and numbers stripped + the first app stack frame; without a stack, by the flow; a 5xx with no error object, by route and status. Each group shows its events over the window, its frames or what the line says, the routes it hit, a common field and the latest line. A 4xx and a job attempt the queue will retry stay out.
+- **Mute a group.** A muted group leaves Open and the tab count but still counts toward the error rate and shows in the stream. It comes back when its rate doubles or it shows up on a new version.
+- **Fields tab.** Every field the window's lines carried: its type, how many lines carry it, distinct values, an example and what quiet uses it for (join key, metric, deploy marker, error groups, or search only). Fields with mixed types are flagged. Click a field to filter the stream by it.
+- **What's new** lists the 0.2.0 changes, with a picture.
+- **Upgrading.** Nothing changes in the logs you send. On its first start, 0.2.0 counts the lines you already have (the local window, then up to 7 days of retained history), so expect some extra CPU and disk reads for a while on a busy install. The Overview says how far it has got.
+
 ## 0.1.7 (2026-12-05)
 
 The stream, flows and sources read the quiet-logging skill's lines the way they are written, checked against real lines from apps set up with the skill. The skill now writes the rate on sampled lines, ready for v0.2 metrics.

@@ -28,11 +28,11 @@ export function WhatsNewBanner({ className }: { className?: string }) {
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-medium text-foreground text-sm leading-5">
-          quiet is now v{RELEASE} · your lines, read the way you wrote them
+          quiet is now v{RELEASE} · metrics from your logs
         </span>
         <span className="text-[13px] text-muted-foreground leading-4.5">
-          Nothing changes in the logs you send. Retries, route titles and error messages now read the way the
-          quiet-logging skill writes them.
+          Nothing changes in the logs you send. Sources now chart requests, errors and latency from your lines, and add
+          Jobs, Errors and Fields tabs.
           {old.length > 0 &&
             ` ${old.length === 1 ? '1 source still uses' : `${old.length} sources still use`} the ${OLD_FORMAT} format.`}
         </span>

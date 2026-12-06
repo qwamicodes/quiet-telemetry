@@ -24,7 +24,7 @@ export function ReleasePicture({ kind, size }: { kind: Picture; size: 'sheet' | 
         style={panel}
         className="absolute flex h-[230px] w-[400px] origin-top-left flex-col gap-3 rounded-2xl bg-white p-5 shadow-[0_6px_20px_rgb(17_18_20/8%)] dark:bg-surface"
       >
-        {kind === 'phases' ? <Phases /> : kind === 'lines' ? <Lines /> : <Story />}
+        {kind === 'phases' ? <Phases /> : kind === 'lines' ? <Lines /> : kind === 'metrics' ? <Metrics /> : <Story />}
       </div>
     </div>
   )
@@ -128,6 +128,63 @@ function Lines() {
         <span className={cn(mono, 'text-foreground')}>GET /health → 200</span>
         <span className="flex-1" />
         <span className={cn(mono, 'rounded-full bg-brand/10 px-2 py-1 text-brand')}>sample_rate 0.1</span>
+      </div>
+    </>
+  )
+}
+
+/** Requests per minute for the v0.2.0 chart: a steady day with one busy stretch. */
+const REQUESTS = [
+  34, 36, 33, 38, 40, 37, 41, 39, 43, 42, 45, 44, 47, 52, 58, 61, 57, 50, 46, 44, 45, 43, 46, 48, 47, 49, 51, 50, 53,
+  52,
+]
+
+/** v0.2.0: metrics from logs — the source tabs, three cards, requests per minute and an error group. */
+function Metrics() {
+  const w = 360
+  const h = 38
+  const max = Math.max(...REQUESTS) * 1.15
+  const pts = REQUESTS.map((v, i) => [(i / (REQUESTS.length - 1)) * w, h - (v / max) * h] as const)
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  return (
+    <>
+      <div className="flex h-5 shrink-0 items-center gap-3.5 px-0.5 text-[11px]">
+        <span className="border-foreground border-b pb-0.5 font-medium text-foreground">Overview</span>
+        <span className="text-muted-foreground">Jobs 17</span>
+        <span className="text-muted-foreground">Errors 5</span>
+        <span className="text-muted-foreground">Fields 31</span>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        {[
+          ['Requests', '2,310 /min', 'text-foreground'],
+          ['Server errors', '0.41%', 'text-err-ink'],
+          ['Latency p95', '212ms', 'text-foreground'],
+        ].map(([t, v, tone]) => (
+          <span key={t} className="flex h-11 flex-1 flex-col justify-center gap-1 rounded-[9px] bg-hover px-2.5">
+            <span className="text-[9px] text-muted-foreground leading-none">{t}</span>
+            <span className={cn(mono, 'text-[13px]', tone)}>{v}</span>
+          </span>
+        ))}
+      </div>
+      <svg aria-hidden width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="block shrink-0 overflow-visible">
+        <path d={`${line} L${w},${h} L0,${h} Z`} fill="var(--soft-brand)" opacity={0.1} />
+        <path d={line} fill="none" stroke="var(--soft-brand)" strokeWidth={1.5} strokeLinejoin="round" />
+      </svg>
+      <div className="flex h-7 shrink-0 items-center gap-2.5 rounded-[9px] bg-row-error px-2">
+        <span className="size-1.5 shrink-0 rounded-full bg-status-err" />
+        <span className={cn(mono, 'text-err-ink')}>TypeError: Cannot read properties…</span>
+        <span className="flex-1" />
+        <span className="flex h-3 items-end gap-[2px]">
+          {[1, 1, 1, 2, 1, 1, 3, 5, 4, 2].map((v, i) => (
+            <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed bars
+              key={i}
+              className="w-[2px] bg-status-err"
+              style={{ height: `${v * 20}%` }}
+            />
+          ))}
+        </span>
+        <span className={cn(mono, 'text-muted-foreground')}>41</span>
       </div>
     </>
   )
