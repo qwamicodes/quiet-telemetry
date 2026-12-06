@@ -19,4 +19,9 @@ err5: number | null, err4: number | null,
 /**
  * Latency percentiles, ms; `null` with no `duration_ms`.
  */
-p50: number | null, p95: number | null, p99: number | null, };
+p50: number | null, p95: number | null, p99: number | null, 
+/**
+ * Request lines as written in the step, and those sampled without `sample_rate`
+ * (so the page can tell when a source started sending it).
+ */
+request_lines: number, unweighted: number, };

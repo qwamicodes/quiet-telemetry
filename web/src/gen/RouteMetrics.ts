@@ -13,6 +13,6 @@ method: string, route: string,
  */
 no_route: boolean, rpm: number, err5: number | null, err4: number | null, p50: number | null, p95: number | null, 
 /**
- * Requests per step (24 steps over the window), weighted.
+ * Requests per step (24 steps over the window, one per minute in a shorter zoom), weighted.
  */
 trend: Array<number>, };

@@ -50,7 +50,8 @@ function NavLink({
   return (
     <Link
       to={to}
-      activeOptions={{ exact: true }}
+      // Sub-views live in search params (storage ?tab / ?screen), so match on path only.
+      activeOptions={{ exact: true, includeSearch: false }}
       className="flex h-7 shrink-0 items-center gap-2.5 rounded-[9px] px-2.5 font-medium text-ink-2 text-xs outline-none hover:bg-sunken/60 focus-visible:ring-2 focus-visible:ring-ring/35 data-[status=active]:bg-surface data-[status=active]:text-foreground [&_svg]:size-3.5"
     >
       {icon}

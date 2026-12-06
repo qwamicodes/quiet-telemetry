@@ -76,11 +76,11 @@ export function useStreamStats(source: string | null, q: string | undefined) {
   return useQuery({ ...streamStatsQuery(source, q), placeholderData: keepPreviousData })
 }
 
-export function useSourceFields(name: string) {
+export function useSourceFields(name: string, sample = 1000) {
   return useQuery({
-    queryKey: ['source-fields', name],
+    queryKey: ['source-fields', name, sample],
     queryFn: ({ signal }) =>
-      fetchJson(`/api/sources/${encodeURIComponent(name)}/fields?sample=1000`, sourceFields, { signal }),
+      fetchJson(`/api/sources/${encodeURIComponent(name)}/fields?sample=${sample}`, sourceFields, { signal }),
     refetchInterval: 30_000,
   })
 }

@@ -78,7 +78,7 @@ export function MetricParts() {
           chart={
             <MetricChart
               label="Latency percentiles"
-              scale="log"
+              scale="sqrt"
               series={[
                 { values: p50, tone: 'faint' },
                 { values: p95, tone: 'brand' },
@@ -142,8 +142,8 @@ export function MetricParts() {
           chart={
             <MetricChart
               label="Latency percentiles, with a deploy"
-              scale="log"
-              deploys={[0.52]}
+              scale="sqrt"
+              deploys={[{ at: 0.52, label: '3f9a2c1' }]}
               series={[
                 { values: p50, tone: 'faint' },
                 { values: after(wave(24, 190, 3, 2), 13, -20), tone: 'brand' },

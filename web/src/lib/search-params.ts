@@ -121,6 +121,11 @@ export const sourceSearch = z.object({
   tab: z.enum(['rejected', 'malformed', 'settings', 'redaction', 'setup']).optional().catch(undefined),
   /** The edit sheet (06.3 / 06.13), open on this tab. */
   edit: z.enum(['general', 'ids', 'muted']).optional().catch(undefined),
+  /** Overview metrics window (01.x); 1h when absent. */
+  window: z.enum(['6h', '24h', '7d', '1h']).optional().catch(undefined),
+  /** A zoom (01.5): an exact range in unix ms, set by dragging across a chart. */
+  from: z.coerce.number().int().positive().optional().catch(undefined),
+  to: z.coerce.number().int().positive().optional().catch(undefined),
 })
 
 /** `/guide?tab=&source=` (boards v0.1.2-11.x). */

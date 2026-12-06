@@ -18,7 +18,7 @@ describe('metric chart', () => {
     const { container } = render(
       <MetricChart
         label="Server error rate"
-        deploys={[0.5]}
+        deploys={[{ at: 0.5 }]}
         series={[
           { values: [2, 3, 2], tone: 'warn', faint: true },
           { values: [1, 9, 1], tone: 'err', area: true },
@@ -63,6 +63,27 @@ describe('metric chart', () => {
     const log = draw('log')
     expect(log).toBeLessThan(draw('linear') - 5)
     expect(log).toBeGreaterThan(48)
+  })
+
+  it('square-root scale spreads p50, p95 and p99 through the card, like the latency board', () => {
+    const { container } = render(
+      <MetricChart
+        label="Latency"
+        scale="sqrt"
+        series={[
+          { values: [41, 41], tone: 'faint' },
+          { values: [212, 212], tone: 'brand' },
+          { values: [1500, 1500], tone: 'warn' },
+        ]}
+      />,
+    )
+    const [p50, p95, p99] = [...container.querySelectorAll('path[fill="none"]')].map((p) => ys(p.getAttribute('d'))[0])
+    // Lower y is higher up: p99 near the top, p95 lower-middle, p50 near the bottom, none touching an edge.
+    expect(p99).toBeLessThan(p95)
+    expect(p95).toBeLessThan(p50)
+    expect(p99).toBeGreaterThan(5)
+    expect(p50).toBeLessThan(58)
+    expect(p50 - p95).toBeGreaterThan(10)
   })
 
   it('a backfill hatches the start and says it is filling in', () => {

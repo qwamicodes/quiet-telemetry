@@ -34,6 +34,7 @@ export function DataTable<T>({
   loading,
   sample,
   empty,
+  footer,
   className,
 }: {
   title: string
@@ -55,6 +56,8 @@ export function DataTable<T>({
   sample?: T[]
   /** Shown instead of the rows when there are none. */
   empty?: ReactNode
+  /** Under the rows: "Show 21 more fields". */
+  footer?: ReactNode
   className?: string
 }) {
   const shown = loading && sample ? sample : rows
@@ -131,6 +134,7 @@ export function DataTable<T>({
           </table>
         </Skeleton>
       </div>
+      {!loading && footer}
     </section>
   )
 }
