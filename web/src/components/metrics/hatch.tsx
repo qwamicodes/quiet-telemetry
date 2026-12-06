@@ -11,7 +11,7 @@ export function Hatch({ children, className }: { children?: ReactNode; className
     <div
       className={cn(
         'relative flex items-center justify-center overflow-hidden rounded-xs bg-hover',
-        'bg-[repeating-linear-gradient(45deg,var(--color-chart-hatch)_0_2px,transparent_2px_6px)]',
+        'bg-[repeating-linear-gradient(45deg,var(--soft-chart-hatch)_0_2px,transparent_2px_6px)]',
         className,
       )}
     >
