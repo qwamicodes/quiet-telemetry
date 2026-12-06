@@ -1,13 +1,10 @@
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { PillToggle } from '@/components/metrics/pill-toggle'
 
 /** The windows a metric view can show. */
 export const RANGES = ['1h', '6h', '24h', '7d'] as const
 export type Range = (typeof RANGES)[number]
 
-/**
- * portal · soft · v0.2 → window picker: a sunken pill track 28 tall, 24px
- * pieces in 12px mono, the picked one white and medium.
- */
+/** portal · soft · v0.2 → the window picker: the mono pill switch over 1h / 6h / 24h / 7d. */
 export function RangePicker({
   value,
   onChange,
@@ -20,22 +17,12 @@ export function RangePicker({
   label?: string
 }) {
   return (
-    <ToggleGroup
-      aria-label={label}
-      value={[value]}
-      onValueChange={(v: string[]) => v[0] && onChange(v[0] as Range)}
-      variant="outline"
-      className="h-7 shrink-0 gap-0.5 rounded-full bg-sunken p-0.5"
-    >
-      {ranges.map((r) => (
-        <ToggleGroupItem
-          key={r}
-          value={r}
-          className="h-6 min-w-0 rounded-full px-2.5 font-mono font-normal text-small aria-pressed:font-medium data-[pressed]:font-medium"
-        >
-          {r}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+    <PillToggle
+      mono
+      label={label}
+      value={value}
+      onChange={onChange}
+      options={ranges.map((r) => ({ value: r, label: r }))}
+    />
   )
 }

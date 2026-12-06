@@ -22,13 +22,15 @@ export function LegendItem({
   children,
 }: {
   tone?: SeriesTone
-  /** `deploy` draws the dashed vertical rule used for version changes. */
-  marker?: 'line' | 'deploy'
+  /** `deploy` draws the dashed vertical rule used for version changes; `square` an 8px block for bars. */
+  marker?: 'line' | 'square' | 'deploy'
   children: ReactNode
 }) {
   return (
-    <span className="flex items-center gap-1">
-      {marker === 'deploy' ? (
+    <span className={cn('flex items-center', marker === 'square' ? 'gap-1.25' : 'gap-1')}>
+      {marker === 'square' ? (
+        <span aria-hidden className={cn('size-2 shrink-0 rounded-[2px]', SWATCH[tone])} />
+      ) : marker === 'deploy' ? (
         <span aria-hidden className="h-2.5 w-px shrink-0 border-muted-foreground border-l border-dashed" />
       ) : (
         <span aria-hidden className={cn('h-0.5 w-2 shrink-0', SWATCH[tone])} />
@@ -38,7 +40,7 @@ export function LegendItem({
   )
 }
 
-/** A row of legend items, 10px apart. */
-export function Legend({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('flex items-center gap-2.5', className)}>{children}</span>
+/** A row of legend items: 10px apart, 12px for the bar chart's squares. */
+export function Legend({ children, wide, className }: { children: ReactNode; wide?: boolean; className?: string }) {
+  return <span className={cn('flex items-center', wide ? 'gap-3' : 'gap-2.5', className)}>{children}</span>
 }
