@@ -119,7 +119,7 @@ export type SourcesSearch = z.infer<typeof sourcesSearch>
 /** `/sources/$name?tab=` */
 export const sourceSearch = z.object({
   tab: z
-    .enum(['overview', 'jobs', 'rejected', 'malformed', 'settings', 'redaction', 'setup'])
+    .enum(['overview', 'jobs', 'errors', 'rejected', 'malformed', 'settings', 'redaction', 'setup'])
     .optional()
     .catch(undefined),
   /** The edit sheet (06.3 / 06.13), open on this tab. */
@@ -129,6 +129,9 @@ export const sourceSearch = z.object({
   /** A zoom (01.5): an exact range in unix ms, set by dragging across a chart. */
   from: z.coerce.number().int().positive().optional().catch(undefined),
   to: z.coerce.number().int().positive().optional().catch(undefined),
+  /** The Errors tab (03): the group whose panel is open, and Open or Muted. */
+  group: z.string().max(32).optional().catch(undefined),
+  list: z.enum(['muted']).optional().catch(undefined),
 })
 
 /** `/guide?tab=&source=` (boards v0.1.2-11.x). */

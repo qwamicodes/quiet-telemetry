@@ -661,3 +661,285 @@ fn a_failure_spike_is_the_run_far_above_the_usual() {
         .spike
         .is_none());
 }
+
+// ---- error groups (page 03) ---------------------------------------------------------
+
+fn err_line(ts: i64, extra: &str) -> Line {
+    line(
+        "api",
+        &format!(r#"{{"time":{ts},"level":"error","request_id":"req_{ts}"{extra}}}"#),
+        ts,
+    )
+}
+
+fn stack(file: &str, line_no: u32) -> String {
+    format!(
+        r#","error":{{"name":"TypeError","message":"Cannot read properties of undefined (reading 'lineItems')","stack":"TypeError: Cannot read properties of undefined (reading 'lineItems')\n    at ReportBuilder.build (/app/src/reports/{file}:{line_no}:31)\n    at buildReport (/app/src/reports/route.ts:42:18)\n    at Layer.handle (/app/node_modules/express/lib/router/layer.js:95:5)"}}"#
+    )
+}
+
+fn groups_of(m: &Metrics, w: Window, now: i64) -> errors::SourceErrors {
+    m.source_errors("api", w, now).unwrap()
+}
+
+#[test]
+fn error_lines_group_by_fingerprint() {
+    let m = Metrics::memory(T0);
+    let route = r#","method":"GET","request":{"route":"/api/v1/reports/:id"},"status_code":500"#;
+    m.record(&[
+        // Same name, message and first app frame: one group, whatever the line number.
+        err_line(T0, &format!("{route}{}", stack("build.ts", 118))),
+        err_line(T0 + 1_000, &format!("{route}{}", stack("build.ts", 120))),
+        // Another file: another group.
+        err_line(T0 + 2_000, &format!("{route}{}", stack("range.ts", 19))),
+        // No stack: name + message (numbers stripped) + flow.
+        err_line(T0 + 3_000, r#","flow":"create_payment","error":{"name":"ProviderError","message":"timed out after 3000ms"}"#),
+        err_line(T0 + 4_000, r#","flow":"create_payment","error":{"name":"ProviderError","message":"timed out after 5000ms"}"#),
+        err_line(T0 + 5_000, r#","flow":"refund","error":{"name":"ProviderError","message":"timed out after 5000ms"}"#),
+        // A 5xx with no error object: route + status, whatever the level.
+        line("api", &req(T0 + 6_000, "/api/v1/reports/export", 503, 30_000), T0 + 6_000),
+        line("api", &req(T0 + 7_000, "/api/v1/reports/export", 503, 30_000), T0 + 7_000),
+        // Not error lines: a handled error at warn, a 404 at info, a 402 at
+        // error (the client's mistake), a retried job attempt.
+        line("api", &format!(r#"{{"time":{},"level":"error","status_code":402,"route":"/pay","error":{{"name":"PaymentError","message":"card declined"}}}}"#, T0 + 8_500), T0 + 8_500),
+        line("api", &format!(r#"{{"time":{},"level":"warn","status_code":200,"route":"/a","error":{{"name":"CacheError","message":"miss"}}}}"#, T0 + 8_000), T0 + 8_000),
+        line("api", &req(T0 + 9_000, "/a", 404, 2), T0 + 9_000),
+        line("api", &format!(r#"{{"time":{},"level":"error","job_id":"j1","attempt":1,"error":{{"code":"x"}},"retry":{{"retries_left":2}}}}"#, T0 + 10_000), T0 + 10_000),
+        // A failed job attempt with no level counts.
+        line("api", &format!(r#"{{"time":{},"flow":"send_email","job_id":"j2","attempt":3,"final":true,"error":{{"name":"EmailError","message":"smtp timed out"}}}}"#, T0 + 11_000), T0 + 11_000),
+    ]);
+    let e = groups_of(&m, Window::between(T0, T0 + HOUR_MS), T0 + HOUR_MS);
+    let got: Vec<_> = e
+        .open
+        .iter()
+        .map(|g| (g.title.as_str(), g.sub.as_str(), g.events, g.kind, g.status))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            // Most events first, then the most recent.
+            (
+                "503 Service Unavailable on GET /api/v1/reports/export",
+                "no error on the line · grouped by route and status",
+                2,
+                errors::ErrorKind::Status,
+                Some(503)
+            ),
+            (
+                "ProviderError: timed out after 5000ms",
+                "no stack · create_payment",
+                2,
+                errors::ErrorKind::NoStack,
+                None
+            ),
+            (
+                "TypeError: Cannot read properties of undefined (reading 'lineItems')",
+                "src/reports/build.ts:120",
+                2,
+                errors::ErrorKind::Stack,
+                Some(500)
+            ),
+            (
+                "EmailError: smtp timed out",
+                "no stack · send_email",
+                1,
+                errors::ErrorKind::NoStack,
+                None
+            ),
+            (
+                "ProviderError: timed out after 5000ms",
+                "no stack · refund",
+                1,
+                errors::ErrorKind::NoStack,
+                None
+            ),
+            (
+                "TypeError: Cannot read properties of undefined (reading 'lineItems')",
+                "src/reports/range.ts:19",
+                1,
+                errors::ErrorKind::Stack,
+                Some(500)
+            ),
+        ]
+    );
+    assert_eq!(e.open_events, 9);
+    let typeerr = &e.open[2];
+    assert_eq!((typeerr.first_seen, typeerr.last_seen), (T0, T0 + 1_000));
+    assert_eq!(typeerr.routes, 1);
+    assert_eq!(typeerr.histogram.len(), 24);
+    assert_eq!(typeerr.histogram[0], 2);
+    // Request lines: the three 5xx, the 200, the 404 and the 402 (and the
+    // two TypeError 500s on their route).
+    assert_eq!(e.request_lines, 8);
+}
+
+#[test]
+fn the_panel_shows_frames_or_fields_affected_routes_and_the_latest_line() {
+    let m = Metrics::memory(T0);
+    let mut lines = Vec::new();
+    for i in 0..4 {
+        let dealer = if i < 3 { 88 } else { 12 };
+        lines.push(err_line(
+            T0 + i * 1_000,
+            &format!(
+                r#","version":"3f9a2c1","duration_ms":3400,"dealer":{{"id":{dealer}}},"method":"GET","request":{{"route":"/api/v1/reports/:id"}},"status_code":500{}"#,
+                stack("build.ts", 118)
+            ),
+        ));
+    }
+    lines.push(err_line(
+        T0 + 9_000,
+        r#","flow":"create_payment","error":{"name":"ProviderError","code":"PROVIDER_UNAVAILABLE","message":"paystack: upstream 503","details":{"provider":"paystack","reason":"upstream_unavailable"},"cause":{"name":"FetchError","message":"503 Service Unavailable"}}"#,
+    ));
+    m.record(&lines);
+    let w = Window::between(T0, T0 + HOUR_MS);
+    let e = groups_of(&m, w, T0 + HOUR_MS);
+    let fp = e.open[0].fp.clone();
+    let d = m.error_group("api", &fp, w, T0 + HOUR_MS).unwrap().unwrap();
+    assert_eq!(
+        d.frames.as_deref(),
+        Some("TypeError: Cannot read properties of undefined (reading 'lineItems')\n  at ReportBuilder.build (/app/src/reports/build.ts:118:31)\n  at buildReport (/app/src/reports/route.ts:42:18)\n  at Layer.handle (/app/node_modules/express/lib/router/layer.js:95:5)")
+    );
+    assert_eq!(d.histogram.len(), 48);
+    assert_eq!(d.affected.len(), 1);
+    assert_eq!(
+        (
+            d.affected[0].route.as_str(),
+            d.affected[0].events,
+            d.affected[0].status
+        ),
+        ("GET /api/v1/reports/:id", 4, Some(500))
+    );
+    let c = d.common.unwrap();
+    assert_eq!(
+        (c.key.as_str(), c.value.as_str(), c.count, c.of),
+        ("dealer.id", "88", 3, 4)
+    );
+    let l = d.latest.unwrap();
+    assert_eq!(l.at, T0 + 3_000);
+    assert_eq!(
+        l.flow_id.as_deref(),
+        Some(format!("req_{}", T0 + 3_000).as_str())
+    );
+    assert_eq!(
+        (l.duration_ms, l.version.as_deref()),
+        (Some(3400.0), Some("3f9a2c1"))
+    );
+
+    let nostack = e
+        .open
+        .iter()
+        .find(|g| g.kind == errors::ErrorKind::NoStack)
+        .unwrap();
+    let d = m
+        .error_group("api", &nostack.fp, w, T0 + HOUR_MS)
+        .unwrap()
+        .unwrap();
+    assert_eq!(d.frames, None);
+    assert_eq!(
+        d.fields,
+        vec![
+            ("error.code".to_string(), "PROVIDER_UNAVAILABLE".to_string()),
+            (
+                "error.details".into(),
+                "provider: paystack · reason: upstream_unavailable".into()
+            ),
+            (
+                "error.cause".into(),
+                "FetchError: 503 Service Unavailable".into()
+            ),
+            ("flow".into(), "create_payment".into()),
+        ]
+    );
+    assert!(m
+        .error_group("api", "fp_nope", w, T0 + HOUR_MS)
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+fn a_muted_group_leaves_open_and_comes_back_when_its_rate_doubles_or_on_a_new_version() {
+    let day = 24 * HOUR_MS;
+    let now = T0 + day;
+    let m = Metrics::memory(T0);
+    let bad = |ts: i64, version: &str| {
+        err_line(
+            ts,
+            &format!(
+                r#","version":"{version}","flow":"orders","error":{{"name":"Error","message":"ECONNRESET: client aborted request"}}"#
+            ),
+        )
+    };
+    // 24 over the day before muting: 1 an hour.
+    m.record(
+        &(0..24)
+            .map(|h| bad(T0 + h * HOUR_MS + 2 * 60_000, "v1"))
+            .collect::<Vec<_>>(),
+    );
+    let w = Window::last(day, now);
+    let fp = groups_of(&m, w, now).open[0].fp.clone();
+    assert!(m
+        .mute_group("api", &fp, "kwaame", Some("clients on flaky data"), now)
+        .unwrap());
+    assert!(!m.mute_group("api", "fp_nope", "kwaame", None, now).unwrap());
+    let e = groups_of(&m, w, now);
+    assert!(e.open.is_empty());
+    assert_eq!(e.muted.len(), 1);
+    let mute = e.muted[0].mute.clone().unwrap();
+    assert_eq!(
+        (mute.by.as_str(), mute.note.as_deref()),
+        ("kwaame", Some("clients on flaky data"))
+    );
+    assert_eq!(e.muted_events, 24);
+    // An empty window points at the last open error and the day's groups.
+    assert_eq!(e.groups_24h, 0);
+
+    // Two more in the next hour is not double "1 an hour" by enough (needs 3+).
+    m.record(&[bad(now + 60_000, "v1"), bad(now + 120_000, "v1")]);
+    assert_eq!(groups_of(&m, w, now + 5 * 60_000).muted.len(), 1);
+    // A third is: back to Open.
+    m.record(&[bad(now + 180_000, "v1")]);
+    let e = groups_of(&m, Window::last(day, now + 5 * 60_000), now + 5 * 60_000);
+    assert_eq!((e.open.len(), e.muted.len()), (1, 0));
+
+    // Muted again, then the group shows up on a new version: back again.
+    let later = now + 3 * HOUR_MS;
+    m.mute_group("api", &fp, "kwaame", None, later).unwrap();
+    assert_eq!(
+        groups_of(&m, Window::last(day, later), later).muted.len(),
+        1
+    );
+    m.record(&[bad(later + 60_000, "v2")]);
+    let e = groups_of(&m, Window::last(day, later + 120_000), later + 120_000);
+    assert_eq!((e.open.len(), e.muted.len()), (1, 0));
+
+    // Unmuting by hand, and mutes survive a recount of the totals.
+    m.mute_group("api", &fp, "kwaame", None, later + 180_000)
+        .unwrap();
+    assert!(m.unmute_group("api", &fp).unwrap());
+    assert!(!m.unmute_group("api", &fp).unwrap());
+}
+
+#[test]
+fn a_quiet_window_points_at_the_last_error() {
+    let m = Metrics::memory(T0);
+    m.record(&[err_line(
+        T0 + 1_000,
+        r#","error":{"name":"TypeError","message":"x is undefined"}"#,
+    )]);
+    m.record(&[line(
+        "api",
+        &req(T0 + 2 * HOUR_MS, "/a", 200, 3),
+        T0 + 2 * HOUR_MS,
+    )]);
+    let now = T0 + 2 * HOUR_MS + 1_000;
+    let e = groups_of(&m, Window::last(HOUR_MS, now), now);
+    assert!(e.open.is_empty());
+    assert_eq!(e.request_lines, 1);
+    let last = e.last_error.unwrap();
+    assert_eq!(
+        (last.title.as_str(), last.at),
+        ("TypeError: x is undefined", T0 + 1_000)
+    );
+    assert_eq!(e.groups_24h, 1);
+}

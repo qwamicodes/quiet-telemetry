@@ -249,7 +249,6 @@ const groups: (ErrorGroup & { key: string; where: string; events: number; first:
       ['common field: report.format = pdf', '4 of 4'],
     ],
     latest: { at: '13:58:02', id: 'req_7c4e19', note: '30.0s · deploy 3f9a2c1' },
-    muted: false,
   },
 ]
 type G = (typeof groups)[number]

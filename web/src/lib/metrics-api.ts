@@ -1,23 +1,31 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import type { Range } from '@/components/metrics/range-picker'
 import type {
+  AffectedRoute,
   BackfillStatus,
+  CommonField,
   Deploy,
   DeployImpact,
+  ErrorGroupDetail,
+  ErrorGroupRow,
+  GroupMute,
   JobRow,
   JobSpike,
   JobStep,
   JobSummary,
+  LastError,
+  LatestError,
   MetricStep,
   MetricSummary,
   RouteImpact,
   RouteMetrics,
+  SourceErrors,
   SourceJobs,
   SourceMetrics,
   SourceRoutes,
 } from '@/gen'
-import { fetchJson } from '@/lib/api'
+import { fetchJson, sendJson } from '@/lib/api'
 
 const num = z.number()
 const maybe = z.number().nullable()
@@ -189,6 +197,103 @@ export function useSourceJobs(name: string, w: MetricsWindow, enabled = true) {
     refetchInterval: w.zoom ? false : 15_000,
     placeholderData: keepPreviousData,
     enabled,
+  })
+}
+
+const groupMute = z.object({
+  at: num,
+  by: z.string(),
+  note: z.string().nullable(),
+  reopen_per_bar: num,
+}) satisfies z.ZodType<GroupMute>
+const errorGroupRow = z.object({
+  fp: z.string(),
+  kind: z.enum(['stack', 'no_stack', 'status', 'message']),
+  title: z.string(),
+  sub: z.string(),
+  events: num,
+  histogram: z.array(num),
+  first_seen: num,
+  last_seen: num,
+  routes: num,
+  status: maybe,
+  mute: groupMute.nullable(),
+}) satisfies z.ZodType<ErrorGroupRow>
+const lastError = z.object({ title: z.string(), at: num }) satisfies z.ZodType<LastError>
+export const sourceErrors = z.object({
+  from: num,
+  to: num,
+  open: z.array(errorGroupRow),
+  muted: z.array(errorGroupRow),
+  open_events: num,
+  muted_events: num,
+  request_lines: num,
+  last_error: lastError.nullable(),
+  groups_24h: num,
+}) satisfies z.ZodType<SourceErrors>
+const affectedRoute = z.object({ route: z.string(), events: num, status: maybe }) satisfies z.ZodType<AffectedRoute>
+const commonField = z.object({
+  key: z.string(),
+  value: z.string(),
+  count: num,
+  of: num,
+}) satisfies z.ZodType<CommonField>
+const latestError = z.object({
+  at: num,
+  flow_id: z.string().nullable(),
+  line_id: num,
+  duration_ms: maybe,
+  version: z.string().nullable(),
+  message: z.string().nullable(),
+}) satisfies z.ZodType<LatestError>
+export const errorGroupDetail = z.object({
+  group: errorGroupRow,
+  histogram: z.array(num),
+  frames: z.string().nullable(),
+  fields: z.array(z.tuple([z.string(), z.string()])),
+  affected: z.array(affectedRoute),
+  common: commonField.nullable(),
+  latest: latestError.nullable(),
+  reopen_per_bar: maybe,
+}) satisfies z.ZodType<ErrorGroupDetail>
+
+const errorsPath = (name: string) => `/api/sources/${encodeURIComponent(name)}/errors`
+
+/** The Errors tab (03): groups in the window, open and muted. */
+export function useSourceErrors(name: string, w: MetricsWindow) {
+  return useQuery({
+    queryKey: ['source-errors', name, w.range, w.zoom?.from, w.zoom?.to],
+    queryFn: ({ signal }) => fetchJson(`${errorsPath(name)}?${windowQuery(w)}`, sourceErrors, { signal }),
+    refetchInterval: w.zoom ? false : 15_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** One group's panel; nothing while no group is picked. */
+export function useErrorGroup(name: string, fp: string | undefined, w: MetricsWindow) {
+  return useQuery({
+    queryKey: ['error-group', name, fp, w.range, w.zoom?.from, w.zoom?.to],
+    queryFn: ({ signal }) =>
+      fetchJson(`${errorsPath(name)}/${encodeURIComponent(fp ?? '')}?${windowQuery(w)}`, errorGroupDetail, { signal }),
+    enabled: !!fp,
+    refetchInterval: w.zoom ? false : 15_000,
+  })
+}
+
+/** Mute or unmute a group (03.2); the tab and panel read again after. */
+export function useMuteGroup(name: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ fp, mute, note }: { fp: string; mute: boolean; note?: string }) =>
+      sendJson(`${errorsPath(name)}/${encodeURIComponent(fp)}/mute`, {
+        method: mute ? 'POST' : 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: mute ? JSON.stringify({ note: note || null }) : undefined,
+      }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['source-errors', name] })
+      qc.invalidateQueries({ queryKey: ['error-group', name] })
+    },
   })
 }
 

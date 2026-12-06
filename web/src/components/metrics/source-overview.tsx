@@ -718,6 +718,16 @@ function ImpactBanner({ name, impact }: { name: string; impact: DeployImpact }) 
         <h3 className="font-semibold text-body text-ink">{title}</h3>
         <p className="text-ink-2 text-ui leading-[18px]">{parts.join(' and ')}.</p>
       </div>
+      {impact.errors && (
+        <Button
+          variant="secondary"
+          className="h-7 shrink-0 rounded-full bg-surface px-3 text-small hover:bg-hover"
+          nativeButton={false}
+          render={<Link to="/sources/$name" params={{ name }} search={{ tab: 'errors' }} />}
+        >
+          Open error groups
+        </Button>
+      )}
       <Button
         className="h-7 shrink-0 rounded-full px-3 text-small"
         nativeButton={false}

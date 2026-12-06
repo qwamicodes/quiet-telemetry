@@ -5,9 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   Bucket,
   DeployImpact,
+  ErrorGroupDetail,
+  ErrorGroupRow,
   Health,
   SettingsResponse,
   SourceActivity,
+  SourceErrors,
   SourceFields,
   SourceInfo,
   SourceJobs,
@@ -299,11 +302,84 @@ function jobsFixture(over: Partial<SourceJobs> = {}): SourceJobs {
 const NO_JOBS: Partial<SourceJobs> = { jobs: [], spike: null }
 let jobsFor: (source: string) => SourceJobs = () => jobsFixture(NO_JOBS)
 
+function groupRow(over: Partial<ErrorGroupRow> = {}): ErrorGroupRow {
+  return {
+    fp: 'fp_3e91c0',
+    kind: 'stack',
+    title: 'TypeError: Cannot read properties of undefined',
+    sub: 'src/reports/build.ts:118',
+    events: 41,
+    histogram: Array.from({ length: 24 }, (_, i) => (i > 18 ? 5 : 0)),
+    first_seen: NOW - 5 * 60_000,
+    last_seen: NOW - 60_000,
+    routes: 1,
+    status: 500,
+    mute: null,
+    ...over,
+  }
+}
+const nostack = groupRow({
+  fp: 'fp_9a17d4',
+  kind: 'no_stack',
+  title: 'paystack: upstream 503 Service Unavailable',
+  sub: 'no stack · create_payment',
+  events: 5,
+  status: 502,
+})
+function errorsFixture(over: Partial<SourceErrors> = {}): SourceErrors {
+  return {
+    from: NOW - 3_600_000,
+    to: NOW,
+    open: [groupRow(), nostack],
+    muted: [],
+    open_events: 46,
+    muted_events: 0,
+    request_lines: 13_860,
+    last_error: null,
+    groups_24h: 2,
+    ...over,
+  }
+}
+function detailFor(fp: string, rows: ErrorGroupRow[]): ErrorGroupDetail {
+  const group = rows.find((r) => r.fp === fp) ?? groupRow()
+  const stack = group.kind === 'stack'
+  return {
+    group,
+    histogram: Array.from({ length: 48 }, () => 1),
+    frames: stack ? "TypeError: … (reading 'lineItems')\n  at ReportBuilder.build (build.ts:118:31)" : null,
+    fields: stack
+      ? []
+      : [
+          ['error.code', 'PROVIDER_UNAVAILABLE'],
+          ['flow', 'create_payment'],
+        ],
+    affected: [
+      {
+        route: stack ? 'GET /api/v1/reports/:id' : 'POST /api/v1/payments/charge',
+        events: group.events,
+        status: group.status,
+      },
+    ],
+    common: stack ? { key: 'dealer.id', value: '88', count: 31, of: 41 } : null,
+    latest: {
+      at: NOW - 60_000,
+      flow_id: 'req_8f2a7d',
+      line_id: 7,
+      duration_ms: 3400,
+      version: '3f9a2c1',
+      message: 'paystack: upstream 503',
+    },
+    reopen_per_bar: group.mute ? 4 : null,
+  }
+}
+let errorsFor: (source: string) => SourceErrors = () => errorsFixture({ open: [], open_events: 0, groups_24h: 0 })
+
 beforeEach(() => {
   calls = []
   metricsFor = () => metricsFixture()
   impactFor = () => null
   jobsFor = () => jobsFixture(NO_JOBS)
+  errorsFor = () => errorsFixture({ open: [], open_events: 0, groups_24h: 0 })
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -322,6 +398,14 @@ beforeEach(() => {
       if (u.pathname.endsWith('/jobs') && u.pathname.startsWith('/api/sources/'))
         return json(jobsFor(decodeURIComponent(u.pathname.split('/')[3])))
       if (u.pathname.endsWith('/routes') && u.pathname.startsWith('/api/sources/')) return json(routesFixture)
+      if (u.pathname.startsWith('/api/sources/') && u.pathname.endsWith('/mute'))
+        return new Response(null, { status: 204 })
+      if (u.pathname.startsWith('/api/sources/') && u.pathname.endsWith('/errors'))
+        return json(errorsFor(decodeURIComponent(u.pathname.split('/')[3])))
+      if (u.pathname.startsWith('/api/sources/') && u.pathname.includes('/errors/')) {
+        const e = errorsFor(decodeURIComponent(u.pathname.split('/')[3]))
+        return json(detailFor(decodeURIComponent(u.pathname.split('/')[5]), [...e.open, ...e.muted]))
+      }
       if (url.endsWith('/activity')) return json(activity)
       if (url.startsWith('/api/search')) {
         const n = Number(u.searchParams.get('buckets') ?? 0)
@@ -693,6 +777,97 @@ describe('source detail (06.2 / 06.4 / 06.5)', () => {
       q: 'flow:"notify_job"',
       view: 'lines',
     })
+  })
+
+  it('errors tab: groups, the first one open with its frames, affected routes and latest line (03.1)', async () => {
+    const user = userEvent.setup()
+    errorsFor = () => errorsFixture()
+    const router = renderAt('/sources/legivent-api?tab=errors&window=24h')
+    const panel = await screen.findByRole('complementary', { name: /Error group: TypeError/ }, { timeout: 5000 })
+    expect(screen.getByRole('tab', { name: 'Errors 2' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(/46 events in 24h/)).toBeInTheDocument()
+    await waitFor(() => expect(panel).toHaveTextContent('fp_3e91c0 · 41 events · since'))
+    expect(panel).toHaveTextContent('at ReportBuilder.build (build.ts:118:31)')
+    expect(panel).toHaveTextContent('common field: dealer.id = 88')
+    expect(panel).toHaveTextContent('31 of 41')
+    expect(panel).toHaveTextContent('3.4s · deploy 3f9a2c1')
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('src/reports/build.ts:118 · 1 route · 500')).toBeInTheDocument()
+
+    // 03.3: a group without a stack shows what its line says.
+    await user.click(within(table).getByRole('row', { name: nostack.title }))
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ group: 'fp_9a17d4' }))
+    const other = await screen.findByRole('complementary', { name: /Error group: paystack/ })
+    await waitFor(() => expect(other).toHaveTextContent('What the line says · no error.stack on these lines'))
+    expect(within(other).getByText('PROVIDER_UNAVAILABLE').tagName).toBe('DD')
+    expect(other).toHaveTextContent('first seen')
+
+    await user.click(within(other).getByRole('button', { name: 'Filter stream' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(router.state.location.search).toMatchObject({
+      source: 'legivent-api',
+      q: 'error.message:"paystack: upstream 503"',
+    })
+  })
+
+  it('muting a group sends it to Muted, where it says who muted it and offers unmute (03.2)', async () => {
+    const user = userEvent.setup()
+    errorsFor = () => errorsFixture()
+    renderAt('/sources/legivent-api?tab=errors')
+    const panel = await screen.findByRole('complementary', { name: /Error group: TypeError/ }, { timeout: 5000 })
+    // What the server answers once the group is muted.
+    errorsFor = () =>
+      errorsFixture({
+        open: [nostack],
+        muted: [
+          groupRow({ mute: { at: NOW - 3 * 86_400_000, by: 'kwaame', note: 'flaky clients', reopen_per_bar: 4 } }),
+        ],
+        muted_events: 41,
+      })
+    await user.click(within(panel).getByRole('button', { name: 'Mute group' }))
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        url: '/api/sources/legivent-api/errors/fp_3e91c0/mute',
+        method: 'POST',
+        body: { note: null },
+      }),
+    )
+    await user.click(await screen.findByRole('button', { name: /^Muted/ }))
+    const muted = await screen.findByRole('complementary', { name: /Error group: TypeError/ }, { timeout: 5000 })
+    await waitFor(() => expect(muted).toHaveTextContent('Muted by kwaame on'))
+    expect(muted).toHaveTextContent('“flaky clients”. Comes back if it doubles.')
+    expect(muted).toHaveTextContent('unmutes at 2× rate')
+    expect(screen.getByText(/Muting only hides the group from Open/)).toBeInTheDocument()
+    await user.click(within(muted).getByRole('button', { name: 'Unmute' }))
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        url: '/api/sources/legivent-api/errors/fp_3e91c0/mute',
+        method: 'DELETE',
+        body: null,
+      }),
+    )
+  })
+
+  it('no errors in the window: what came in, the last error, and the way to the last 24h (03.5)', async () => {
+    const user = userEvent.setup()
+    errorsFor = () =>
+      errorsFixture({
+        open: [],
+        open_events: 0,
+        muted: [groupRow({ mute: { at: NOW - 86_400_000, by: 'kwaame', note: null, reopen_per_bar: 1 } })],
+        muted_events: 38,
+        last_error: { title: 'TypeError: Cannot read properties of undefined', at: NOW - 2 * 3_600_000 },
+        groups_24h: 5,
+      })
+    const router = renderAt('/sources/legivent-api?tab=errors')
+    const none = await screen.findByRole('region', { name: 'No errors' }, { timeout: 5000 })
+    expect(none).toHaveTextContent('No errors in the last hour')
+    expect(none).toHaveTextContent('13,860 request lines came in and none had an error or a 5xx.')
+    expect(none).toHaveTextContent('The last error was TypeError: Cannot read properties of undefined, at')
+    expect(none).toHaveTextContent('Muted groups are not counted here; 38 muted events came in this hour.')
+    expect(screen.getByRole('tab', { name: 'Errors 0' })).toBeInTheDocument()
+    await user.click(within(none).getByRole('button', { name: 'Show last 24h · 5 groups' }))
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ window: '24h' }))
   })
 
   it('a pure worker opens on Jobs instead of not enough structure (02.2)', async () => {

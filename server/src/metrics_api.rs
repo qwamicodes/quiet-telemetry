@@ -1,14 +1,16 @@
 //! `GET /api/sources/:name/metrics` and `/routes`: the Overview's cards and
-//! routes table (board 01), read from the per-minute totals (`metrics.rs`).
+//! routes table (board 01), read from the per-minute totals (`metrics.rs`);
+//! `/jobs` (page 02) and `/errors` with group muting (page 03).
 
 use crate::api::AppState;
+use crate::auth::Viewer;
 use crate::metrics::{Window, IMPACT_SPAN_MS, MINUTE_MS};
 use crate::search::{field_at, Order, SearchQuery};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashMap;
@@ -19,6 +21,12 @@ pub fn routes() -> Router<AppState> {
         .route("/api/sources/:name/routes", get(routes_table))
         .route("/api/sources/:name/deploy-impact", get(deploy_impact))
         .route("/api/sources/:name/jobs", get(jobs))
+        .route("/api/sources/:name/errors", get(errors))
+        .route("/api/sources/:name/errors/:fp", get(error_group))
+        .route(
+            "/api/sources/:name/errors/:fp/mute",
+            axum::routing::post(mute_group).delete(unmute_group),
+        )
 }
 
 /// `window=1h|6h|24h|7d` (default 1h), or an exact `from`/`to` (unix ms) after a zoom.
@@ -203,6 +211,94 @@ async fn jobs(
     Json(out).into_response()
 }
 
+/// The Errors tab (page 03): groups in the window, open and muted.
+async fn errors(
+    State(s): State<AppState>,
+    Path(name): Path<String>,
+    Query(p): Query<WindowParams>,
+) -> Response {
+    let w = match window(&p) {
+        Ok(w) => w,
+        Err(msg) => return bad(msg),
+    };
+    let m = s.pipeline.metrics().clone();
+    let now = chrono::Utc::now().timestamp_millis();
+    match tokio::task::spawn_blocking(move || m.source_errors(&name, w, now)).await {
+        Ok(Ok(v)) => Json(v).into_response(),
+        Ok(Err(e)) => failed(e),
+        Err(e) => failed(e.into()),
+    }
+}
+
+/// One group's panel: histogram, evidence, affected routes, latest line.
+async fn error_group(
+    State(s): State<AppState>,
+    Path((name, fp)): Path<(String, String)>,
+    Query(p): Query<WindowParams>,
+) -> Response {
+    let w = match window(&p) {
+        Ok(w) => w,
+        Err(msg) => return bad(msg),
+    };
+    let m = s.pipeline.metrics().clone();
+    let now = chrono::Utc::now().timestamp_millis();
+    match tokio::task::spawn_blocking(move || m.error_group(&name, &fp, w, now)).await {
+        Ok(Ok(Some(v))) => Json(v).into_response(),
+        Ok(Ok(None)) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "no such error group in this window" })),
+        )
+            .into_response(),
+        Ok(Err(e)) => failed(e),
+        Err(e) => failed(e.into()),
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct MuteBody {
+    note: Option<String>,
+}
+
+/// Mute a group (03.2): hidden from Open until its rate doubles or it shows
+/// up on a new version. Its lines still count and still show in the stream.
+async fn mute_group(
+    State(s): State<AppState>,
+    Extension(v): Extension<Viewer>,
+    Path((name, fp)): Path<(String, String)>,
+    body: Option<Json<MuteBody>>,
+) -> Response {
+    let note = body
+        .and_then(|b| b.0.note)
+        .map(|n| n.chars().take(280).collect::<String>());
+    let m = s.pipeline.metrics().clone();
+    let now = chrono::Utc::now().timestamp_millis();
+    let by = v.user.name.clone();
+    match tokio::task::spawn_blocking(move || m.mute_group(&name, &fp, &by, note.as_deref(), now))
+        .await
+    {
+        Ok(Ok(true)) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Ok(false)) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "no such error group" })),
+        )
+            .into_response(),
+        Ok(Err(e)) => failed(e),
+        Err(e) => failed(e.into()),
+    }
+}
+
+async fn unmute_group(
+    State(s): State<AppState>,
+    Path((name, fp)): Path<(String, String)>,
+) -> Response {
+    let m = s.pipeline.metrics().clone();
+    match tokio::task::spawn_blocking(move || m.unmute_group(&name, &fp)).await {
+        Ok(Ok(_)) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Err(e)) => failed(e),
+        Err(e) => failed(e.into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,6 +406,74 @@ mod tests {
         assert_eq!(v["spike"]["job"], "notify_job");
         assert_eq!(v["spike"]["error"], "provider_502");
         assert_eq!(v["jobs"][0]["name"], "notify_job");
+    }
+
+    async fn send(app: &axum::Router, method: &str, uri: &str) -> StatusCode {
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(uri)
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"note":"flaky clients"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+            .status()
+    }
+
+    #[tokio::test]
+    async fn error_groups_list_open_a_panel_and_mute() {
+        let p = Pipeline::new(Arc::new(MemoryStore::new(1000)), Hub::new());
+        let now = chrono::Utc::now().timestamp_millis();
+        let raws: Vec<RawLine> = (0..3)
+            .map(|i| {
+                RawLine::new(
+                    format!(
+                        r#"{{"time":{},"level":"error","flow":"create_payment","request_id":"req_{i}","error":{{"name":"ProviderError","code":"PROVIDER_UNAVAILABLE","message":"paystack: upstream 503"}}}}"#,
+                        now - i
+                    ),
+                    "api",
+                    now - i,
+                )
+            })
+            .collect();
+        p.ingest(SourceKind::Http, raws).await.unwrap();
+        let state = AppState::new(
+            p,
+            Arc::new(Mutex::new(crate::receiver::DockerStatus::Disabled)),
+        )
+        .auth_off();
+        let app = crate::api::router(state);
+        let (st, v) = call(&app, "/api/sources/api/errors?window=1h").await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(v["open"][0]["events"], 3);
+        assert_eq!(v["open"][0]["kind"], "no_stack");
+        let fp = v["open"][0]["fp"].as_str().unwrap().to_string();
+
+        let (st, d) = call(&app, &format!("/api/sources/api/errors/{fp}?window=1h")).await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(
+            d["fields"][0],
+            serde_json::json!(["error.code", "PROVIDER_UNAVAILABLE"])
+        );
+        assert_eq!(d["latest"]["flow_id"], "req_0");
+        let (st, _) = call(&app, "/api/sources/api/errors/fp_nope?window=1h").await;
+        assert_eq!(st, StatusCode::NOT_FOUND);
+
+        let mute = format!("/api/sources/api/errors/{fp}/mute");
+        assert_eq!(send(&app, "POST", &mute).await, StatusCode::NO_CONTENT);
+        let (_, v) = call(&app, "/api/sources/api/errors?window=1h").await;
+        assert_eq!(v["open"].as_array().unwrap().len(), 0);
+        assert_eq!(v["muted"][0]["mute"]["note"], "flaky clients");
+        assert_eq!(send(&app, "DELETE", &mute).await, StatusCode::NO_CONTENT);
+        let (_, v) = call(&app, "/api/sources/api/errors?window=1h").await;
+        assert_eq!(v["open"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            send(&app, "POST", "/api/sources/api/errors/fp_nope/mute").await,
+            StatusCode::NOT_FOUND
+        );
     }
 
     #[tokio::test]

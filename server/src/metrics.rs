@@ -345,11 +345,12 @@ impl JobAcc {
 struct Versions {
     versions: VersionMap,
     jobs: HashMap<(String, String, i64), JobAcc>,
+    errors: errors::ErrorTally,
 }
 
 impl Versions {
     fn is_empty(&self) -> bool {
-        self.versions.is_empty() && self.jobs.is_empty()
+        self.versions.is_empty() && self.jobs.is_empty() && self.errors.is_empty()
     }
 }
 
@@ -381,6 +382,14 @@ fn tally(lines: &[Line], acc: &mut HashMap<Key, Acc>, side: &mut Versions) {
             if let Some(r) = j.run {
                 e.run.add(r, j.weight);
             }
+        }
+        let retried = o
+            .job
+            .as_ref()
+            .is_some_and(|j| j.outcome == Outcome::Retried);
+        let req = o.request.as_ref().map(|r| (r.route.as_str(), r.status));
+        if let Some(e) = errors::observe(l, req, retried) {
+            side.errors.add(l, e, o.minute);
         }
         let total = acc
             .entry((l.source.clone(), TOTAL.to_string(), o.minute))
@@ -436,8 +445,9 @@ impl Progress {
 }
 
 /// Bumped whenever what a line adds to the totals changes; older totals are
-/// recounted from the stored lines (2: jobs and per-minute versions).
-const COUNTING_VERSION: i64 = 2;
+/// recounted from the stored lines (2: jobs and per-minute versions; 3:
+/// error groups; 4: error groups leave out 4xx).
+const COUNTING_VERSION: i64 = 4;
 
 /// How far back the backfill reaches: the longest window the Overview shows.
 pub const DEEPEST_MS: i64 = 7 * 24 * HOUR_MS;
@@ -501,6 +511,7 @@ impl Metrics {
 
     fn with_conn(conn: Connection, now: i64) -> anyhow::Result<Self> {
         conn.execute_batch(SCHEMA)?;
+        conn.execute_batch(errors::SCHEMA)?;
         // What is counted changed (jobs, per-minute versions): start over and
         // let the backfill recount every stored line the new way, so requests,
         // deploys and jobs agree and nothing is counted twice.
@@ -514,6 +525,7 @@ impl Metrics {
                 "DELETE FROM metric_minutes; DELETE FROM metric_versions; DELETE FROM metric_jobs;
                  DELETE FROM metric_meta;",
             )?;
+            conn.execute_batch(errors::RESET)?;
             conn.execute(
                 "INSERT INTO metric_meta (k, v) VALUES ('schema', ?1)",
                 [COUNTING_VERSION],
@@ -584,6 +596,7 @@ impl Metrics {
                 [now - KEEP_MS],
             )?;
             db.execute("DELETE FROM metric_jobs WHERE minute < ?1", [now - KEEP_MS])?;
+            errors::prune(&db, now)?;
             *last = now;
         }
         Ok(())
@@ -903,6 +916,7 @@ fn write(db: &mut Connection, acc: &HashMap<Key, Acc>, versions: &Versions) -> a
             ver.execute(params![s, m, v, *n as i64])?;
         }
     }
+    errors::write(&tx, &versions.errors)?;
     tx.commit()?;
     Ok(())
 }
@@ -1808,6 +1822,8 @@ impl Metrics {
         Ok(None)
     }
 }
+
+pub mod errors;
 
 #[cfg(test)]
 mod tests;
