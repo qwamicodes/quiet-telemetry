@@ -9,6 +9,8 @@ import type {
   DeployImpact,
   ErrorGroupDetail,
   ErrorGroupRow,
+  FieldStat,
+  FieldUse,
   GroupMute,
   JobRow,
   JobSpike,
@@ -21,6 +23,7 @@ import type {
   RouteImpact,
   RouteMetrics,
   SourceErrors,
+  SourceFieldStats,
   SourceJobs,
   SourceMetrics,
   SourceRoutes,
@@ -294,6 +297,42 @@ export function useMuteGroup(name: string) {
       qc.invalidateQueries({ queryKey: ['source-errors', name] })
       qc.invalidateQueries({ queryKey: ['error-group', name] })
     },
+  })
+}
+
+const fieldUse = z.object({
+  kind: z.enum(['metric', 'join', 'search', 'conflict']),
+  label: z.string(),
+}) satisfies z.ZodType<FieldUse>
+const fieldStat = z.object({
+  key: z.string(),
+  kind: z.string(),
+  mixed: z.boolean(),
+  contract: z.boolean(),
+  error: z.boolean(),
+  coverage: num,
+  distinct: maybe,
+  example: z.string(),
+  used_for: fieldUse,
+}) satisfies z.ZodType<FieldStat>
+export const sourceFieldStats = z.object({
+  from: num,
+  to: num,
+  lines: num,
+  read: num,
+  fields: z.array(fieldStat),
+}) satisfies z.ZodType<SourceFieldStats>
+
+/** The Fields tab (04.1): every field the window's lines carried. */
+export function useFieldStats(name: string, w: MetricsWindow) {
+  return useQuery({
+    queryKey: ['field-stats', name, w.range, w.zoom?.from, w.zoom?.to],
+    queryFn: ({ signal }) =>
+      fetchJson(`/api/sources/${encodeURIComponent(name)}/field-stats?${windowQuery(w)}`, sourceFieldStats, {
+        signal,
+      }),
+    refetchInterval: w.zoom ? false : 30_000,
+    placeholderData: keepPreviousData,
   })
 }
 

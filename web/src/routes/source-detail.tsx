@@ -19,6 +19,7 @@ import {
 import { type FormEvent, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SourceErrorsTab } from '@/components/metrics/source-errors'
+import { SourceFieldsTab } from '@/components/metrics/source-fields'
 import { SourceJobsTab } from '@/components/metrics/source-jobs'
 import { SourceOverview } from '@/components/metrics/source-overview'
 import { SourceEditSheet } from '@/components/mute/source-edit-sheet'
@@ -54,7 +55,7 @@ import { kindLabel } from '@/lib/connect'
 import { copy } from '@/lib/copy'
 import { fmtBytes, fmtClock, fmtCount, fmtPct, fmtWindow, isRecent } from '@/lib/format'
 import { patchSetup } from '@/lib/guide'
-import { useSourceErrors, useSourceJobs, useSourceMetrics } from '@/lib/metrics-api'
+import { useFieldStats, useSourceErrors, useSourceJobs, useSourceMetrics } from '@/lib/metrics-api'
 import {
   DEFAULT_SOURCE_SETTINGS,
   HOUR,
@@ -75,7 +76,16 @@ import { cn } from '@/lib/utils'
 
 const route = getRouteApi('/sources/$name')
 
-export type SourceTab = 'overview' | 'jobs' | 'errors' | 'rejected' | 'malformed' | 'settings' | 'redaction' | 'setup'
+export type SourceTab =
+  | 'overview'
+  | 'jobs'
+  | 'errors'
+  | 'fields'
+  | 'rejected'
+  | 'malformed'
+  | 'settings'
+  | 'redaction'
+  | 'setup'
 
 /** `/sources/$name` (boards v0.1-06.2 / 06.5 / 06.6): overview, rejected requests, per-source settings. */
 export function SourceDetailPage() {
@@ -89,6 +99,8 @@ export function SourceDetailPage() {
   const jobCount = jobs?.jobs.length ?? 0
   // Error groups (03): open groups in the window, always a tab.
   const errorGroups = useSourceErrors(name, { range, zoom }).data
+  // Fields (04.1): what the window's lines carried.
+  const fieldStats = useFieldStats(name, { range, zoom }).data
   const pureWorker = jobCount > 0 && requests?.summary.request_lines === 0
   const tab: SourceTab = picked ?? (pureWorker ? 'jobs' : 'overview')
   const navigate = route.useNavigate()
@@ -125,6 +137,7 @@ export function SourceDetailPage() {
     ['overview', 'Overview'],
     ...(jobCount > 0 ? ([['jobs', `Jobs ${jobCount}`]] as [SourceTab, string][]) : []),
     ['errors', `Errors ${errorGroups ? errorGroups.open.length : ''}`.trim()],
+    ['fields', `Fields ${fieldStats ? fieldStats.fields.length : ''}`.trim()],
     ['rejected', `Rejected ${activity ? fmtCount(activity.rejections.reduce((a, r) => a + r.count, 0)) : ''}`],
     // "Malformed", not the board's "Dropped": these lines are stored (as raw
     // text). Dropped records need server work (they are never stored).
@@ -254,6 +267,7 @@ export function SourceDetailPage() {
       {tab === 'overview' && <SourceOverview name={name} info={info} range={range} zoom={zoom} />}
       {tab === 'jobs' && <SourceJobsTab name={name} range={range} zoom={zoom} />}
       {tab === 'errors' && <SourceErrorsTab name={name} range={range} zoom={zoom} />}
+      {tab === 'fields' && <SourceFieldsTab name={name} range={range} zoom={zoom} />}
       {tab === 'rejected' && <Rejected name={name} info={info} rejecting={rejecting} />}
       {tab === 'malformed' && <MalformedPanel name={name} />}
       {(tab === 'settings' || tab === 'redaction') && settings && (

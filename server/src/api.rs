@@ -170,6 +170,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::export_jobs::routes())
         .merge(crate::stream_api::routes())
         .merge(crate::metrics_api::routes())
+        .merge(crate::field_stats::routes())
         .merge(crate::lint::routes())
         .merge(crate::format::routes())
         .merge(crate::whats_new::routes())

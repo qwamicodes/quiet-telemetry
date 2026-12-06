@@ -119,7 +119,7 @@ export type SourcesSearch = z.infer<typeof sourcesSearch>
 /** `/sources/$name?tab=` */
 export const sourceSearch = z.object({
   tab: z
-    .enum(['overview', 'jobs', 'errors', 'rejected', 'malformed', 'settings', 'redaction', 'setup'])
+    .enum(['overview', 'jobs', 'errors', 'fields', 'rejected', 'malformed', 'settings', 'redaction', 'setup'])
     .optional()
     .catch(undefined),
   /** The edit sheet (06.3 / 06.13), open on this tab. */

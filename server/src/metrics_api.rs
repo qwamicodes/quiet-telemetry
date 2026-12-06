@@ -39,7 +39,7 @@ pub struct WindowParams {
 
 const HOUR: i64 = 3_600_000;
 
-fn window(p: &WindowParams) -> Result<Window, &'static str> {
+pub fn window(p: &WindowParams) -> Result<Window, &'static str> {
     let now = chrono::Utc::now().timestamp_millis();
     if let (Some(from), Some(to)) = (p.from, p.to) {
         if to <= from || to - from > 8 * 24 * HOUR {
