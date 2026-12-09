@@ -47,7 +47,7 @@ Most log tools hand you a firehose and a query language. quiet assumes your app 
 - **Private by default.** Secrets are redacted before anything is stored, every page needs sign-in, and your data stays on your host or your own bucket.
 
 > [!NOTE]
-> **Latest:** [v0.2.0](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.2.0) brings metrics from your logs: every source charts requests, errors and latency, says what a deploy changed, and adds Jobs, Errors and Fields tabs. See the [CHANGELOG](CHANGELOG.md).
+> **Latest:** [v0.2.1](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.2.1) fixes the blank Diagram tab on a flow step. [v0.2.0](https://github.com/qwamicodes/quiet-telemetry/releases/tag/v0.2.0) brought metrics from your logs: every source charts requests, errors and latency, says what a deploy changed, and adds Jobs, Errors and Fields tabs. See the [CHANGELOG](CHANGELOG.md).
 
 ## Quick start
 
