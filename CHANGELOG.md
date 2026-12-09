@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 (2026-12-09)
+
+A fix for the line diagram.
+
+- **The Diagram tab draws again.** Opening a flow step's Diagram tab showed the loading placeholder, then nothing: since 0.2.0 the diagram's canvas collapsed to 0px tall once it loaded. It now fills the card, wide or full screen.
+
+Nothing changes in the logs you send.
+
 ## 0.2.0 (2026-12-06)
 
 Metrics from your logs. quiet counts per-minute totals from the lines your apps already send, with no agent or metrics pipeline, and every source gets an Overview with charts plus Jobs, Errors and Fields tabs.

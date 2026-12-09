@@ -9,7 +9,7 @@ import type { GuideTab } from '@/lib/search-params'
  * A release newer than this build is only known from GitHub (Settings →
  * About → Check for updates) and shows its notes as plain bullets.
  */
-export type Picture = 'phases' | 'story' | 'lines' | 'metrics'
+export type Picture = 'phases' | 'story' | 'lines' | 'metrics' | 'diagram'
 
 export interface ReleaseItem {
   title: string
@@ -43,6 +43,18 @@ export interface ReleaseNotes {
 const TAG_URL = (v: string) => `https://github.com/qwamicodes/quiet-telemetry/releases/tag/v${v}`
 
 const NOTES: Omit<ReleaseNotes, 'url'>[] = [
+  {
+    version: '0.2.1',
+    date: '9 Dec 2026',
+    title: 'The line diagram draws again',
+    picture: 'diagram',
+    fixed: [
+      {
+        title: 'A flow step’s Diagram tab shows the diagram once it loads',
+        text: 'Since 0.2.0 it stayed blank after the loading placeholder.',
+      },
+    ],
+  },
   {
     version: '0.2.0',
     date: '6 Dec 2026',

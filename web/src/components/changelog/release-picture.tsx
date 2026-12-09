@@ -24,7 +24,17 @@ export function ReleasePicture({ kind, size }: { kind: Picture; size: 'sheet' | 
         style={panel}
         className="absolute flex h-[230px] w-[400px] origin-top-left flex-col gap-3 rounded-2xl bg-white p-5 shadow-[0_6px_20px_rgb(17_18_20/8%)] dark:bg-surface"
       >
-        {kind === 'phases' ? <Phases /> : kind === 'lines' ? <Lines /> : kind === 'metrics' ? <Metrics /> : <Story />}
+        {kind === 'phases' ? (
+          <Phases />
+        ) : kind === 'lines' ? (
+          <Lines />
+        ) : kind === 'metrics' ? (
+          <Metrics />
+        ) : kind === 'diagram' ? (
+          <Diagram />
+        ) : (
+          <Story />
+        )}
       </div>
     </div>
   )
@@ -185,6 +195,67 @@ function Metrics() {
           ))}
         </span>
         <span className={cn(mono, 'text-muted-foreground')}>41</span>
+      </div>
+    </>
+  )
+}
+
+/** v0.2.1: a flow step's Diagram tab, drawn again — the line node and its request node, linked. */
+function Diagram() {
+  const node = (title: string, rows: [string, string][], className: string) => (
+    <span
+      className={cn(
+        'absolute flex flex-col overflow-clip rounded-[9px] border border-line bg-white dark:bg-surface',
+        className,
+      )}
+    >
+      <span className="flex h-[22px] items-center justify-between bg-hover px-2">
+        <span className={cn(mono, 'text-[10px] text-foreground')}>{title}</span>
+        <span className={cn(mono, 'text-[9px] text-muted-foreground')}>{rows.length} keys</span>
+      </span>
+      {rows.map(([k, v]) => (
+        <span key={k} className="flex h-[19px] items-center gap-2 px-2">
+          <span className={cn(mono, 'text-[10px] text-muted-foreground')}>{k}</span>
+          <span className={cn(mono, 'text-[10px] text-foreground')}>{v}</span>
+        </span>
+      ))}
+    </span>
+  )
+  return (
+    <>
+      <div className="flex h-5 shrink-0 items-center gap-3.5 px-0.5 text-[11px]">
+        <span className="text-muted-foreground">Fields</span>
+        <span className="text-muted-foreground">JSON</span>
+        <span className="text-muted-foreground">Raw</span>
+        <span className="border-foreground border-b pb-0.5 font-medium text-foreground">Diagram</span>
+        <span className="flex-1" />
+        <span className="flex h-5 items-center gap-1 rounded-full bg-ok-bg px-2 font-medium text-[11px] text-ok-ink">
+          <span className="size-1.5 rounded-full bg-status-ok" />
+          drawn
+        </span>
+      </div>
+      <div className="relative flex-1 rounded-[11px] bg-[radial-gradient(var(--color-track)_1px,transparent_1px)] [background-size:12px_12px]">
+        <svg aria-hidden width={360} height={150} className="absolute inset-0 block overflow-visible">
+          <path d="M162,58 C188,58 186,96 211,96" fill="none" stroke="var(--soft-brand)" strokeWidth={1.5} />
+          <circle cx={211} cy={96} r={2.5} fill="var(--soft-brand)" />
+        </svg>
+        {node(
+          'line',
+          [
+            ['status_code', '200'],
+            ['duration_ms', '41'],
+            ['msg', 'request'],
+          ],
+          'top-4 left-3 w-[150px]',
+        )}
+        {node(
+          'request',
+          [
+            ['method', 'GET'],
+            ['route', '/orders/:user'],
+          ],
+          'top-[66px] left-[214px] w-[136px]',
+        )}
       </div>
     </>
   )
