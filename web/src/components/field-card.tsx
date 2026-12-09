@@ -801,7 +801,14 @@ export function FieldCard({
           {fields && active === 'diagram' && (
             // The diagram's code may still be loading: skullet measures two sample nodes the first
             // time, then remembers the real diagram's shape for later visits.
-            <SkeletonSuspense id="field-card-diagram" label="Loading diagram" skeleton={<DiagramSample />}>
+            // skullet wraps the content in a reveal box and a block pane; `skullet-fill` keeps both
+            // flex columns, or the diagram's flex-1 canvas collapses to 0px tall and nothing is drawn.
+            <SkeletonSuspense
+              id="field-card-diagram"
+              label="Loading diagram"
+              skeleton={<DiagramSample />}
+              className="skullet-fill"
+            >
               <DiagramView
                 line={diagramLine}
                 parsed={parsed}
