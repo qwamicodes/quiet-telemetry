@@ -371,3 +371,14 @@ html[data-sidebar-resizing] main {
     transform: translateX(250%);
   }
 }
+
+/* skullet boundary that has to fill its parent (field card · diagram). skullet's own
+   `[skullet-pane] { display: block }` is unlayered, so a Tailwind utility can't override it;
+   this rule is unlayered too and more specific. Without it the diagram canvas is 0px tall. */
+.skullet-fill,
+.skullet-fill > [skullet-pane] {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-height: 0;
+}
